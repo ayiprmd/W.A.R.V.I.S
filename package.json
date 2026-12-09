@@ -1,0 +1,19 @@
+{
+  "name": "warung-jarvis-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n BE,FE -c blue,green \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
+    "dev:be": "npm run dev --workspace=backend",
+    "dev:fe": "npm run dev --workspace=frontend",
+    "build:fe": "npm run build --workspace=frontend",
+    "start:be": "npm run start --workspace=backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
