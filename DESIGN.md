@@ -14,10 +14,10 @@
 | --- | --- | --- |
 | PRD | Ada di `docs/PRD_WarungJarvis_v2.1.md` (bukan `docs/prd.md`) | Semua alur, label tombol, dan copy mengikuti file ini. |
 | `frontend/package.json` | `react 19`, `react-router-dom 7`, `axios`, `lucide-react`, `recharts 3`, `@react-oauth/google`; dev: `tailwindcss 4` + `@tailwindcss/vite`, `vite 8`, `vite-plugin-pwa`, `oxlint` | Ikon **hanya** `lucide-react`. Grafik **hanya** `recharts`. Tidak ada library animasi—semua motion pakai CSS/Tailwind. |
-| `frontend/vite.config.js` | Plugin `react()`, `tailwindcss()`, `VitePWA` (manifest `theme_color: #0f172a`, `background_color: #ffffff`, `orientation: portrait`), proxy `/api` → `localhost:5001` | `theme_color` lama **tidak cocok** dengan palet ini → lihat §2.5 (rekomendasi, belum diubah). |
+| `frontend/vite.config.js` | Plugin `react()`, `tailwindcss()`, `VitePWA` (manifest `theme_color: #0f172a`, `background_color: #ffffff`, `orientation: portrait`), proxy `/api` → `localhost:5001` | `theme_color` & `background_color` belum disinkronkan ke permukaan app → lihat §2.5 (rekomendasi, belum diubah). |
 | `frontend/src/index.css` | Hanya `@import "tailwindcss";` — belum ada variabel, belum ada font | Tidak ada konflik penamaan. Blok token di §2.4 bisa langsung ditempel. |
 | `frontend/components.json` | **Belum ada** (shadcn/ui belum diinisialisasi) | Token di §2.4 sudah memakai nama variabel standar shadcn/ui (format Tailwind v4: `:root` + `@theme inline`) sehingga langsung terbaca saat `shadcn init`. |
-| Font | Belum ada font terpasang | Rekomendasi tunggal: **Plus Jakarta Sans** (§3). |
+| Font | Belum ada font terpasang | Sistem font terkunci: **IBM Plex Sans** (`--font-sans`) & **IBM Plex Mono** (`--font-mono`) (§3). |
 | Struktur folder | Saat ini `frontend/src/` hanya berisi `App.jsx`, `App.css`, `main.jsx`, `index.css`, `assets/` (template Vite) | Folder `components/ pages/ services/ hooks/ context/` dibuat nanti saat tahap kode—**bukan** di tahap ini. |
 
 > [!NOTE]
@@ -76,147 +76,172 @@ Aturan:
 
 | Pasangan (teks / latar) | Rasio | Level |
 | --- | --- | --- |
-| `#111816` / `#FFFFFF` | 18.01 : 1 | AAA |
-| `#111816` / `#F6F7F5` | 16.76 : 1 | AAA |
-| `#5B6662` / `#FFFFFF` | 5.96 : 1 | AA |
-| `#5B6662` / `#F6F7F5` | 5.55 : 1 | AA |
-| `#FFFFFF` / `#0F6E65` (tombol primer) | 6.11 : 1 | AA |
-| `#FFFFFF` / `#0B534C` (primer ditekan) | 8.91 : 1 | AAA |
-| `#0B534C` / `#E6F4F1` (tab/menu aktif) | 7.88 : 1 | AAA |
-| `#15803D` / `#ECFDF3` (Aman) | 4.76 : 1 | AA |
-| `#B45309` / `#FFFBEB` (Peringatan) | 4.84 : 1 | AA |
-| `#B91C1C` / `#FEF2F2` (Bahaya) | 5.91 : 1 | AA |
-| `#4B5563` / `#F3F4F6` (Netral) | 6.87 : 1 | AA |
-| `#FFFFFF` / `#DC2626` (tombol destruktif) | 4.83 : 1 | AA |
+| `#0F172A` / `#FFFFFF` (teks utama di permukaan) | 17.85 : 1 | AAA |
+| `#0F172A` / `#F7F9FB` (teks utama di canvas) | 16.92 : 1 | AAA |
+| `#03045E` / `#FFFFFF` (Deep Navy — judul utama layar di permukaan) | 17.75 : 1 | AAA |
+| `#03045E` / `#F7F9FB` (Deep Navy — judul utama layar di canvas) | 16.82 : 1 | AAA |
+| `#03045E` / `#CAF0F8` (teks wajib di atas Ice Cyan) | 14.65 : 1 | AAA |
+| `#52606D` / `#FFFFFF` (teks sekunder di permukaan) | 6.46 : 1 | AA |
+| `#52606D` / `#F7F9FB` (teks sekunder di canvas) | 6.12 : 1 | AA |
+| `#FFFFFF` / `#0077B6` (Primary CTA / Mic Idle) | 4.87 : 1 | AA |
+| `#FFFFFF` / `#03045E` (primer hover-pressed / pita Demo / tombol sekunder gelap) | 17.75 : 1 | AAA |
+| `#0077B6` / `#FFFFFF` (tab aktif / link di permukaan) | 4.87 : 1 | AA |
+| `#00B4D8` / `#03045E` (gelombang suara Jarvis Processing / Speaking) | 7.20 : 1 | AAA |
+| `#16A34A` / `#FFFFFF` (border kiri 3px / status dot / label Aman) | 3.30 : 1 | AA UI/Large* |
+| `#D97706` / `#FFFFFF` (border kiri 3px / status dot / label Peringatan) | 3.19 : 1 | AA UI/Large* |
+| `#DC2626` / `#FFFFFF` (border kiri 3px / status dot / label Bahaya) | 4.83 : 1 | AA |
+| `#FFFFFF` / `#DC2626` (tombol destruktif solid) | 4.83 : 1 | AA |
+| `#4B5563` / `#FFFFFF` (border kiri 3px / status dot / label Netral / Offline) | 7.56 : 1 | AAA |
 
 > [!IMPORTANT]
-> Border `#E2E6E3` di atas putih hanya **1.26 : 1** — cukup sebagai garis pemisah, **tidak cukup** sebagai satu-satunya penanda sebuah input. Karena itu: setiap input **wajib** punya label teks di atasnya, dan saat fokus mendapat ring `2px #0F6E65` (6.11 : 1). Status tidak boleh hanya disampaikan lewat warna: selalu ada **teks atau ikon** pendamping.
+> - Border `#E2E8F0` di atas `#FFFFFF` hanya **1.23 : 1** — cukup sebagai garis pemisah, **tidak cukup** sebagai satu-satunya penanda sebuah input. Karena itu: setiap input **wajib** punya label teks di atasnya, dan saat fokus mendapat ring `2px #00B4D8` dipasangkan dengan border `#0077B6` (4.87 : 1).
+> - **\*Catatan kontras semantik (`#16A34A` & `#D97706` di atas `#FFFFFF`):** Keduanya memenuhi WCAG 2.1 Non-Text / UI Components (`≥ 3.0 : 1`) untuk **border kiri `3px`** dan **status dot**; gunakan bobot tegas (**600–700**) untuk label status singkat, sedangkan teks isi kartu utama tetap memakai `#0F172A` (17.85 : 1 AAA). Status tidak boleh hanya disampaikan lewat warna: selalu ada **teks atau ikon** pendamping.
+> - **Pasangan terlarang (gagal kontras):** `#FFFFFF` di atas `#00B4D8` (2.46 : 1), `#FFFFFF` di atas `#90E0EF` (1.49 : 1), dan `#FFFFFF` di atas `#CAF0F8` (1.21 : 1) — **dilarang mutlak**.
 
 ---
 
 ## 2. Color Tokens & Pemetaan CSS Variables
 
-### 2.1 Palet terkunci
+### 2.1 Palet terkunci (Flat Solid Only)
 
-Tidak boleh ada hex lain di UI selain daftar ini (pengecualian tunggal: logo resmi Google di tombol OAuth—aset merek pihak ketiga).
+Tidak boleh ada hex lain di UI selain daftar ini (pengecualian tunggal: logo resmi Google di tombol OAuth—aset merek pihak ketiga). Seluruh permukaan dan aksen wajib **flat solid** tanpa gradient apa pun.
 
-**Permukaan & teks (Netral — 85%)**
-
-| Token | Hex | Peran |
-| --- | --- | --- |
-| `canvas` | `#F6F7F5` | Latar halaman (di belakang semua kartu). |
-| `surface` | `#FFFFFF` | Kartu, bottom sheet, bottom nav, sidebar, top bar, input. |
-| `border` | `#E2E6E3` | Semua garis `1px`: tepi kartu, pemisah baris, tepi input saat diam. |
-| `text-primary` | `#111816` | Judul, angka, isi utama. |
-| `text-muted` | `#5B6662` | Label sekunder, waktu, keterangan, placeholder. |
-
-**Brand (10%)**
+**A. Fondasi Netral (Mayoritas Layar — ~85%)**
 
 | Token | Hex | Peran |
 | --- | --- | --- |
-| `primary` | `#0F6E65` | Tombol primer, Mic FAB (Idle), tab/menu aktif (ikon + teks), link, ring fokus, bar grafik omzet. |
-| `primary-hover` | `#0B534C` | Hover/pressed tombol primer, teks di atas tint, Mic FAB (Processing). |
-| `primary-soft` | `#E6F4F1` | Latar item nav aktif, gelembung ucapan pengguna di drawer, chip terpilih. |
+| `canvas` | `#F7F9FB` | Canvas Background (latar halaman di belakang semua kartu). |
+| `surface` | `#FFFFFF` | Surface (Card, Bottom Sheet, Bottom Nav, Sidebar, Top Bar, Input). |
+| `border` | `#E2E8F0` | Border Subtle (`1px`): tepi kartu, pemisah baris, tepi input saat diam. |
+| `text-primary` | `#0F172A` | Text Primary / Body (isi utama, nominal angka, daftar produk/transaksi). |
+| `text-muted` | `#52606D` | Text Muted (label sekunder, waktu, keterangan, placeholder). |
 
-**Semantik (5%) — pola wajib: latar tint + border `1px` + teks gelap**
+**B. Brand Ramp (`03045E-0077B6-00B4D8-90E0EF-CAF0F8` — Semua Flat Solid, ~10%)**
 
-| Status | BG | Border | Teks | Dipakai untuk |
-| --- | --- | --- | --- | --- |
-| **Aman / Sukses / Risiko Rendah** | `#ECFDF3` | `#BBF7D0` | `#15803D` | Stok aman, "Berhasil Dieksekusi", "Lunas", badge Risiko Rendah, toast sukses. |
-| **Peringatan / Menipis / Risiko Sedang** | `#FFFBEB` | `#FDE68A` | `#B45309` | Stok menipis, kasbon 4–7 hari, banner produk mirip, badge Risiko Sedang, "1 menunggu persetujuan". |
-| **Bahaya / Habis / Risiko Tinggi** | `#FEF2F2` | `#FECACA` | `#B91C1C` | Stok habis, kasbon > 7 hari, "Gagal", PIN salah, badge Risiko Tinggi. |
-| **Bahaya solid** | `#DC2626` | — | `#FFFFFF` di atasnya | **Hanya** ring Mic saat Listening, tombol destruktif ("Hapus Permanen", "Keluar dari Akun"), titik merah notifikasi. |
-| **Netral / Offline / Dibatalkan** | `#F3F4F6` | `#E5E7EB` | `#4B5563` | Banner offline, "Dibatalkan", "Ditolak", "Kedaluwarsa", kasbon ≤ 3 hari, skeleton. |
+| Token | Hex | Peran |
+| --- | --- | --- |
+| `brand-navy` (`deep-navy`) | `#03045E` | Judul utama layar, pita *Demo Mode*, tombol sekunder gelap, hover/pressed Primary CTA, latar Mic Jarvis (*Processing* / *Speaking*), serta **warna teks wajib di atas latar cyan muda**. |
+| `brand-ocean` (`primary`) | `#0077B6` | Primary CTA, tombol Mic Jarvis status *Idle*, tab aktif di Bottom Nav, link (Hover / Pressed: `#03045E`). |
+| `brand-pacific` (`ring`) | `#00B4D8` | Gelombang suara Jarvis (*Processing* / *Speaking*), *focus ring* input, dan aksen garis/batang grafik. |
+| `brand-sky` | `#90E0EF` | Ring tipis tombol Mic, border chip aktif, atau aksen pendukung grafik. |
+| `brand-ice` (`accent`) | `#CAF0F8` | Hanya untuk *soft tint* terbatas seperti gelembung chat pengguna di Jarvis Drawer, chip terpilih, atau item nav aktif di sidebar (**teks di atasnya wajib `#03045E`**). |
 
-### 2.2 Aturan proporsi `85 / 10 / 5`
+**C. Warna Semantik HITL & Status (Flat — Tanpa Blok Kartu Pastel Penuh, ~5%)**
+
+Seluruh kartu status, banner status, badge status, dan kartu persetujuan HITL wajib menggunakan permukaan **`#FFFFFF`** dengan **border kiri `3px`** (plus border luar subtle `1px #E2E8F0`) dan/atau **status dot + label teks tegas** — **tanpa blok kartu penuh berwarna pastel**.
+
+| Status | Aksen Semantik | Permukaan | Pola Visual & Pemakaian |
+| --- | --- | --- | --- |
+| **Risiko Rendah / Stok Aman / Online / Berhasil** | `#16A34A` | `#FFFFFF` | Border kiri `3px #16A34A` dan/atau status dot `6px #16A34A` + label tegas `#16A34A`. Dipakai untuk stok aman, "Berhasil Dieksekusi", "Lunas", kartu/badge Risiko Rendah, toast sukses. |
+| **Risiko Sedang / Stok Menipis / Kasbon 4–7 Hari / Banner Produk Mirip** | `#D97706` | `#FFFFFF` | Border kiri `3px #D97706` dan/atau status dot `6px #D97706` + label tegas `#D97706`. Dipakai untuk stok menipis, kasbon 4–7 hari, banner produk mirip, kartu/badge Risiko Sedang, indikator persetujuan tertunda. |
+| **Risiko Tinggi / Stok Habis / Kasbon >7 Hari / Mic *Listening* / Aksi Destruktif** | `#DC2626` | `#FFFFFF` (solid `#DC2626` + teks `#FFFFFF` hanya untuk tombol destruktif & titik/badge notifikasi) | Border kiri `3px #DC2626` dan/atau status dot `6px #DC2626` + label tegas `#DC2626` untuk kartu/badge Risiko Tinggi, stok habis, kasbon > 7 hari, "Gagal", PIN salah. Solid `#DC2626` hanya untuk ring/gelombang Mic saat *Listening*, tombol destruktif (`Hapus Permanen`, `Keluar dari Akun`), dan titik/badge merah notifikasi. |
+| **Netral / Offline / Dibatalkan** | `#4B5563` | `#FFFFFF` | Border kiri `3px #4B5563` dan/atau status dot `6px #4B5563` + label tegas `#4B5563`. Dipakai untuk banner offline, "Dibatalkan", "Ditolak", "Kedaluwarsa", kasbon ≤ 3 hari. |
+
+### 2.2 Aturan proporsi `85 / 10 / 5` & Larangan Warna
 
 Diukur sebagai **luas piksel per layar** (bukan jumlah elemen):
 
-- **85% Netral:** canvas, surface, teks, border. Kartu metrik **putih**, bukan berwarna.
-- **10% Brand:** maksimal **satu** tombol primer solid per layar/sheet + Mic FAB + indikator aktif. Jangan mengisi latar kartu besar dengan teal.
-- **5% Semantik:** hanya pada badge, banner tipis, atau ikon status. Kartu dengan status tetap berlatar putih; warna semantik muncul di **badge + border kartu**, bukan sebagai latar penuh (kecuali banner satu baris).
+- **~85% Fondasi Netral:** canvas `#F7F9FB`, surface `#FFFFFF`, teks `#0F172A` / `#52606D`, border `#E2E8F0`. Kartu metrik selalu **putih (`#FFFFFF`)**, bukan blok berwarna.
+- **~10% Brand Ramp:** maksimal **satu** tombol primer solid (`#0077B6`) per layar/sheet + Mic FAB + indikator aktif + judul utama layar (`#03045E`).
+- **~5% Semantik:** hanya berupa **border kiri `3px`**, **status dot**, **ikon status**, atau **label teks tegas** di atas permukaan `#FFFFFF`.
+
+**Larangan warna mutlak:**
+- **Dilarang** memakai gradient biru-cyan atau gradient dekoratif apa pun (semua permukaan dan aksen wajib *flat solid*).
+- **Dilarang** menggunakan teks putih (`#FFFFFF`) di atas `#00B4D8`, `#90E0EF`, maupun `#CAF0F8`.
+- **Dilarang** menjadikan `#CAF0F8` sebagai background utama halaman.
+- **Dilarang** memakai blok kartu penuh berwarna pastel untuk status semantik (wajib putih `#FFFFFF` + aksen border kiri `3px` / status dot).
 
 Cek cepat di FigCraft: jika sebuah layar terlihat "berwarna" saat di-zoom out, berarti melanggar.
 
 ### 2.3 Pemakaian per komponen
 
-| Komponen | Latar | Teks | Border |
+| Komponen | Latar | Teks | Border / Aksen |
 | --- | --- | --- | --- |
-| Tombol primer | `#0F6E65` → pressed `#0B534C` | `#FFFFFF` | — |
-| Tombol sekunder (outline) | `#FFFFFF` → pressed `#F6F7F5` | `#111816` | `#E2E6E3` |
-| Tombol ghost | transparan → pressed `#F6F7F5` | `#0F6E65` | — |
-| Tombol destruktif | `#DC2626` → pressed `#B91C1C` | `#FFFFFF` | — |
-| Input | `#FFFFFF` | `#111816`, placeholder `#5B6662` | `#E2E6E3`, fokus ring `#0F6E65` 2px, error border `#FECACA` + teks `#B91C1C` |
-| Chip filter (diam / terpilih) | `#FFFFFF` / `#E6F4F1` | `#111816` / `#0B534C` | `#E2E6E3` / `#0F6E65` |
-| Tab aktif | — | `#0F6E65` + garis bawah 2px `#0F6E65` | — |
-| Nav item aktif (mobile) | — | ikon + label `#0F6E65` | — |
-| Nav item aktif (sidebar) | `#E6F4F1` | `#0B534C` | — |
-| Overlay di belakang sheet | `rgba(17, 24, 22, 0.40)` (turunan `#111816`), **tanpa blur** | — | — |
+| Judul utama layar (`text-title`) | — | `#03045E` | — |
+| Pita *Demo Mode* / Badge `DEMO` | `#03045E` | `#FFFFFF` | — |
+| Tombol primer (Primary CTA) | `#0077B6` → hover/pressed `#03045E` | `#FFFFFF` | — |
+| Tombol sekunder gelap | `#03045E` → pressed `opacity-90` | `#FFFFFF` | — |
+| Tombol sekunder (outline) | `#FFFFFF` → pressed `#F7F9FB` | `#0F172A` | `1px #E2E8F0` |
+| Tombol ghost | transparan → pressed `#F7F9FB` | `#0077B6` | — |
+| Tombol destruktif | `#DC2626` → pressed `brightness-90` | `#FFFFFF` | — |
+| Input | `#FFFFFF` | `#0F172A`, placeholder `#52606D` | `1px #E2E8F0`, fokus ring `2px #00B4D8` + border `#0077B6`, error border `1.5px #DC2626` + teks `#DC2626` |
+| Chip filter (diam / terpilih) | `#FFFFFF` / `#CAF0F8` | `#0F172A` / `#03045E` | `1px #E2E8F0` / `1px #90E0EF` |
+| Tab aktif | `#FFFFFF` | `#0077B6` | garis bawah `2px #0077B6` |
+| Nav item aktif (mobile) | — | ikon + label `#0077B6` | — |
+| Nav item aktif (sidebar) | `#CAF0F8` | `#03045E` | — |
+| Kartu status & kartu HITL | `#FFFFFF` | isi `#0F172A`, label status warna semantik | `1px #E2E8F0` + **border kiri `3px`** warna semantik |
+| Badge status | `#FFFFFF` | warna semantik (tegas 600) | `1px #E2E8F0` + status dot `6px` warna semantik |
+| Gelembung chat user (Jarvis Drawer) | `#CAF0F8` | `#03045E` (wajib) | — |
+| Overlay di belakang sheet | `rgba(15, 23, 42, 0.40)` (turunan `#0F172A`), **tanpa blur** | — | — |
 
 ### 2.4 Blok siap pakai — `frontend/src/index.css` (Tailwind v4 + shadcn/ui)
 
-> Ditempel **saat tahap kode** (bukan sekarang). Nama variabel mengikuti konvensi shadcn/ui untuk Tailwind v4 sehingga komponen hasil `npx shadcn add ...` langsung memakai palet ini.
+> Ditempel **saat tahap kode** (bukan sekarang). `frontend/src/index.css` saat ini hanya berisi `@import "tailwindcss";` dan `frontend/components.json` belum ada. Nama variabel mengikuti konvensi shadcn/ui untuk Tailwind CSS v4 (`:root` + `@theme inline`) sehingga komponen hasil `npx shadcn add ...` langsung memakai palet dan tipografi ini tanpa konflik.
 
 ```css
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 /* ── 1. Nilai mentah (shadcn/ui membaca nama-nama ini) ───────────────── */
 :root {
   --radius: 0.75rem; /* 12px — input & tombol */
 
-  /* Netral */
-  --background: #F6F7F5;           /* canvas */
-  --foreground: #111816;           /* text-primary */
-  --card: #FFFFFF;
-  --card-foreground: #111816;
+  /* Fondasi Netral (~85%) */
+  --background: #F7F9FB;           /* canvas */
+  --foreground: #0F172A;           /* text-primary */
+  --card: #FFFFFF;                 /* surface */
+  --card-foreground: #0F172A;
   --popover: #FFFFFF;
-  --popover-foreground: #111816;
-  --muted: #F3F4F6;                /* skeleton, latar tab-list */
-  --muted-foreground: #5B6662;     /* text-muted */
-  --border: #E2E6E3;
-  --input: #E2E6E3;
+  --popover-foreground: #0F172A;
+  --muted: #F7F9FB;                /* inset panel, latar tab-list */
+  --muted-foreground: #52606D;     /* text-muted */
+  --border: #E2E8F0;               /* border subtle 1px */
+  --input: #E2E8F0;
 
-  /* Brand */
-  --primary: #0F6E65;
+  /* Brand Ramp — Flat Solid (~10%) */
+  --brand-navy: #03045E;           /* Deep Navy: judul utama, pita Demo, btn gelap, teks di cyan muda */
+  --brand-ocean: #0077B6;          /* Ocean Blue: Primary CTA, Mic Idle, Bottom Nav aktif */
+  --brand-pacific: #00B4D8;        /* Pacific Cyan: gelombang Jarvis, focus ring, grafik */
+  --brand-sky: #90E0EF;            /* Sky Cyan: ring tipis Mic, border chip aktif, grafik */
+  --brand-ice: #CAF0F8;            /* Ice Cyan: soft tint terbatas (teks wajib #03045E) */
+
+  /* Pemetaan standar shadcn/ui */
+  --primary: #0077B6;
   --primary-foreground: #FFFFFF;
-  --primary-hover: #0B534C;
-  --primary-soft: #E6F4F1;
-  --secondary: #E6F4F1;
-  --secondary-foreground: #0B534C;
-  --accent: #E6F4F1;
-  --accent-foreground: #0B534C;
-  --ring: #0F6E65;
+  --primary-hover: #03045E;
+  --secondary: #03045E;            /* tombol sekunder gelap */
+  --secondary-foreground: #FFFFFF;
+  --accent: #CAF0F8;               /* chip terpilih / gelembung user / sidebar aktif */
+  --accent-foreground: #03045E;    /* WAJIB #03045E di atas #CAF0F8 */
+  --ring: #00B4D8;                 /* focus ring input */
 
-  /* Destruktif (solid) */
+  /* Semantik HITL & Status — Flat (#FFFFFF + border kiri 3px / status dot) */
   --destructive: #DC2626;
   --destructive-foreground: #FFFFFF;
-
-  /* Semantik kustom (pola tint + border + teks) */
-  --success-bg: #ECFDF3;  --success-border: #BBF7D0;  --success-fg: #15803D;
-  --warning-bg: #FFFBEB;  --warning-border: #FDE68A;  --warning-fg: #B45309;
-  --danger-bg:  #FEF2F2;  --danger-border:  #FECACA;  --danger-fg:  #B91C1C;
-  --danger-solid: #DC2626;
-  --inactive-bg: #F3F4F6; --inactive-border: #E5E7EB; --inactive-fg: #4B5563;
+  --success: #16A34A;              /* Risiko Rendah / Stok Aman / Online / Berhasil */
+  --warning: #D97706;              /* Risiko Sedang / Stok Menipis / Kasbon 4–7 Hari / Produk Mirip */
+  --danger: #DC2626;               /* Risiko Tinggi / Stok Habis / Kasbon >7 Hari / Mic Listening */
+  --neutral-status: #4B5563;       /* Netral / Offline / Dibatalkan */
 
   /* Grafik (recharts) — hanya dari palet */
-  --chart-1: #0F6E65;  /* Omzet (bar) */
-  --chart-2: #111816;  /* Untung bersih (garis) */
-  --chart-3: #5B6662;  /* Label sumbu */
-  --chart-4: #E2E6E3;  /* Grid */
-  --chart-5: #E6F4F1;  /* Area/hover */
+  --chart-1: #0077B6;  /* Omzet (bar utama) */
+  --chart-2: #00B4D8;  /* Untung bersih / aksen garis grafik */
+  --chart-3: #90E0EF;  /* Aksen pendukung grafik / perbandingan */
+  --chart-4: #52606D;  /* Label sumbu */
+  --chart-5: #E2E8F0;  /* Grid */
 
   /* Sidebar shadcn/ui */
   --sidebar: #FFFFFF;
-  --sidebar-foreground: #111816;
-  --sidebar-primary: #0F6E65;
+  --sidebar-foreground: #0F172A;
+  --sidebar-primary: #0077B6;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E6F4F1;
-  --sidebar-accent-foreground: #0B534C;
-  --sidebar-border: #E2E6E3;
-  --sidebar-ring: #0F6E65;
+  --sidebar-accent: #CAF0F8;
+  --sidebar-accent-foreground: #03045E;
+  --sidebar-border: #E2E8F0;
+  --sidebar-ring: #00B4D8;
 }
 
-/* ── 2. Jembatan ke utility Tailwind (bg-*, text-*, border-*, rounded-*) ─ */
+/* ── 2. Jembatan ke utility Tailwind (bg-*, text-*, border-*, font-*) ── */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -229,10 +254,16 @@ Cek cepat di FigCraft: jika sebuah layar terlihat "berwarna" saat di-zoom out, b
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-ocean: var(--brand-ocean);
+  --color-brand-pacific: var(--brand-pacific);
+  --color-brand-sky: var(--brand-sky);
+  --color-brand-ice: var(--brand-ice);
+
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
-  --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
@@ -240,19 +271,10 @@ Cek cepat di FigCraft: jika sebuah layar terlihat "berwarna" saat di-zoom out, b
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
 
-  --color-success-bg: var(--success-bg);
-  --color-success-border: var(--success-border);
-  --color-success-fg: var(--success-fg);
-  --color-warning-bg: var(--warning-bg);
-  --color-warning-border: var(--warning-border);
-  --color-warning-fg: var(--warning-fg);
-  --color-danger-bg: var(--danger-bg);
-  --color-danger-border: var(--danger-border);
-  --color-danger-fg: var(--danger-fg);
-  --color-danger-solid: var(--danger-solid);
-  --color-inactive-bg: var(--inactive-bg);
-  --color-inactive-border: var(--inactive-border);
-  --color-inactive-fg: var(--inactive-fg);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-neutral-status: var(--neutral-status);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -269,9 +291,11 @@ Cek cepat di FigCraft: jika sebuah layar terlihat "berwarna" saat di-zoom out, b
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Font (§3) */
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
+  /* Sistem Font (§3) */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
 
   /* Skala tipografi (§3.2) */
   --text-display: 2rem;      --text-display--line-height: 2.5rem;  --text-display--font-weight: 700;
@@ -293,15 +317,15 @@ Cek cepat di FigCraft: jika sebuah layar terlihat "berwarna" saat di-zoom out, b
   --radius-2xl: 24px;  /* sudut atas bottom sheet */
 
   /* Elevasi (§4.4) — hanya untuk elemen melayang */
-  --shadow-nav: 0 -1px 0 0 #E2E6E3, 0 -4px 16px 0 rgba(17, 24, 22, 0.06);
-  --shadow-fab: 0 4px 12px 0 rgba(17, 24, 22, 0.18);
-  --shadow-sheet: 0 -8px 24px 0 rgba(17, 24, 22, 0.10);
+  --shadow-nav: 0 -1px 0 0 #E2E8F0, 0 -4px 16px 0 rgba(15, 23, 42, 0.06);
+  --shadow-fab: 0 4px 12px 0 rgba(15, 23, 42, 0.18);
+  --shadow-sheet: 0 -8px 24px 0 rgba(15, 23, 42, 0.10);
 
   /* Motion (§5.9) */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* ── 3. Dasar ─────────────────────────────────────────────────────────── */
+/* ── 3. Dasar & Utilitas Numerik ──────────────────────────────────────── */
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { -webkit-tap-highlight-color: transparent; }
@@ -309,66 +333,115 @@ Cek cepat di FigCraft: jika sebuah layar terlihat "berwarna" saat di-zoom out, b
     @apply bg-background text-foreground font-sans text-body antialiased;
   }
 }
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+}
 ```
 
-**Contoh pemakaian:** `bg-card border border-border rounded-xl` (kartu) · `bg-warning-bg border border-warning-border text-warning-fg rounded-xs` (badge Menipis) · `text-metric tabular-nums` (angka metrik).
+**Contoh pemakaian:** `bg-card border border-border rounded-xl` (kartu) · `bg-card border border-border border-l-[3px] border-l-warning rounded-xl` (kartu HITL Sedang / status Menipis) · `bg-brand-ice text-brand-navy border border-brand-sky rounded-full` (chip terpilih) · `text-metric tabular-nums` (angka metrik) · `font-mono tabular-nums` (PIN 6 digit, kode PO/SKU, timestamp audit).
 
 > [!TIP]
-> Opsional tapi disarankan saat tahap kode: tambahkan `@theme { --color-*: initial; }` **sebelum** blok di atas untuk mematikan palet bawaan Tailwind (indigo, purple, dll.) sehingga warna terlarang tidak bisa dipakai sama sekali. Jika diaktifkan, definisikan juga `--color-white: #FFFFFF;` dan `--color-black: #111816;` karena beberapa komponen shadcn/ui memakai `bg-black/…` dan `text-white`.
+> Opsional tapi disarankan saat tahap kode: tambahkan `@theme { --color-*: initial; }` **sebelum** blok di atas untuk mematikan palet bawaan Tailwind (indigo, purple, dll.) sehingga warna terlarang tidak bisa dipakai sama sekali. Jika diaktifkan, definisikan juga `--color-white: #FFFFFF;` dan `--color-black: #0F172A;` karena beberapa komponen shadcn/ui memakai `bg-black/…` dan `text-white`.
 
 ### 2.5 Sinkronisasi di luar CSS (rekomendasi, **belum diubah**)
 
 | File | Nilai sekarang | Rekomendasi |
 | --- | --- | --- |
-| `frontend/vite.config.js` → manifest `theme_color` | `#0f172a` | `#FFFFFF` (sama dengan Top App Bar, status bar menyatu) |
-| `frontend/vite.config.js` → manifest `background_color` | `#ffffff` | `#F6F7F5` (splash screen = canvas) |
+| `frontend/vite.config.js` → manifest `theme_color` | `#0f172a` | `#FFFFFF` (menyatu dengan Top App Bar) atau `#03045E` (Deep Navy) |
+| `frontend/vite.config.js` → manifest `background_color` | `#ffffff` | `#F7F9FB` (splash screen = canvas) |
 | `frontend/index.html` → `<html lang>` | `en` | `id` (pembaca layar & TTS membaca Bahasa Indonesia) |
 | `frontend/index.html` → `<title>` | `frontend` | `Warung Jarvis` |
+| `frontend/index.html` → Google Fonts `<link>` | belum ada | Preconnect + muat `IBM Plex Sans` (`400;500;600;700`) & `IBM Plex Mono` (`500;600`) (§3.1) |
 
 ---
 
 ## 3. Typography & Numeric Rules
 
-### 3.1 Font
+### 3.1 Sistem Font (Terkunci)
 
-**Satu keluarga: Plus Jakarta Sans** (variable, 400–700). Alasan: dibuat oleh desainer Indonesia (Tokotype) untuk konteks Jakarta, huruf terbuka dan lebar sehingga terbaca di layar kecil, angka `1`/`7` dan `0`/`O` mudah dibedakan, serta **mendukung fitur OpenType `tnum`** (angka tabular).
+Dua keluarga yang saling melengkapi dari keluarga **IBM Plex** (Google Fonts), dirancang untuk keterbacaan teknis tinggi dengan pembeda karakter tegas antara `0/O` dan `1/I/l` sehingga tajam di layar mobile `360px`:
 
-- Tidak ada font kedua. Tidak ada font monospace. Hierarki dibangun dari **ukuran + ketebalan + warna**, bukan ganti font.
-- Bobot yang dipakai hanya: **400** (isi), **500** (caption), **600** (label/judul kartu), **700** (judul halaman & angka besar).
-- Fallback: `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
-- **Cara memuat (keputusan tahap kode):** self-host file `woff2` agar tetap tampil saat offline (PWA). Pilihan: (a) file `woff2` di `frontend/public/fonts/` + `@font-face` (tanpa dependensi baru), atau (b) paket `@fontsource-variable/plus-jakarta-sans` (dependensi baru — **butuh persetujuan**). Jangan memuat dari Google Fonts CDN.
+| Token | Font Family | Weights | Ruang Lingkup Pemakaian |
+| --- | --- | --- | --- |
+| `--font-sans` | **`IBM Plex Sans`** | `400`, `500`, `600`, `700` | Seluruh teks antarmuka, heading, label tombol, daftar produk/transaksi, dan **seluruh nominal Rupiah** (`Rp 1.245.000`). |
+| `--font-mono` | **`IBM Plex Mono`** | `500`, `600` | Khusus untuk **input/display PIN 6 digit**, **kode PO/SKU** (mis. `PO-2026-0142`, `SKU-NBT-500`), dan **timestamp audit trail** (mis. `10 Des, 14:32:08`). |
+
+Aturan pemilihan font:
+- **Jangan** memakai `IBM Plex Mono` untuk nominal Rupiah, judul halaman, atau teks narasi; semua nominal Rupiah tetap menggunakan `IBM Plex Sans` + `tabular-nums`.
+- Bobot `IBM Plex Sans` yang dipakai hanya: **400** (isi), **500** (caption), **600** (label/judul kartu/tombol), **700** (judul halaman & angka besar). Bobot `IBM Plex Mono` hanya: **500** (timestamp audit, kode PO/SKU) dan **600** (input/display PIN 6 digit & keypad).
+- Fallback:
+  - `--font-sans`: `"IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
+  - `--font-mono`: `"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`
+
+**Cara memuat Google Fonts (siap pakai di Vite/React & FigCraft):**
+
+1. **Via CSS `@import`** (langsung ditempel di baris paling atas `frontend/src/index.css`, sebelum `@import "tailwindcss";`):
+   ```css
+   @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
+   ```
+2. **Atau via `<link>` di `frontend/index.html`** (disarankan saat produksi agar `preconnect` lebih cepat dan bisa di-cache oleh Service Worker PWA):
+   ```html
+   <link rel="preconnect" href="https://fonts.googleapis.com" />
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+   <link
+     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+     rel="stylesheet"
+   />
+   ```
+3. **Definisi `@theme` / CSS Variables Tailwind v4** (terhubung penuh ke `font-sans` & `font-mono` di §2.4):
+   ```css
+   @theme inline {
+     --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system,
+       "Segoe UI", Roboto, sans-serif;
+     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+       Consolas, monospace;
+   }
+   ```
+   Di **FigCraft**, aktifkan font Google `IBM Plex Sans` dan `IBM Plex Mono` lalu petakan Text Style sesuai tabel §3.2.
 
 ### 3.2 Skala tipografi
 
-| Token | Ukuran / line-height | Bobot | Dipakai untuk | Kelas Tailwind |
-| --- | --- | --- | --- | --- |
-| `display` | 32 / 40 | 700 | Satu angka utama di sheet (total nota, total PO), digit PIN | `text-display` |
-| `metric` | 22 / 28 | 700 | Nilai di kartu metrik 2×2 (Beranda, Laporan) | `text-metric` |
-| `title` | 22 / 28 | 700 | Judul halaman (`Produk`, `Transaksi`) | `text-title` |
-| `section` | 18 / 24 | 600 | Judul bagian (`Perlu perhatian`, `Transaksi terakhir`), judul sheet | `text-section` |
-| `card` | 16 / 22 | 600 | Nama produk, nama pelanggan, judul kartu HITL | `text-card` |
-| `body` | 16 / 24 | 400 | Isi utama, **semua input** (16px mencegah zoom otomatis iOS) | `text-body` |
-| `body-sm` | 14 / 20 | 400 | Keterangan baris, alasan agen, isi pesan WA | `text-body-sm` |
-| `label` | 14 / 20 | 600 | Label input, label tombol sekunder, tab | `text-label` |
-| `caption` | 12 / 16 | 500 | Waktu, label bottom nav, badge status (600) | `text-caption` |
+| Token | Font | Ukuran / line-height | Bobot | Dipakai untuk | Kelas Tailwind |
+| --- | --- | --- | --- | --- | --- |
+| `display` | IBM Plex Sans | 32 / 40 | 700 | Satu angka utama di sheet (total nota, total PO) | `text-display` |
+| `metric` | IBM Plex Sans | 22 / 28 | 700 | Nilai di kartu metrik 2×2 (Beranda, Laporan) | `text-metric` |
+| `title` | IBM Plex Sans | 22 / 28 | 700 | Judul utama halaman (`Produk`, `Transaksi` — warna `#03045E`) | `text-title` |
+| `section` | IBM Plex Sans | 18 / 24 | 600 | Judul bagian (`Perlu perhatian`, `Transaksi terakhir`), judul sheet | `text-section` |
+| `card` | IBM Plex Sans | 16 / 22 | 600 | Nama produk, nama pelanggan, judul kartu HITL | `text-card` |
+| `body` | IBM Plex Sans | 16 / 24 | 400 | Isi utama, **semua input** (16px mencegah zoom otomatis iOS) | `text-body` |
+| `body-sm` | IBM Plex Sans | 14 / 20 | 400 | Keterangan baris, daftar item operasional, alasan agen, isi pesan WA | `text-body-sm` |
+| `label` | IBM Plex Sans | 14 / 20 | 600 | Label input, label tombol sekunder, tab, chip | `text-label` |
+| `caption` | IBM Plex Sans | 12 / 16 | 500 | Label bottom nav (600), badge status (600), keterangan ringkas | `text-caption` |
+| `mono-pin` | IBM Plex Mono | 24 / 32 | 600 | Input/display PIN 6 digit & angka keypad PIN | `font-mono text-2xl font-semibold tabular-nums` |
+| `mono-code` | IBM Plex Mono | 12–14 / 16–20 | 500–600 | Kode PO/SKU (`PO-2026-0142`, `SKU-NBT-500`) & timestamp audit trail (`10 Des, 14:32:08`) | `font-mono text-caption`/`text-body-sm tabular-nums` |
 
-Aturan:
-- **Tidak ada teks di bawah 12px.** Label bottom nav = 12px/600.
-- Tombol primer: 16px / 600. Tombol sekunder & chip: 14px / 600.
-- Huruf kapital semua (`uppercase`) **dilarang** kecuali badge `DEMO`. Tidak ada letter-spacing lebar.
+Aturan keterbacaan (`360px` Mobile):
+- **Ukuran operasional minimum:** minimal **`12px`** untuk caption/badge/label bottom nav, dan minimal **`14px`** untuk body/daftar item agar tetap tajam di layar sempit `360px`. **Tidak ada teks di bawah `12px`.**
+- Tombol primer: `16px / 600`. Tombol sekunder & chip: `14px / 600`.
+- Huruf kapital semua (`uppercase`) **dilarang** kecuali badge `DEMO` dan kode PO/SKU. Tidak ada letter-spacing lebar.
 - Panjang baris isi maksimal ±60 karakter di desktop (`max-w-prose` untuk teks panjang seperti alasan agen).
-- Angka metrik yang panjang (> 11 karakter, mis. `Rp 12.450.000`) turun ke 20px di layar `360px`; tidak boleh terpotong atau pindah baris.
+- Angka metrik yang panjang (> 11 karakter, mis. `Rp 12.450.000`) turun ke `20px` di layar `360px`; tidak boleh terpotong atau pindah baris.
 
 ### 3.3 Aturan numerik (wajib)
 
-1. **Semua angka** — Rupiah, jumlah stok, persentase, harga satuan, waktu `HH:mm`, tanggal, PIN, "1/N", selisih stok — memakai `font-variant-numeric: tabular-nums` (kelas `tabular-nums`).
-2. **Format Rupiah:** `Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })` → tampil `Rp 126.000` (spasi tak terputus setelah `Rp`, titik pemisah ribuan, tanpa desimal). Satu formatter untuk seluruh app.
-3. **Perataan:** di daftar/tabel, kolom angka **rata kanan**; nama/label rata kiri. Nominal di baris transaksi selalu di sisi kanan baris.
-4. **Satuan selalu ditulis:** `Stok tinggal 3 dus`, `sisa 15 pcs`, `laku 12/hari`, `±1 hari lagi`, `Rp 42.000/dus = Rp 1.750/botol`.
-5. **Tanda selisih eksplisit:** `+1`, `-3` (pakai karakter minus `−` U+2212 untuk tampilan), `Sesuai` jika nol. Warna: negatif `danger-fg`, positif `success-fg`, sesuai `inactive-fg`.
-6. **Waktu & tanggal:** `HH:mm` (24 jam, WIB) untuk hari ini; `DD MMM, HH:mm` (mis. `10 Des, 14:32`) untuk riwayat.
-7. **Persentase:** satu desimal maksimal, `Margin 33,3%` (koma desimal Indonesia).
-8. Angka nol ditulis `Rp 0`, bukan `-` atau kosong.
+1. **Tabular & Lining Numerals (Wajib):** Setiap angka Rupiah (`Rp 1.245.000`), kuantitas stok, selisih stok opname, persentase laporan, harga satuan, kolom tabel, rasio antrean (`1/3`), serta angka monospace (PIN, kode PO/SKU, timestamp audit trail) **wajib** menerapkan:
+   ```css
+   font-variant-numeric: tabular-nums;
+   font-feature-settings: "tnum" 1, "lnum" 1;
+   ```
+   (lewat kelas `tabular-nums` yang sudah diperluas di §2.4) agar seluruh digit sejajar vertikal dan tidak bergeser saat angka berubah.
+2. **Pembeda karakter `0/O` & `1/I/l`:** Memanfaatkan anatomi tegas `IBM Plex Sans` dan `IBM Plex Mono` agar nominal Rupiah, kode PO/SKU, dan PIN tidak pernah tertukar saat dibaca cepat di teras warung atau layar `360px`.
+3. **Format Rupiah:** `Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })` → tampil `Rp 1.245.000` atau `Rp 126.000` (spasi tak terputus setelah `Rp`, titik pemisah ribuan, tanpa desimal, tetap memakai `IBM Plex Sans`). Satu formatter untuk seluruh app.
+4. **Perataan:** di daftar/tabel, kolom angka **rata kanan**; nama/label rata kiri. Nominal di baris transaksi selalu di sisi kanan baris.
+5. **Satuan selalu ditulis:** `Stok tinggal 3 dus`, `sisa 15 pcs`, `laku 12/hari`, `±1 hari lagi`, `Rp 42.000/dus = Rp 1.750/botol`.
+6. **Tanda selisih eksplisit:** `+1`, `-3` (pakai karakter minus `−` U+2212 untuk tampilan), `Sesuai` jika nol. Warna: negatif `danger` (`#DC2626`), positif `success` (`#16A34A`), sesuai `neutral-status` (`#4B5563`).
+7. **Waktu & tanggal:** `HH:mm` (24 jam, WIB) untuk hari ini; `DD MMM, HH:mm` (mis. `10 Des, 14:32`) untuk riwayat; timestamp audit trail di Riwayat Agen memakai `IBM Plex Mono` (`font-mono tabular-nums`).
+8. **Persentase:** satu desimal maksimal, `Margin 33,3%` (koma desimal Indonesia).
+9. Angka nol ditulis `Rp 0`, bukan `-` atau kosong.
 
 ---
 
@@ -419,13 +492,13 @@ Aturan: radius anak **lebih kecil** dari induk (kartu 16 → tombol di dalamnya 
 
 ### 4.4 Disiplin elevasi
 
-- **Default = flat.** Kartu, input, daftar, tab: `border 1px #E2E6E3`, **tanpa shadow**.
+- **Default = flat.** Kartu, input, daftar, tab: `border 1px #E2E8F0`, **tanpa shadow**.
 - **Shadow hanya untuk 3 elemen melayang:**
   1. **Bottom Nav** — `--shadow-nav` (garis atas + bayangan sangat tipis ke atas).
-  2. **Mic FAB** — `--shadow-fab`, plus cincin putih 4px yang memisahkannya dari nav.
-  3. **Bottom Sheet / Drawer / Dialog** — `--shadow-sheet` + overlay `rgba(17,24,22,0.40)` tanpa blur.
-- Toast memakai border semantik `1px` + `--shadow-fab` versi sama (melayang di atas konten).
-- Shadow selalu netral (turunan `#111816`), **tidak pernah berwarna**.
+  2. **Mic FAB** — `--shadow-fab`, plus ring tipis `#90E0EF` dan cincin putih 4px yang memisahkannya dari nav.
+  3. **Bottom Sheet / Drawer / Dialog** — `--shadow-sheet` + overlay `rgba(15, 23, 42, 0.40)` tanpa blur.
+- Toast memakai `bg #FFFFFF` + border `1px #E2E8F0` + border kiri `3px` warna semantik + `--shadow-fab` versi sama (melayang di atas konten).
+- Shadow selalu netral (turunan `#0F172A`), **tidak pernah berwarna**.
 - Urutan lapisan (`z-index`): konten 0 · top bar/sidebar 10 · bottom nav 20 · FAB 30 · banner offline 40 · overlay+sheet 50 · dialog PIN 60 · toast 70.
 
 ### 4.5 Safe area
@@ -440,17 +513,17 @@ Aturan: radius anak **lebih kecil** dari induk (kartu 16 → tombol di dalamnya 
 ## 5. Component & State Specifications
 
 > Konvensi status tombol untuk **semua** komponen interaktif:
-> **Default → Pressed** (`scale(0.97)` + warna pressed, 120ms) **→ Focus-visible** (ring 2px `#0F6E65`, offset 2px) **→ Disabled** (opacity 0.45, tanpa pressed) **→ Loading** (label diganti spinner 16px + teks tetap, mis. "Menyimpan…", tombol nonaktif untuk mencegah tap ganda).
+> **Default → Pressed** (`scale(0.97)` + warna pressed, 120ms) **→ Focus-visible** (ring 2px `#00B4D8`, offset 2px) **→ Disabled** (opacity 0.45, tanpa pressed) **→ Loading** (label diganti spinner 16px + teks tetap, mis. "Menyimpan…", tombol nonaktif untuk mencegah tap ganda).
 
 ### 5.1 App Shell — Mobile (`< 768px`)
 
-**A. Top App Bar** — tinggi `56px`, `bg #FFFFFF`, border bawah `1px #E2E6E3`, padding x 16px.
+**A. Top App Bar** — tinggi `56px`, `bg #FFFFFF`, border bawah `1px #E2E8F0`, padding x 16px.
 
 ```
 [ Warung Berkah Jaya  (DEMO) ]           [🔔³] [⚙]
   text-card 600, truncate      badge       48×48 48×48
 ```
-- Kiri: **Nama Warung** (`text-card`, 1 baris, truncate). Bila Demo User: badge `DEMO` (warning: `bg #FFFBEB / border #FDE68A / text #B45309`, `rounded-xs`, 12px/600) di sebelah nama. Mengetuk badge membuka dialog **"Reset data demo?"** (lihat keputusan terbuka #3).
+- Kiri: **Nama Warung** (`text-card`, 1 baris, truncate). Bila Demo User: pita/badge `DEMO` (`bg #03045E / text #FFFFFF`, `rounded-xs`, 12px/600) di sebelah nama. Mengetuk badge membuka dialog **"Reset data demo?"** (lihat keputusan terbuka #3).
 - Kanan: ikon **Lonceng** (`Bell`, 24px) dengan badge angka (`bg #DC2626`, teks putih 12px/600, min 18×18, `rounded-full`) jika ada peringatan aktif → membuka **Drawer Notifikasi Proaktif**. Lalu ikon **Pengaturan** (`Settings`, 24px) → `/pengaturan`.
 - Judul halaman **tidak** di top bar; judul halaman ada di konten (`text-title`) agar top bar tetap konsisten.
 - Status koneksi: saat online tidak ditampilkan apa-apa (tidak ada titik hijau dekoratif); saat offline muncul **Offline Banner** (§5.8) di bawah top bar.
@@ -471,31 +544,31 @@ Aturan: radius anak **lebih kecil** dari induk (kartu 16 → tombol di dalamnya 
 | 4 | Produk | `Package` | `/produk` | — |
 | 5 | Lainnya | `LayoutGrid` | buka **Bottom Sheet Lainnya** | titik 8px `#DC2626` jika ada peringatan restock |
 
-- Item biasa: ikon 24px di atas label 12px/600; area tap penuh slot (≥ 48px). Diam: `#5B6662`. Aktif: ikon + label `#0F6E65` (tanpa latar, tanpa garis).
+- Item biasa: ikon 24px di atas label 12px/600; area tap penuh slot (≥ 48px). Diam: `#52606D`. Aktif: ikon + label `#0077B6` (tanpa latar, tanpa garis).
 - Titik indikator: 8px `#DC2626` dengan cincin 2px `#FFFFFF`, di kanan-atas ikon.
-- **Mic FAB di slot 3:** lingkaran `56×56`, menonjol ke atas sehingga **pusatnya sejajar dengan tepi atas nav** (20px di atas garis nav), cincin putih 4px, `--shadow-fab`. Label "Jarvis" 12px/600 `#5B6662` tetap di baris label yang sama dengan slot lain.
+- **Mic FAB di slot 3:** lingkaran `56×56`, menonjol ke atas sehingga **pusatnya sejajar dengan tepi atas nav** (20px di atas garis nav), ring tipis `2px #90E0EF` + cincin putih 4px, `--shadow-fab`. Label "Jarvis" 12px/600 `#52606D` tetap di baris label yang sama dengan slot lain.
 
 **C. Bottom Sheet "Lainnya"**
-- Handle 32×4 `#E2E6E3` `rounded-full`, judul `Menu lainnya` (`text-section`), tombol tutup `X` 48×48.
-- Grid **2×2** kartu menu, gap 12px, padding 16px. Tiap kartu: `bg #FFFFFF`, `border #E2E6E3`, `rounded-xl`, tinggi **104px**, padding 16px, isi rata kiri:
-  - Ikon 24px `#0F6E65` di atas, label `text-card`, keterangan `text-caption #5B6662`.
+- Handle 32×4 `#E2E8F0` `rounded-full`, judul `Menu lainnya` (`text-section`), tombol tutup `X` 48×48.
+- Grid **2×2** kartu menu, gap 12px, padding 16px. Tiap kartu: `bg #FFFFFF`, `border #E2E8F0`, `rounded-xl`, tinggi **104px**, padding 16px, isi rata kiri:
+  - Ikon 24px `#0077B6` di atas, label `text-card`, keterangan `text-caption #52606D`.
 
 | Kartu | Ikon | Label | Keterangan / indikator |
 | --- | --- | --- | --- |
-| 1 | `Truck` | Restock & PO | badge warning `5 menipis` (jumlah stok menipis) |
+| 1 | `Truck` | Restock & PO | badge warning `5 menipis` (dot + teks `#D97706` di atas `#FFFFFF`) |
 | 2 | `ChartColumn` | Laporan & Analitik | `Omzet, untung, terlaris` |
 | 3 | `History` | Riwayat Aktivitas Agen | `Apa saja yang dikerjakan Jarvis` |
 | 4 | `Store` | Pengaturan Toko | `Profil, PIN, WhatsApp` |
 
-- Pressed: `bg #F6F7F5` + `scale(0.98)`. Menutup sheet otomatis setelah navigasi.
+- Pressed: `bg #F7F9FB` + `scale(0.98)`. Menutup sheet otomatis setelah navigasi.
 
 ### 5.2 App Shell — Desktop/Tablet (`≥ 768px`)
 
-- **Sidebar kiri 248px**, `bg #FFFFFF`, border kanan `1px #E2E6E3`, tinggi penuh, tidak scroll bersama konten.
-  - Header sidebar (padding 16px): logo kecil 32×32 + `Warung Jarvis` (`text-card`) + baris kedua nama warung (`text-body-sm #5B6662`) + badge `DEMO` bila demo.
-  - **7 item sejajar** (tinggi 44px, padding x 12px, gap ikon–teks 12px, `rounded-md`): Beranda · Transaksi · Produk · Restock & PO · Laporan & Analitik · Riwayat Aktivitas Agen · Pengaturan Toko. Aktif: `bg #E6F4F1`, teks + ikon `#0B534C`, 600. Hover: `bg #F6F7F5`. Badge angka di kanan item (Transaksi: kasbon jatuh tempo; Restock: stok menipis).
+- **Sidebar kiri 248px**, `bg #FFFFFF`, border kanan `1px #E2E8F0`, tinggi penuh, tidak scroll bersama konten.
+  - Header sidebar (padding 16px): logo kecil 32×32 + `Warung Jarvis` (`text-card`) + baris kedua nama warung (`text-body-sm #52606D`) + badge `DEMO` (`bg #03045E / text #FFFFFF`) bila demo.
+  - **7 item sejajar** (tinggi 44px, padding x 12px, gap ikon–teks 12px, `rounded-md`): Beranda · Transaksi · Produk · Restock & PO · Laporan & Analitik · Riwayat Aktivitas Agen · Pengaturan Toko. Aktif: `bg #CAF0F8`, teks + ikon `#03045E`, 600. Hover: `bg #F7F9FB`. Badge angka di kanan item (Transaksi: kasbon jatuh tempo; Restock: stok menipis).
   - Tidak ada menu "Lainnya" di desktop.
-- **Header konten** (tinggi 64px, di atas area konten, `bg #F6F7F5`, tanpa border): judul halaman `text-title` di kiri; lonceng + status offline di kanan. Tidak ada top bar terpisah.
+- **Header konten** (tinggi 64px, di atas area konten, `bg #F7F9FB`, tanpa border): judul halaman `text-title #03045E` di kiri; lonceng + status offline di kanan. Tidak ada top bar terpisah.
 - **Mic FAB mengambang** `56×56` di kanan bawah (`right/bottom 24px`), state sama dengan mobile.
 - **Jarvis Drawer di desktop** menjadi **sheet kanan** lebar 420px, tinggi penuh, overlay tetap (konten di belakang tetap terlihat redup). Bottom sheet lain (form produk, PO, dll.) menjadi **sheet kanan 480px**; dialog PIN menjadi dialog tengah 400px.
 
@@ -505,21 +578,21 @@ Ukuran visual & tap: **56×56**, `rounded-full`, ikon 24px. `aria-label` berubah
 
 | State | Visual | Ikon | Teks status di drawer | Tap berarti | `aria-label` |
 | --- | --- | --- | --- | --- | --- |
-| **Idle** | `bg #0F6E65`, cincin putih 4px, `--shadow-fab` | `Mic` putih | `Siap. Tekan mic lalu bicara.` | Mulai merekam | `Bicara ke Jarvis` |
-| **Listening** | `bg #FFFFFF`, **ring solid 3px `#DC2626`**, di luar ring: halo 6px `#FEF2F2` | 4 batang gelombang `#DC2626` (lebar 3px, gap 3px) yang tingginya mengikuti level suara mikrofon asli (8–20px) | `Mendengarkan…` + timer `0:04` (tabular) | Berhenti & kirim | `Berhenti merekam` |
-| **Processing** | `bg #0B534C` | Lingkaran progres 20px (garis 2px putih, busur 25%, berputar 900ms linear) | `Memproses…` | Tidak ada (tombol `aria-busy`, nonaktif) | `Jarvis sedang memproses` |
-| **Speaking** | `bg #0F6E65` | 3 batang equalizer putih, naik-turun pelan (1.2s ease-in-out, fase berbeda) | `Jarvis bicara` + tombol **Jeda** / **Stop** di header drawer | Hentikan suara Jarvis | `Hentikan suara Jarvis` |
+| **Idle** | `bg #0077B6`, ring tipis `2px #90E0EF` + cincin putih 4px, `--shadow-fab` | `Mic` `#FFFFFF` | `Siap. Tekan mic lalu bicara.` | Mulai merekam | `Bicara ke Jarvis` |
+| **Listening** | `bg #FFFFFF`, **ring solid 3px `#DC2626`**, di luar ring: halo 6px `rgba(220, 38, 38, 0.14)` | 4 batang gelombang `#DC2626` (lebar 3px, gap 3px) yang tingginya mengikuti level suara mikrofon asli (8–20px) | `Mendengarkan…` + timer `0:04` (tabular) | Berhenti & kirim | `Berhenti merekam` |
+| **Processing** | `bg #03045E`, ring tipis `2px #90E0EF` + cincin putih 4px | Lingkaran progres 20px `#00B4D8` (garis 2px `#00B4D8`, busur 25%, berputar 900ms linear) | `Memproses…` | Tidak ada (tombol `aria-busy`, nonaktif) | `Jarvis sedang memproses` |
+| **Speaking** | `bg #03045E`, ring tipis `2px #90E0EF` + cincin putih 4px | 3 batang gelombang suara / equalizer `#00B4D8`, naik-turun pelan (1.2s ease-in-out, fase berbeda) | `Jarvis bicara` + tombol **Jeda** / **Stop** di header drawer | Hentikan suara Jarvis | `Hentikan suara Jarvis` |
 
 Aturan perilaku:
 - Pergantian state memakai transisi warna 150ms; **tidak ada** kedip, blink, atau scale berulang di Processing.
 - Halo Listening boleh "bernapas" pelan (opacity 0.6 ↔ 1, 1.6s) — satu-satunya animasi berulang di FAB.
 - `prefers-reduced-motion: reduce` → semua animasi berulang dimatikan; state tetap terbaca dari warna, ikon statis (gelombang diam, `Loader` statis, `Volume2`), dan teks status.
-- Badge persetujuan tertunda: lingkaran 20px `bg #B45309` teks putih 12px/600 di kanan-atas FAB (`1`), `aria-label="1 menunggu persetujuan"`.
+- Badge persetujuan tertunda: lingkaran 20px `bg #D97706` teks `#0F172A` 12px/600 (cincin `2px #FFFFFF`) di kanan-atas FAB (`1`), `aria-label="1 menunggu persetujuan"`.
 - Bila mikrofon ditolak/gagal 2×: kembali ke Idle, drawer menyorot input teks (lihat §5.4).
 
 ### 5.4 Jarvis Voice Drawer (Bottom Sheet global)
 
-**Snap point (mobile):** `50%` tinggi layar saat mulai mendengarkan → otomatis naik ke `90%` saat kartu persetujuan muncul. Bisa ditarik turun untuk menutup. Overlay `rgba(17,24,22,0.40)`; menutup drawer **tidak** membatalkan kartu (kartu tersimpan sebagai tertunda).
+**Snap point (mobile):** `50%` tinggi layar saat mulai mendengarkan → otomatis naik ke `90%` saat kartu persetujuan muncul. Bisa ditarik turun untuk menutup. Overlay `rgba(15, 23, 42, 0.40)`; menutup drawer **tidak** membatalkan kartu (kartu tersimpan sebagai tertunda).
 
 ```
 ┌────────────────────────────────────┐ rounded-t-2xl, bg #FFFFFF
@@ -528,10 +601,10 @@ Aturan perilaku:
 ├────────────────────────────────────┤
 │                 ┌────────────────┐ │ E1 Transkrip
 │                 │ Nabati keju     │ │  gelembung pengguna: kanan,
-│                 │ satu, teh pucuk │ │  bg #E6F4F1, teks #111816, rounded-xl
+│                 │ satu, teh pucuk │ │  bg #CAF0F8, teks #03045E, rounded-xl
 │                 └────────────────┘ │
 │ Jarvis                              │  balasan Jarvis: kiri, tanpa gelembung,
-│ Oke, 2 barang. Totalnya Rp 6.500.   │  label "Jarvis" caption #5B6662
+│ Oke, 2 barang. Totalnya Rp 6.500.   │  label "Jarvis" caption #52606D
 │                                     │
 │ ┌ Kartu Persetujuan (E2) ─────────┐ │ Slot kartu HITL (§5.5)
 │ └─────────────────────────────────┘ │
@@ -541,16 +614,16 @@ Aturan perilaku:
 └────────────────────────────────────┘
 ```
 
-- **Header (56px):** titik status 8px (Idle `#5B6662`, Listening `#DC2626`, Processing `#0F6E65`, Speaking `#0F6E65`) + teks status (`text-label`). Kanan: tombol **Mute/Stop** (`VolumeX`/`Square`, 48×48) dan **Tutup** (`X`, 48×48).
-- **E1 Transkrip:** gelembung pengguna maks 80% lebar, `body` 16px. Balasan Jarvis `body` 16px `#111816`. Gelembung terbaru auto-scroll ke bawah. Saat Listening, teks sementara tampil abu (`#5B6662`, italic tidak dipakai) dengan placeholder `Mendengarkan…`.
-- **Quick Prompt Chips:** tinggi 40px (area tap 48px), `rounded-full`, `bg #FFFFFF`, `border #E2E6E3`, `text-label`. Isi persis dari PRD: `Catat Penjualan`, `Catat Kasbon`, `Hari ini untung berapa?`, `Stok minuman hampir habis, urus`. Scroll horizontal, tanpa scrollbar terlihat.
-- **E3 Input teks cadangan:** input 48px `rounded-md`, placeholder `Ketik perintah…`. Saat ada teks, Mic di sebelahnya berganti menjadi tombol **Kirim** (`SendHorizontal`, `bg #0F6E65`, 56×56) — pola yang sudah akrab dari WhatsApp.
-  - Saat STT gagal 2×: input mendapat fokus otomatis, border `#FDE68A` + teks bantu di atasnya `Suara kurang jelas. Silakan ketik perintah di sini.` (`warning-fg`, `body-sm`).
+- **Header (56px):** titik status 8px (Idle `#52606D`, Listening `#DC2626`, Processing `#00B4D8`, Speaking `#00B4D8`) + teks status (`text-label`). Kanan: tombol **Mute/Stop** (`VolumeX`/`Square`, 48×48) dan **Tutup** (`X`, 48×48).
+- **E1 Transkrip:** gelembung pengguna maks 80% lebar, `bg #CAF0F8`, teks wajib `#03045E`, `body` 16px. Balasan Jarvis `body` 16px `#0F172A`. Gelembung terbaru auto-scroll ke bawah. Saat Listening, teks sementara tampil muted (`#52606D`, italic tidak dipakai) dengan placeholder `Mendengarkan…`.
+- **Quick Prompt Chips:** tinggi 40px (area tap 48px), `rounded-full`, `bg #FFFFFF`, `border #E2E8F0`, `text-label`. Isi persis dari PRD: `Catat Penjualan`, `Catat Kasbon`, `Hari ini untung berapa?`, `Stok minuman hampir habis, urus`. Scroll horizontal, tanpa scrollbar terlihat.
+- **E3 Input teks cadangan:** input 48px `rounded-md`, placeholder `Ketik perintah…`. Saat ada teks, Mic di sebelahnya berganti menjadi tombol **Kirim** (`SendHorizontal`, `bg #0077B6`, pressed `#03045E`, 56×56) — pola yang sudah akrab dari WhatsApp.
+  - Saat STT gagal 2×: input mendapat fokus otomatis, border `1.5px #D97706` + teks bantu di atasnya `Suara kurang jelas. Silakan ketik perintah di sini.` (`text-warning` `#D97706`, `body-sm`).
 - **Offline:** input & mic nonaktif, teks bantu netral `Sedang offline. Jarvis bisa dipakai lagi setelah tersambung.`
 
 ### 5.5 Kartu Persetujuan HITL (3 tingkat risiko)
 
-**Anatomi umum (semua tingkat):** `bg #FFFFFF`, border `1px` warna-border semantik sesuai risiko, `rounded-xl`, padding 16px, gap vertikal 12px.
+**Anatomi umum (semua tingkat):** `bg #FFFFFF`, border luar `1px #E2E8F0` + **border kiri `3px`** warna semantik sesuai risiko (tanpa blok kartu pastel penuh), `rounded-xl`, padding 16px, gap vertikal 12px.
 
 ```
 ┌───────────────────────────────────────┐
@@ -566,17 +639,17 @@ Aturan perilaku:
 └───────────────────────────────────────┘
 ```
 
-> Kartu HITL berada langsung di permukaan drawer (bukan kartu di dalam kartu). Blok tambahan di dalam kartu (alasan agen, draf pesan) memakai **inset panel**: `bg #F6F7F5`, `rounded-sm`, padding 12px, **tanpa border dan tanpa shadow**.
+> Kartu HITL berada langsung di permukaan drawer (bukan kartu di dalam kartu). Blok tambahan di dalam kartu (alasan agen, draf pesan) memakai **inset panel**: `bg #F7F9FB`, `rounded-sm`, padding 12px, **tanpa border dan tanpa shadow**.
 
 | | **Risiko Rendah** | **Risiko Sedang** | **Risiko Tinggi** |
 | --- | --- | --- | --- |
 | Contoh aksi (PRD) | Catat penjualan, catat kasbon, tambah/ubah produk, catat pelunasan, tambah supplier | Koreksi/batal transaksi, penyesuaian stok opname | Kirim WA PO ke supplier, tagih kasbon via WA, hapus produk/supplier, ubah pengaturan sensitif |
-| Border kartu | `#BBF7D0` | `#FDE68A` | `#FECACA` |
-| Badge | `Risiko Rendah` (success) | `Risiko Sedang` (warning) | `Risiko Tinggi` (danger) |
+| Aksen border kiri `3px` | `#16A34A` | `#D97706` | `#DC2626` |
+| Badge | `Risiko Rendah` (dot + teks `#16A34A` di atas `#FFFFFF`) | `Risiko Sedang` (dot + teks `#D97706` di atas `#FFFFFF`) | `Risiko Tinggi` (dot + teks `#DC2626` di atas `#FFFFFF`) |
 | Isi | Ringkasan item + jumlah + total | Tabel **Sebelum → Sesudah** per item + baris **Dampak** (stok, omzet/kas, sisa utang) | Draf pesan WA (textarea bisa diedit, inset panel) + **Alasan Jarvis** (inset panel, `body-sm`) + tujuan (nama supplier/pelanggan + nomor) |
 | Aksi primer | **`OK / Simpan`** (primer, full width 48px) | **`Konfirmasi Perubahan`** (primer, full width 48px) | **`Approve & Eksekusi`** (primer, full width 48px) → membuka **Modal PIN** (§5.6). Untuk hapus: **`Hapus Permanen`** (destruktif `#DC2626`) → Modal PIN. |
 | Aksi lain | `Edit` (outline) + `Batal` (ghost), sejajar 50/50 | `Batal` (outline) | `Tolak` (outline) |
-| Persetujuan lisan | Ya — teks bantu `atau ucapkan "OK"` (`caption #5B6662`) | Tidak | Tidak |
+| Persetujuan lisan | Ya — teks bantu `atau ucapkan "OK"` (`caption #52606D`) | Tidak | Tidak |
 | Tombol primer aktif jika | selalu | pratinjau dampak sudah tampil | draf terisi (tidak kosong) |
 
 **Tabel Sebelum → Sesudah (Risiko Sedang):** 3 kolom `Barang | Sebelum | Sesudah`, angka rata kanan, nilai berubah ditebalkan (600); baris Dampak memakai teks bertanda: `Stok Aqua 1L +1`, `Omzet −Rp 4.000`.
@@ -585,11 +658,11 @@ Aturan perilaku:
 
 | Status | Badge | Perubahan kartu |
 | --- | --- | --- |
-| `Menunggu` | inactive | Tombol aktif. |
-| `Berhasil Dieksekusi` | success + ikon `Check` | Tombol diganti satu baris `Tersimpan 14:32`; kartu tetap terlihat (riwayat percakapan). |
-| `Ditolak` | inactive | Tombol hilang; Jarvis membalas `Oke, dibatalkan. Mau diubah dulu?` |
-| `Gagal` | danger + ikon `CircleAlert` | Alasan singkat `body-sm danger-fg` + tombol `Coba Lagi` (primer) & `Tutup` (outline). |
-| `Kedaluwarsa` | inactive | Teks `Sudah lewat 15 menit.` + tombol `Susun Ulang` (outline). |
+| `Menunggu` | neutral-status (`#4B5563`) | Tombol aktif. |
+| `Berhasil Dieksekusi` | success (`#16A34A`) + ikon `Check` | Tombol diganti satu baris `Tersimpan 14:32`; kartu tetap terlihat (riwayat percakapan). |
+| `Ditolak` | neutral-status (`#4B5563`) | Tombol hilang; Jarvis membalas `Oke, dibatalkan. Mau diubah dulu?` |
+| `Gagal` | danger (`#DC2626`) + ikon `CircleAlert` | Alasan singkat `body-sm text-danger` (`#DC2626`) + tombol `Coba Lagi` (primer) & `Tutup` (outline). |
+| `Kedaluwarsa` | neutral-status (`#4B5563`) | Teks `Sudah lewat 15 menit.` + tombol `Susun Ulang` (outline). |
 
 **Antrean persetujuan (lebih dari 1 kartu):** penanda `1/3` (tabular) di kanan atas + panah `ChevronLeft/Right` 48×48; geser manual (tidak pernah otomatis). Di bawah antrean: tombol `Approve Semua (3)` (primer) — meminta PIN **satu kali** untuk semua kartu Risiko Tinggi.
 
@@ -598,13 +671,13 @@ Aturan perilaku:
 - **Mobile:** bottom sheet setinggi konten (±520px), di atas drawer/sheet lain (z 60). **Desktop:** dialog 400px di tengah.
 - Isi dari atas ke bawah:
   1. Judul `Masukkan PIN` (`text-section`) + tombol tutup.
-  2. Konteks satu baris (`body-sm #5B6662`): `Untuk kirim pesanan WA ke Agen Tirta Jaya` / `Untuk hapus Kopi Sachet X`.
-  3. **6 kotak digit**: masing-masing `44×52`, gap 8px (total 304px, muat di 328px), `rounded-sm`, border `#E2E6E3`, kotak aktif border 2px `#0F6E65`. Digit terisi ditampilkan sebagai titik 12px `#111816` (tersamar).
+  2. Konteks satu baris (`body-sm #52606D`): `Untuk kirim pesanan WA ke Agen Tirta Jaya` / `Untuk hapus Kopi Sachet X`.
+  3. **6 kotak digit**: masing-masing `44×52`, gap 8px (total 304px, muat di 328px), `rounded-sm`, border `#E2E8F0`, kotak aktif border `2px #0077B6` + focus ring `#00B4D8`. Input/tampilan memakai **`IBM Plex Mono`** (`font-mono tabular-nums`); digit terisi ditampilkan sebagai titik 12px `#0F172A` (tersamar).
   4. Baris pesan (tinggi tetap 20px agar layout tidak melompat): kosong / error.
-  5. **Keypad angka 3×4**: tombol `1–9`, `0`, `⌫` (`Delete`), sel kiri bawah kosong. Tiap tombol **minimal 96×56**, `bg #FFFFFF`, border `#E2E6E3`, `rounded-md`, angka `text-display` 24px/600 tabular. Pressed `bg #F6F7F5` + `scale(0.97)`.
-  6. Tautan `Lupa PIN?` (ghost, 48px) — tidak tampil untuk Demo User; Demo User melihat `PIN demo: 123456` (`caption #5B6662`).
+  5. **Keypad angka 3×4**: tombol `1–9`, `0`, `⌫` (`Delete`), sel kiri bawah kosong. Tiap tombol **minimal 96×56**, `bg #FFFFFF`, border `#E2E8F0`, `rounded-md`, angka **`IBM Plex Mono`** (`font-mono`) 24px/600 tabular. Pressed `bg #F7F9FB` + `scale(0.97)`.
+  6. Tautan `Lupa PIN?` (ghost, 48px) — tidak tampil untuk Demo User; Demo User melihat `PIN demo: 123456` (`caption #52606D`, angka `123456` dalam `font-mono`).
 - **Perilaku:** kirim otomatis saat digit ke-6 diisi (tidak perlu tombol OK). Keyboard fisik/desktop didukung (input tersembunyi `inputMode="numeric"`, `autocomplete="one-time-code"`, `maxLength={6}`).
-- **PIN salah:** kotak berganti `bg #FEF2F2 / border #FECACA`, pesan `PIN salah (sisa percobaan: 3)` (`danger-fg`), digit dikosongkan. Tidak ada animasi goyang.
+- **PIN salah:** kotak berganti `bg #FFFFFF / border 1.5px #DC2626`, pesan `PIN salah (sisa percobaan: 3)` (`text-danger` `#DC2626`), digit dikosongkan. Tidak ada animasi goyang.
 - **Terkunci (5× salah):** keypad nonaktif, pesan `PIN dikunci 5 menit. Coba lagi pukul 14:37.` + tautan `Lupa PIN?`.
 - **Memproses:** keypad nonaktif, baris pesan `Memeriksa PIN…` dengan spinner 16px.
 
@@ -615,39 +688,39 @@ Aturan perilaku:
 | **Tombol** | Tinggi 48px (primer/sekunder/destruktif), 40px untuk tombol di dalam baris daftar (area tap tetap 48px lewat padding). Padding x 16px. Ikon 20px, gap 8px. Full width di sheet & kartu HITL. |
 | **Input / Select / Textarea** | Tinggi 48px, padding x 12px, `text-body` 16px, label `text-label` di atas (gap 6→ dibulatkan 8px), teks bantu/error `body-sm` di bawah. Input uang: awalan `Rp` di dalam input, `inputMode="numeric"`, tampil berpemisah ribuan. |
 | **Stepper `−/+`** | Tombol 40×40 (`rounded-sm`, border) + angka tabular di tengah lebar 48px. Total 128px. |
-| **Chip filter** | Tinggi 36px (area tap 48px), `rounded-full`, padding x 12px, `text-label`. Satu baris scroll horizontal. Terpilih: `bg #E6F4F1`, border `#0F6E65`, teks `#0B534C`, ikon `Check` 16px di depan. |
-| **Tabs** | Tinggi 48px, latar `#FFFFFF` dengan garis bawah `1px #E2E6E3`; tab aktif teks `#0F6E65` 600 + garis 2px `#0F6E65`; tab diam `#5B6662`. Lebar tab sama (`flex-1`) untuk 2–3 tab. Menempel (sticky) di bawah top bar saat scroll. |
-| **Badge status** | Tinggi 22px, padding x 8px, `rounded-xs`, `caption` 12px/600, pola tint+border+teks. Ikon 12px opsional di depan. |
-| **Kartu** | `bg #FFFFFF`, `border #E2E6E3`, `rounded-xl`, padding 16px. Kartu yang bisa diketuk: pressed `bg #F6F7F5` (tanpa angkat/shadow). |
-| **Baris daftar** | Tinggi min 64px, padding 12px 16px, pemisah `1px #E2E6E3` antar baris di dalam satu kartu daftar (bukan kartu per baris jika > 5 item sejenis). |
-| **Toast** | Muncul di atas (di bawah top bar), lebar konten (358px), `rounded-md`, `bg #FFFFFF` + border semantik 1px + ikon semantik 20px + teks `body-sm #111816`. Satu toast sekaligus, 4 detik, bisa digeser. Contoh: `Produk berhasil disimpan`, `2 terkirim, 1 gagal`. |
+| **Chip filter** | Tinggi 36px (area tap 48px), `rounded-full`, padding x 12px, `text-label`. Satu baris scroll horizontal. Terpilih: `bg #CAF0F8`, border `#90E0EF`, teks `#03045E`, ikon `Check` 16px di depan. |
+| **Tabs** | Tinggi 48px, latar `#FFFFFF` dengan garis bawah `1px #E2E8F0`; tab aktif teks `#0077B6` 600 + garis 2px `#0077B6`; tab diam `#52606D`. Lebar tab sama (`flex-1`) untuk 2–3 tab. Menempel (sticky) di bawah top bar saat scroll. |
+| **Badge status** | Tinggi 22px, padding x 8px, `rounded-xs`, `caption` 12px/600, pola flat putih (`bg #FFFFFF` + border `1px #E2E8F0` + status dot `6px` & label tegas warna semantik, tanpa latar pastel penuh). Ikon 12px opsional di depan. |
+| **Kartu** | `bg #FFFFFF`, `border #E2E8F0`, `rounded-xl`, padding 16px. Kartu yang bisa diketuk: pressed `bg #F7F9FB` (tanpa angkat/shadow). |
+| **Baris daftar** | Tinggi min 64px, padding 12px 16px, pemisah `1px #E2E8F0` antar baris di dalam satu kartu daftar (bukan kartu per baris jika > 5 item sejenis). |
+| **Toast** | Muncul di atas (di bawah top bar), lebar konten (358px), `rounded-md`, `bg #FFFFFF` + border `1px #E2E8F0` + border kiri `3px` warna semantik + ikon semantik 20px + teks `body-sm #0F172A`. Satu toast sekaligus, 4 detik, bisa digeser. Contoh: `Produk berhasil disimpan`, `2 terkirim, 1 gagal`. |
 | **Bottom sheet umum** | Handle, judul `text-section` + `X`, konten scroll, **sticky footer** berisi tombol (primer di kanan/atas, batal di kiri/bawah). Padding 16px. Transisi §5.9. |
 | **Dialog konfirmasi** | Untuk aksi tanpa PIN (mis. `Reset data demo?`, `Batalkan PO?`): judul, 1–2 kalimat dampak, 2 tombol sejajar. |
-| **Banner inline** | Tinggi min 48px, `rounded-md`, pola semantik, ikon 20px + teks + aksi teks. Contoh banner produk mirip: `Sudah ada "Nabati Keju 250g". Mau digabung?` + `Gabung ke Produk Eksisting` / `Tetap Buat Baru`. |
+| **Banner inline** | Tinggi min 48px, `rounded-md`, `bg #FFFFFF` + border `1px #E2E8F0` + border kiri `3px` warna semantik (tanpa blok pastel penuh), ikon 20px + teks + aksi teks. Contoh banner produk mirip (`#D97706`): `Sudah ada "Nabati Keju 250g". Mau digabung?` + `Gabung ke Produk Eksisting` / `Tetap Buat Baru`. |
 
 ### 5.8 State sistem
 
 **Skeleton loading** (bukan spinner polos)
 - Bentuk persis kartu aslinya: kartu metrik = kotak label 60×12 + kotak angka 100×24; baris transaksi = lingkaran 40px + 2 garis (160×14, 96×12) + kotak nominal 64×16 di kanan.
-- Warna blok `#F3F4F6` di atas kartu putih; kartu dan border tetap tampil.
+- Warna blok `#E2E8F0` di atas kartu `#FFFFFF`; kartu dan border tetap tampil.
 - Animasi: opacity 1 ↔ 0.6, 1.2s ease-in-out (tanpa shimmer bergerak). Mati saat `prefers-reduced-motion`.
 - Jumlah skeleton = jumlah item yang biasa tampil (4 metrik, 5 transaksi, 6 produk).
 
 **Empty state**
-- Di dalam area yang kosong (bukan layar penuh), rata tengah, padding vertikal 32px: ikon `lucide` 32px `#5B6662` di lingkaran 56px `#F3F4F6` · kalimat `body` `#111816` · **satu** tombol (sekunder atau primer jika itu aksi utama halaman).
+- Di dalam area yang kosong (bukan layar penuh), rata tengah, padding vertikal 32px: ikon `lucide` 32px `#52606D` di lingkaran 56px `#F7F9FB` (border `1px #E2E8F0`) · kalimat `body` `#0F172A` · **satu** tombol (sekunder atau primer jika itu aksi utama halaman).
 - Copy dari PRD, contoh:
   - Beranda (transaksi): `Belum ada transaksi hari ini. Tekan tombol mikrofon untuk mulai mencatat.` → tombol `Bicara ke Jarvis`.
   - Produk: `Belum ada produk. Tambahkan produk pertama secara manual atau cukup ucapkan ke Jarvis.` → `+ Tambah Manual`.
   - Transaksi (filter): `Belum ada transaksi pada filter ini.` → `Hapus Filter`.
-  - Peringatan proaktif kosong: kartu success tipis satu baris `Semua stok & kasbon aman`.
+  - Peringatan proaktif kosong: kartu `#FFFFFF` satu baris dengan border kiri `3px #16A34A` + status dot `#16A34A` `Semua stok & kasbon aman`.
 
 **Offline state**
-- Banner penuh lebar di bawah top bar (mobile) / di atas header konten (desktop), tinggi 40px, `bg #F3F4F6`, border bawah `#E5E7EB`, ikon `WifiOff` 16px + teks `body-sm #4B5563`: `Sedang offline. Data terakhir tetap bisa dilihat.`
+- Banner penuh lebar di bawah top bar (mobile) / di atas header konten (desktop), tinggi 40px, `bg #FFFFFF`, border bawah `1px #E2E8F0` + border kiri `3px #4B5563`, ikon `WifiOff` 16px `#4B5563` + teks `body-sm #4B5563`: `Sedang offline. Data terakhir tetap bisa dilihat.`
 - **Tidak memblokir** pembacaan: konten cache tetap tampil normal. Semua aksi tulis (simpan, approve, kirim, mic) **nonaktif** dengan opacity 0.45; mengetuknya memunculkan toast `Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.`
 - Saat kembali online: banner hilang, toast success singkat `Tersambung lagi`.
 
 **Error memuat data**
-- Di dalam kartu yang gagal: ikon `CircleAlert` `danger-fg`, `Gagal memuat data.` + tombol `Coba Lagi` (outline). Kartu lain tetap tampil.
+- Di dalam kartu yang gagal: ikon `CircleAlert` `text-danger` (`#DC2626`), `Gagal memuat data.` + tombol `Coba Lagi` (outline). Kartu lain tetap tampil.
 
 ### 5.9 Micro-interaction & motion
 
@@ -658,7 +731,7 @@ Aturan perilaku:
 | Tutup bottom sheet | 200ms ease-in. Bisa ditarik turun (drag) > 30% tinggi untuk menutup. |
 | Ganti tab / chip | Garis bawah tab bergeser 200ms; konten ganti tanpa animasi slide. |
 | Toast | Masuk dari atas `translateY(-8px)` + fade 200ms. |
-| Angka berubah setelah aksi (mis. omzet naik) | Latar baris/kartu kilas `#E6F4F1` → putih 600ms, satu kali. Tidak ada animasi menghitung angka. |
+| Angka berubah setelah aksi (mis. omzet naik) | Latar baris/kartu kilas `#CAF0F8` → `#FFFFFF` 600ms, satu kali. Tidak ada animasi menghitung angka. |
 | Mic FAB | Lihat §5.3. |
 | **Dilarang** | 3D tilt, parallax, carousel otomatis, confetti, bounce, shake, elemen mengambang naik-turun, hover-lift kartu, animasi saat scroll. |
 
@@ -669,25 +742,28 @@ Aturan perilaku:
 Centang **semua** sebelum satu layar dinyatakan selesai di FigCraft maupun di kode.
 
 **Warna & permukaan**
-- [ ] Tidak ada hex di luar palet §2.1 (kecuali logo Google).
-- [ ] Tidak ada gradient apa pun—terutama ungu/indigo/biru neon/pink.
+- [ ] Tidak ada hex di luar palet terkunci §2.1 (kecuali logo Google).
+- [ ] **Dilarang** memakai gradient biru-cyan atau gradient dekoratif apa pun (semua permukaan dan aksen wajib *flat solid*).
+- [ ] **Dilarang** menggunakan teks putih (`#FFFFFF`) di atas `#00B4D8`, `#90E0EF`, maupun `#CAF0F8` (teks di atas cyan muda wajib `#03045E`).
+- [ ] **Dilarang** menjadikan `#CAF0F8` sebagai background utama halaman (hanya *soft tint* terbatas: gelembung chat pengguna, chip terpilih, item nav aktif sidebar).
+- [ ] **Dilarang** memakai blok kartu penuh berwarna pastel untuk status semantik (wajib permukaan `#FFFFFF` + border kiri `3px` warna semantik dan/atau status dot + label teks tegas).
 - [ ] Tidak ada glow, neon, atau drop shadow berwarna.
 - [ ] Tidak ada glassmorphism / `backdrop-blur` (overlay sheet pun tanpa blur).
 - [ ] Tidak ada blob/lingkaran blur dekoratif di latar.
 - [ ] Shadow hanya pada Bottom Nav, Mic FAB, sheet/dialog, toast.
-- [ ] Proporsi warna terasa 85/10/5; maksimal satu tombol primer solid per layar/sheet.
+- [ ] Proporsi warna terasa ~85/10/5; maksimal satu tombol primer solid (`#0077B6`) per layar/sheet.
 
 **Struktur**
-- [ ] Tidak ada kartu di dalam kartu (pakai inset panel `#F6F7F5` tanpa border, atau baris berpemisah).
+- [ ] Tidak ada kartu di dalam kartu (pakai inset panel `#F7F9FB` tanpa border, atau baris berpemisah).
 - [ ] Tepi kiri = tepi kanan (16px mobile; 24/32px desktop) di setiap elemen termasuk banner & chip pertama.
 - [ ] Tidak ada area kosong tak disengaja; halaman pendek ditutup empty state/kartu yang bermakna.
 - [ ] Semua target sentuh ≥ 48×48 (FAB 56×56), jarak antar target ≥ 8px.
 - [ ] Aksi utama ada di sepertiga bawah layar atau sticky footer sheet.
 
 **Tipografi & angka**
-- [ ] Hanya Plus Jakarta Sans, bobot 400/500/600/700.
-- [ ] Tidak ada teks < 12px; input 16px.
-- [ ] Semua angka `tabular-nums`, Rupiah `Rp 126.000`, kolom angka rata kanan, satuan selalu tertulis.
+- [ ] Hanya **`IBM Plex Sans`** (`--font-sans`, bobot `400`/`500`/`600`/`700`) untuk seluruh teks UI & nominal Rupiah, serta **`IBM Plex Mono`** (`--font-mono`, bobot `500`/`600`) khusus untuk PIN 6 digit, kode PO/SKU, dan timestamp audit trail.
+- [ ] Tidak ada teks < 12px (caption/badge minimal `12px`, body/daftar item minimal `14px` di layar `360px`); semua input `16px`.
+- [ ] Semua angka memakai `tabular-nums` + `font-feature-settings: "tnum" 1, "lnum" 1`, Rupiah `Rp 1.245.000`, kolom angka rata kanan, satuan selalu tertulis.
 
 **Ikon & ilustrasi**
 - [ ] Hanya ikon `lucide-react`, satu ukuran per konteks (16/20/24), stroke default.
@@ -736,7 +812,7 @@ Centang **semua** sebelum satu layar dinyatakan selesai di FigCraft maupun di ko
 
 **Nama komponen & varian:** `Kategori/Nama` dengan properti varian — `Button` {variant: primary | outline | ghost | destructive, size: md | sm, state: default | pressed | disabled | loading}, `MicFab` {state: idle | listening | processing | speaking, pending: true | false}, `HitlCard` {risk: low | medium | high, status: menunggu | berhasil | ditolak | gagal | kedaluwarsa}, `Badge` {tone: success | warning | danger | inactive | demo}, `NavItem` {active: true | false, indicator: none | dot}.
 
-**Variabel FigCraft:** buat koleksi `color` (semua token §2.1 dengan nama sama seperti CSS: `background`, `card`, `primary`, `success-bg`, …), `space` (4–48), `radius` (xs 6 … 2xl 24), dan text style sesuai §3.2 (`display`, `metric`, `title`, …). Semua layar wajib memakai variabel/style ini—tidak ada nilai lepas.
+**Variabel FigCraft:** buat koleksi `color` (semua token §2.1 dengan nama sama seperti CSS: `background`, `card`, `brand-navy`, `primary`, `brand-pacific`, `brand-sky`, `brand-ice`, `success`, `warning`, `danger`, `neutral-status`, …), `space` (4–48), `radius` (xs 6 … 2xl 24), dan text style sesuai §3.2 (`display`, `metric`, `title`, …, `mono-pin`, `mono-code`). Semua layar wajib memakai variabel/style ini—tidak ada nilai lepas.
 
 ### 7.2 Aturan auto-layout
 
@@ -745,15 +821,15 @@ Centang **semua** sebelum satu layar dinyatakan selesai di FigCraft maupun di ko
 - Di dalam bagian: gap **12** antar kartu, gap **8** antar elemen kecil.
 - Kartu: auto-layout vertikal, padding 16, gap 12, `fill` lebar.
 - Baris angka: auto-layout horizontal `space-between`; teks angka rata kanan.
-- Bottom sheet: frame terpisah di atas layar dasar yang diredupkan (overlay 40% `#111816`), sticky footer sebagai auto-layout terpisah.
+- Bottom sheet: frame terpisah di atas layar dasar yang diredupkan (overlay 40% `#0F172A`), sticky footer sebagai auto-layout terpisah.
 - Grid 2×2 metrik: auto-layout wrap, 2 kolom, gap 12.
 - Desktop: frame `1280×800`, auto-layout horizontal: `Sidebar` (248, fixed) + `Main` (fill, padding 32, max konten 1040).
 
 ### 7.3 Urutan pembuatan (satu per satu, verifikasi tiap langkah)
 
 **Langkah 1 — `00 Foundation`**
-1. `F-01 Colors` — swatch semua token + label hex + peran; contoh pola semantik (badge + banner) per status.
-2. `F-02 Typography` — semua text style dengan contoh copy nyata (`Rp 1.250.000`, `Nabati Keju 500g`, `Stok tinggal 3 dus`).
+1. `F-01 Colors` — swatch semua token + label hex + peran; contoh pola semantik flat (`#FFFFFF` + border kiri `3px` + status dot/label tegas) per status.
+2. `F-02 Typography` — semua text style `IBM Plex Sans` (`Rp 1.245.000`, `Nabati Keju 500g`, `Stok tinggal 3 dus`) & `IBM Plex Mono` (`PIN 123456`, `PO-2026-0142`, `10 Des, 14:32:08`).
 3. `F-03 Spacing & Radius & Elevation` — skala 4px, contoh radius, 3 shadow yang diizinkan.
 4. `F-04 Icons` — daftar ikon `lucide` yang dipakai + ukurannya.
 
@@ -772,10 +848,10 @@ Button · Input (diam/fokus/error/disabled, input Rupiah) · Stepper · Chip · 
 
 | Frame | Isi utama (urut atas → bawah) |
 | --- | --- |
-| **P1-01 Login / Masuk** | Header branding ringkas (logo 40, `Warung Jarvis`, `Kelola stok, penjualan, kasbon, dan restock warung cukup dengan suara`) · **Kartu Demo** (border `#0F6E65`, latar `#E6F4F1`, judul `Coba langsung dengan data warung contoh tanpa perlu daftar`, tombol primer `Masuk Mode Demo`, caption `PIN demo: 123456`) — terlihat tanpa scroll · Tabs `Masuk` / `Daftar Toko` · tombol Google `Masuk dengan Google` (komponen resmi `@react-oauth/google`, tema outline, lebar penuh, 48px) · pemisah `atau` · Email, Kata Sandi (toggle lihat), `Lupa kata sandi?` · tombol `Masuk ke Toko`. Tanpa top bar/nav. |
+| **P1-01 Login / Masuk** | Header branding ringkas (logo 40, `Warung Jarvis`, `Kelola stok, penjualan, kasbon, dan restock warung cukup dengan suara`) · **Kartu Demo** (`bg #FFFFFF`, border `1px #E2E8F0` + border kiri `3px #03045E`, pita/badge `DEMO` `#03045E` teks `#FFFFFF`, judul `Coba langsung dengan data warung contoh tanpa perlu daftar`, tombol primer `#0077B6` `Masuk Mode Demo`, caption `PIN demo: 123456` dengan digit `font-mono`) — terlihat tanpa scroll · Tabs `Masuk` / `Daftar Toko` · tombol Google `Masuk dengan Google` (komponen resmi `@react-oauth/google`, tema outline, lebar penuh, 48px) · pemisah `atau` · Email, Kata Sandi (toggle lihat), `Lupa kata sandi?` · tombol `Masuk ke Toko`. Tanpa top bar/nav. |
 | P1-02 Daftar Toko | Sama, tab `Daftar Toko`: Nama Pemilik, Nama Warung, Email, Kata Sandi, Konfirmasi, PIN 6 digit + keterangan PIN · `Daftar & Buka Toko`. |
 | P1-03 Lengkapi Toko (Onboarding Google) | Sheet wajib (tanpa tombol tutup): Nama & Email Google (read-only), Nama Warung, PIN 6 digit · `Simpan & Buka Toko`. |
-| P1-04 Menyiapkan Demo | Overlay penuh `#F6F7F5`, spinner 24 + `Menyiapkan data contoh warung…`. |
+| P1-04 Menyiapkan Demo | Overlay penuh `#F7F9FB`, spinner 24 + `Menyiapkan data contoh warung…`. |
 | P1-05 Lupa Kata Sandi | Sheet: Email · `Kirim Tautan Reset`. |
 | P1-06 Error Inline | Login dengan pesan `Email atau kata sandi salah.` |
 | **P2-01 Beranda / Default** | Judul sapaan `Selamat pagi, mau catat apa?` sebagai bagian dari Hero card · **Grid 2×2 metrik**: Omzet Hari Ini (+ `12 transaksi · Kas masuk Rp …`), Untung Bersih, Kasbon Aktif (+ `3 pelanggan`), Peringatan Stok (badge danger jika > 0) — tiap kartu ikon `ChevronRight` 16 kecil sebagai tanda bisa diketuk · **Hero Voice Card** (tombol sekunder besar 56px `Tekan & Bicara ke Jarvis` + chips) · **Perlu perhatian** (maks 3 kartu: C1 stok menipis `Nabati Keju 500g sisa 15, laku 12/hari — habis ±1 hari lagi` + `Urus Restock`; C2 kasbon `Bu Siti — Rp 15.000, lewat 7 hari` + `Tagih WA`) · **Transaksi terakhir** + `Lihat Semua →` (5 baris: ikon jenis, ringkasan, `HH:mm`, nominal, tombol `Koreksi`). |
@@ -783,7 +859,7 @@ Button · Input (diam/fokus/error/disabled, input Rupiah) · Stepper · Chip · 
 | P2-03 Beranda / Toko Baru | Metrik `Rp 0` + `Belum ada transaksi hari ini`, kartu `Semua stok & kasbon aman`, empty state transaksi. |
 | P2-04 Beranda + Jarvis Listening | Layar dasar redup + drawer 50%. |
 | **P3-01 Produk / Katalog** | Judul `Produk` · Tabs `Katalog Produk` / `Supplier` / `Stok Opname` · Search `Cari nama, panggilan, atau varian` · chips status (`Semua`, `Menipis`, `Habis`) + chips kategori · baris 2 tombol `+ Tambah Manual` (outline) & `Tambah via Suara` (outline + `Mic`) · daftar kartu produk: nama + badge varian, kategori/alias (caption), `Modal Rp 2.000 · Jual Rp 3.000 · Untung Rp 1.000/pcs` (tabular), badge stok (`Sisa 40` success / `Sisa 5` warning / `Habis` danger), supplier, ikon `Pencil` & `Trash2` 48×48. |
-| P3-02 Form Produk (Tambah) | Sheet: field PRD + banner kuning produk mirip + dropdown supplier dengan label `Sesuai Sektor` · footer `Batal` / `Simpan Produk`. |
+| P3-02 Form Produk (Tambah) | Sheet: field PRD + banner produk mirip (`bg #FFFFFF`, border kiri `3px #D97706`) + dropdown supplier dengan label `Sesuai Sektor` · footer `Batal` / `Simpan Produk`. |
 | P3-03 Form Produk (Edit) | Stok read-only + `Koreksi Stok` & `Catat Barang Masuk`. |
 | P3-04 Hapus Produk | Dialog risiko tinggi: nama produk, dampak (`Riwayat transaksi lama tetap tersimpan.`) → `Hapus Permanen` (destruktif) → PIN Modal. |
 | P3-05 Supplier | Chips sektor · kartu supplier: nama, nomor WA, badge sektor (inactive tone), `Harga terakhir Rp 42.000/dus = Rp 1.750/botol` atau `Belum ada riwayat kulakan` · `+ Tambah Supplier`. |
@@ -804,13 +880,13 @@ Button · Input (diam/fokus/error/disabled, input Rupiah) · Stepper · Chip · 
 | P5-04 Terima Barang | Jumlah diterima per item (satuan kulakan → konversi), total nota, pratinjau Harga Modal Baru, pilihan parsial, `+ Item di Luar Pesanan` · `Konfirmasi Barang Masuk`. |
 | P5-05 Barang Masuk Langsung | Supplier / `Beli di pasar/toko`, item, total nota, pratinjau · `Konfirmasi Barang Masuk`. |
 | P5-06 Riwayat PO | Daftar PO: badge sumber (`Pesanan Agen`/`Langsung`), status akhir, tanggal terima, total aktual. |
-| **P6-01 Laporan / Hari Ini** | Chips periode (`Hari Ini`, `Kemarin`, `Minggu Ini`, `Bulan Ini`) + `Tanya Jarvis soal Laporan` (outline + `Mic`) · grid 2×2: Omzet, Modal (HPP), Untung Bersih (+ `Margin 33,3%`), Kasbon Belum Kembali · grafik `recharts` (bar omzet `#0F6E65`, garis untung `#111816` 2px, grid `#E2E6E3`, label `#5B6662` 12px tabular, tooltip kartu putih ber-border) · sub-tab `Terlaris` / `Jarang Laku` (baris: nama, unit, kontribusi laba rata kanan) · kartu `Catatan Jarvis` (teks biasa, tanpa ikon kilau). |
+| **P6-01 Laporan / Hari Ini** | Chips periode (`Hari Ini`, `Kemarin`, `Minggu Ini`, `Bulan Ini`) + `Tanya Jarvis soal Laporan` (outline + `Mic`) · grid 2×2: Omzet, Modal (HPP), Untung Bersih (+ `Margin 33,3%`), Kasbon Belum Kembali · grafik `recharts` (bar omzet `#0077B6`, garis untung `#00B4D8` 2px, aksen pendukung `#90E0EF`, grid `#E2E8F0`, label `#52606D` 12px tabular, tooltip kartu putih ber-border) · sub-tab `Terlaris` / `Jarang Laku` (baris: nama, unit, kontribusi laba rata kanan) · kartu `Catatan Jarvis` (teks biasa, tanpa ikon kilau). |
 | P6-02 Laporan / Minggu Ini | Grafik per hari. |
-| **P7-01 Riwayat Agen** | Strip 3 kartu mini (Total Aksi, Disetujui, Ditolak/Gagal) · search · chips risiko · chips status · dropdown periode · timeline kartu: `10 Des, 14:32` + ikon pemicu (`Mic`/`Keyboard`/`BellRing`/`Hand`) + badge risiko + badge status, ringkasan kalimat, `Disetujui dengan PIN 6 digit`, `Lihat Detail`. |
+| **P7-01 Riwayat Agen** | Strip 3 kartu mini (Total Aksi, Disetujui, Ditolak/Gagal) · search · chips risiko · chips status · dropdown periode · timeline kartu: `10 Des, 14:32` (`font-mono`) + ikon pemicu (`Mic`/`Keyboard`/`BellRing`/`Hand`) + badge risiko + badge status, ringkasan kalimat, `Disetujui dengan PIN 6 digit`, `Lihat Detail`. |
 | P7-02 Detail Log | Sheet 5 blok berpemisah (bukan 5 kartu): Perintah, Alasan Jarvis, Detail Aksi (Sebelum→Sesudah), Bukti Persetujuan, Hasil + `Lihat Data Terkait`. |
 | **P8-01 Pengaturan** | Kartu Profil (nama warung + `Simpan Profil`, `Ubah Kata Sandi`/`Buat Kata Sandi`) · Kartu Keamanan (`PIN aktif`, `PIN Default Demo: 123456`, `Ubah PIN`) · Kartu WhatsApp (2 radio card `Mode Simulasi Inbox (Aman untuk Uji Coba)` / `Mode Real WhatsApp (Gateway Aktif)`, input nomor uji bila Real, `Buka Simulasi Inbox WA`) · Kartu Suara Jarvis (pilihan mesin, `Mode Senyap`, `Tes Suara Jarvis`) · Kartu Mode Demo (`Reset Demo Data ke Kondisi Awal`, outline danger) · `Pasang Aplikasi di Layar Utama` · `Keluar dari Akun` (destruktif full width, paling bawah). |
 | P8-02 Ubah PIN | Sheet: PIN Lama, PIN Baru, Konfirmasi (6 kotak masing-masing) + `Lupa PIN?`. |
-| P8-03 Simulasi Inbox WA | Sheet: gelembung pesan (penerima, nomor, isi, waktu tabular, badge status & jenis) — gelembung `bg #F6F7F5`, bukan hijau WhatsApp. |
+| P8-03 Simulasi Inbox WA | Sheet: gelembung pesan (penerima, nomor, isi, waktu tabular, badge status & jenis) — gelembung `bg #F7F9FB`, bukan hijau WhatsApp. |
 
 **Langkah 5 — `90 Desktop` (`1280×800`)**
 - `D-P2 Beranda / 1280`: sidebar 248 · header konten `Beranda` · baris 1: **4 kartu metrik sejajar** (3 kolom grid masing-masing) · baris 2: Hero Voice Card (7 kolom) + Perlu perhatian (5 kolom) · baris 3: Transaksi terakhir lebar penuh sebagai tabel (Waktu · Jenis · Ringkasan · Nominal rata kanan · Aksi). FAB kanan bawah.
@@ -833,8 +909,8 @@ Pemetaan ke kode (untuk tahap berikutnya):
 
 | FigCraft | React + Tailwind + shadcn/ui |
 | --- | --- |
-| Variabel `color/*` | Token §2.4 (`bg-card`, `text-muted-foreground`, `bg-warning-bg`, …) |
-| Text style | Kelas `text-display` … `text-caption` + `tabular-nums` |
+| Variabel `color/*` | Token §2.4 (`bg-card`, `text-muted-foreground`, `border-l-warning`, `text-warning`, `bg-brand-ice`, `text-brand-navy`, …) |
+| Text style | Kelas `text-display` … `text-caption` + `tabular-nums` + `font-mono` |
 | `Button` | shadcn `Button` (varian disesuaikan: default, outline, ghost, destructive; tinggi 48) |
 | Bottom sheet / Drawer | shadcn `Sheet` (side `bottom` di mobile, `right` di desktop) atau `Drawer` (keputusan dependensi saat setup) |
 | Dialog konfirmasi / PIN desktop | shadcn `Dialog` / `AlertDialog` |
@@ -852,4 +928,4 @@ Pemetaan ke kode (untuk tahap berikutnya):
 3. **Banner Demo PRD (Komponen B) diringkas menjadi badge `DEMO` di Top App Bar** (hemat ±40px tinggi layar); tombol Reset Demo tetap ada di dialog saat badge diketuk dan di Pengaturan. Alternatif: tetap pakai pita tipis di bawah top bar sesuai PRD.
 4. **PIN memakai Modal terpisah** (sesuai brief), menggantikan "kolom PIN di dalam kartu/sheet" yang disebut PRD. Alur dan endpoint tidak berubah.
 5. **Lonceng notifikasi** dari PRD (Komponen A & F) dipertahankan di Top App Bar walau tidak disebut di brief.
-6. **Cara memuat font** (file `woff2` lokal vs paket `@fontsource-variable/plus-jakarta-sans`) dan **dependensi shadcn/ui** (Radix, `class-variance-authority`, dll.) diputuskan saat tahap kode.
+6. **Cara memuat font** (Google Fonts `@import` / `<link>` sesuai §3.1 untuk `IBM Plex Sans` & `IBM Plex Mono`, dapat di-cache oleh `vite-plugin-pwa` atau di-self-host `woff2` saat produksi) dan **dependensi shadcn/ui** (Radix, `class-variance-authority`, dll.) diputuskan saat tahap kode.
