@@ -397,30 +397,291 @@ function validatePinInDb(db, pin) {
   return String(pin || '').trim() === String(expectedPin);
 }
 
+const REPORT_PERIOD_ALIASES = {
+  today: 'today',
+  yesterday: 'yesterday',
+  '7d': 'week',
+  week: 'week',
+  '30d': 'month',
+  month: 'month',
+};
+
+export function detectPeriod(text) {
+  const lower = String(text || '').toLowerCase();
+  if (/\b(7\s*hari|tujuh\s*hari|seminggu|minggu\s*ini|pekan\s*ini)\b/.test(lower)) {
+    return '7d';
+  }
+  if (/\b(30\s*hari|tiga\s*puluh\s*hari|sebulan|bulan\s*ini)\b/.test(lower)) {
+    return '30d';
+  }
+  return 'today';
+}
+
+function getPeriodLabel(period) {
+  const canonical = REPORT_PERIOD_ALIASES[period] || 'today';
+  if (canonical === 'week') return '7 hari terakhir';
+  if (canonical === 'month') return '30 hari terakhir';
+  if (canonical === 'yesterday') return 'kemarin';
+  return 'hari ini';
+}
+
+function computeReportSummary(db, rawPeriod = 'today') {
+  const canonical = REPORT_PERIOD_ALIASES[rawPeriod] || 'today';
+  const series = db.reportSeriesByPeriod[canonical] || db.reportSeriesByPeriod.today;
+  const activeKasbon = db.customers.reduce((sum, c) => sum + c.balance, 0);
+
+  const todayValidTrx = db.transactions.filter(
+    (t) => t.status !== 'cancelled' && isSameWIBDay(t.createdAt, 0),
+  );
+  const kasbonPaidToday = todayValidTrx
+    .filter((t) => t.type === 'kasbon_payment')
+    .reduce((sum, t) => sum + Number(t.totalAmount || 0), 0);
+
+  if (canonical === 'today') {
+    const dash = computeDashboardMetrics(db);
+    return {
+      period: rawPeriod,
+      omzet: dash.omzetToday,
+      hpp: dash.hppToday,
+      profit: dash.profitToday,
+      marginPercent: dash.marginPercent,
+      transactionCount: dash.transactionCountToday,
+      kasbonPaid: kasbonPaidToday,
+      totalKasbonUnpaid: activeKasbon,
+      series,
+    };
+  }
+
+  const maxDays = canonical === 'week' ? 7 : canonical === 'month' ? 30 : 1;
+  const periodValidTrx = db.transactions.filter(
+    (t) => t.status !== 'cancelled' && daysBetween(t.createdAt) <= maxDays,
+  );
+  const livePeriodKasbonPaid = periodValidTrx
+    .filter((t) => t.type === 'kasbon_payment')
+    .reduce((sum, t) => sum + Number(t.totalAmount || 0), 0);
+
+  const omzet = series.reduce((sum, pt) => sum + pt.omzet, 0);
+  const hpp = series.reduce((sum, pt) => sum + pt.hpp, 0);
+  const profit = series.reduce((sum, pt) => sum + pt.untung, 0);
+  const baseTxCount = canonical === 'week' ? 118 : canonical === 'month' ? 472 : 18;
+  const baseKasbonPaid = canonical === 'week' ? 140000 : canonical === 'month' ? 560000 : 25000;
+
+  return {
+    period: rawPeriod,
+    omzet,
+    hpp,
+    profit,
+    marginPercent: omzet > 0 ? (profit / omzet) * 100 : 0,
+    transactionCount: baseTxCount + periodValidTrx.length,
+    kasbonPaid: baseKasbonPaid + livePeriodKasbonPaid,
+    totalKasbonUnpaid: activeKasbon,
+    series,
+  };
+}
+
+function computeReportProducts(db, rawPeriod = 'today') {
+  const canonical = REPORT_PERIOD_ALIASES[rawPeriod] || 'today';
+  const multiplier =
+    canonical === 'today' ? 1 : canonical === 'yesterday' ? 1.1 : canonical === 'week' ? 7 : 30;
+
+  const active = db.products.filter((p) => p.isActive);
+  const topSelling = active
+    .filter((p) => p.salesVelocityPerDay > 0)
+    .map((p) => {
+      const unitsSold = Math.max(1, Math.round(p.salesVelocityPerDay * multiplier));
+      const revenueContribution = unitsSold * p.sellPrice;
+      const profitContribution = unitsSold * (p.sellPrice - p.costPrice);
+      return {
+        productId: p.id,
+        name: p.name,
+        sellUnit: p.sellUnit,
+        unitsSold,
+        revenueContribution,
+        profitContribution,
+      };
+    })
+    .sort((a, b) => b.revenueContribution - a.revenueContribution)
+    .slice(0, 5);
+
+  const deadStock = active
+    .filter((p) => (p.sold14Days || 0) <= 2)
+    .map((p) => ({
+      productId: p.id,
+      name: p.name,
+      stock: p.stock,
+      sellUnit: p.sellUnit,
+      sold14Days: p.sold14Days || 0,
+      tiedCapital: p.stock * p.costPrice,
+    }));
+
+  const agentNote =
+    deadStock.length > 0
+      ? `${deadStock[0].name} tidak laku selama 14 hari terakhir dengan sisa ${deadStock[0].stock} ${deadStock[0].sellUnit}. Pertimbangkan untuk menghentikan pembelian ulang dan alihkan modal ke ${topSelling[0]?.name || 'produk terlaris'}.`
+      : 'Seluruh produk bergerak aktif dalam 14 hari terakhir. Pertahankan stok produk terlaris agar tidak kehabisan.';
+
+  return { topSelling, deadStock, agentNote };
+}
+
+const INDONESIAN_NUMBER_WORDS = {
+  satu: 1,
+  dua: 2,
+  tiga: 3,
+  empat: 4,
+  lima: 5,
+  enam: 6,
+  tujuh: 7,
+  delapan: 8,
+  sembilan: 9,
+  sepuluh: 10,
+};
+
+function parseSaleQuantity(lower) {
+  const qtyFromVerb = lower.match(/(?:laku|terjual|beli|jual|ambil|tambah)\s+(\d+)/);
+  if (qtyFromVerb) return Math.max(1, Number(qtyFromVerb[1]));
+
+  const qtyFromEnd = lower.match(
+    /\b(\d+)\s*(?:pcs|botol|bungkus|dus|pouch|kg|pasang|renceng|slop|biji)?$/,
+  );
+  if (qtyFromEnd) return Math.max(1, Number(qtyFromEnd[1]));
+
+  for (const [word, num] of Object.entries(INDONESIAN_NUMBER_WORDS)) {
+    if (new RegExp(`\\b${word}\\b`).test(lower)) {
+      return num;
+    }
+  }
+  return 1;
+}
+
+function matchProductsFromText(products, lower, parsedQty) {
+  const activeProducts = products.filter((p) => p.isActive);
+  const exactMatches = [];
+  const aliasMatches = [];
+  const tokenMatches = [];
+
+  for (const p of activeProducts) {
+    const nameLower = p.name.toLowerCase();
+    const aliases = (p.alias || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (lower.includes(nameLower)) {
+      exactMatches.push(p);
+      continue;
+    }
+    if (aliases.some((al) => al.length >= 4 && lower.includes(al))) {
+      aliasMatches.push(p);
+      continue;
+    }
+    const firstWord = nameLower.split(' ')[0];
+    if (firstWord.length >= 4 && new RegExp(`\\b${firstWord}\\b`).test(lower)) {
+      tokenMatches.push(p);
+    }
+  }
+
+  const chosen =
+    exactMatches.length > 0
+      ? exactMatches
+      : aliasMatches.length > 0
+        ? aliasMatches
+        : tokenMatches;
+
+  return chosen.slice(0, 3).map((p, idx) => {
+    const qty = idx === 0 ? parsedQty : 1;
+    return {
+      productId: p.id,
+      productName: p.name,
+      qty,
+      sellUnit: p.sellUnit,
+      costPrice: p.costPrice,
+      sellPrice: p.sellPrice,
+      subtotal: p.sellPrice * qty,
+    };
+  });
+}
+
 function generateMockAgentResponse(db, rawText) {
   const text = String(rawText || '').trim();
   const lower = text.toLowerCase();
+  const period = detectPeriod(lower);
+  const periodLabel = getPeriodLabel(period);
 
-  // 1. Pertanyaan Laporan (Read-Only, tanpa HITL)
-  if (
-    lower.includes('untung') ||
-    lower.includes('omzet') ||
-    lower.includes('laporan') ||
-    lower.includes('laris')
-  ) {
-    const metrics = computeDashboardMetrics(db);
+  const isQuestionLike = /\b(berapa|apa|siapa|cek|lihat|info|tampilkan|laporan|rekap)\b/.test(
+    lower,
+  );
+  const isTopProductIntent =
+    /\b(terlaris|paling\s+laku|best\s*seller|paling\s+laris|sering\s+dibeli|top\s+produk|produk\s+laris|barang\s+laris)\b/.test(
+      lower,
+    );
+  const hasStrongReportWord =
+    /\b(omset|omzet|pendapatan|untung|laba|pemasukan|laporan|rekap)\b/.test(lower);
+  const hasSalesReportPhrase =
+    /\bpenjualan\b/.test(lower) && !/\b(catat|masukkan|input)\s+penjualan\b/.test(lower);
+  const isReportIntent = hasStrongReportWord || hasSalesReportPhrase;
+
+  // 1. Intent Produk Terlaris & Laporan Omzet/Laba (Read-Only, tanpa HITL)
+  if (isTopProductIntent || isReportIntent) {
+    const summary = isReportIntent ? computeReportSummary(db, period) : null;
+    const productsReport = isTopProductIntent ? computeReportProducts(db, period) : null;
+    const topItems = productsReport?.topSelling || [];
+    const topText = topItems
+      .slice(0, 3)
+      .map((item, idx) => `${idx + 1}. ${item.name} (${item.unitsSold} ${item.sellUnit})`)
+      .join(', ');
+
+    if (isTopProductIntent && isReportIntent) {
+      const omzetSentence = `Omzet ${periodLabel} Rp ${summary.omzet.toLocaleString('id-ID')} dari ${summary.transactionCount} transaksi, dengan estimasi laba Rp ${summary.profit.toLocaleString('id-ID')}.`;
+      const topSentence =
+        topItems.length > 0
+          ? `Produk terlaris ${periodLabel}: ${topText}.`
+          : `Belum ada data produk terlaris untuk ${periodLabel}.`;
+      return {
+        reply: `${omzetSentence} ${topSentence}`,
+        readOnlyData: {
+          type: 'sales_and_top_products',
+          period,
+          summary,
+          topSelling: topItems,
+        },
+        pendingApprovals: [],
+      };
+    }
+
+    if (isTopProductIntent) {
+      const reply =
+        topItems.length > 0
+          ? `Produk terlaris ${periodLabel}: ${topText}.`
+          : `Belum ada data produk terlaris untuk ${periodLabel}.`;
+      return {
+        reply,
+        readOnlyData: {
+          type: 'top_products',
+          period,
+          topSelling: topItems,
+        },
+        pendingApprovals: [],
+      };
+    }
+
     return {
-      reply: `Hari ini omzet penjualan Rp ${metrics.omzetToday.toLocaleString('id-ID')} dari ${metrics.transactionCountToday} transaksi. Untung bersih Rp ${metrics.profitToday.toLocaleString('id-ID')} dan kas masuk Rp ${metrics.cashInToday.toLocaleString('id-ID')}.`,
+      reply: `Omzet ${periodLabel} Rp ${summary.omzet.toLocaleString('id-ID')} dari ${summary.transactionCount} transaksi, dengan estimasi laba Rp ${summary.profit.toLocaleString('id-ID')}.`,
       readOnlyData: {
         type: 'sales_report',
-        metrics,
+        period,
+        summary,
       },
       pendingApprovals: [],
     };
   }
 
   // 2. Cek stok produk atau daftar stok menipis (Read-Only)
-  if (lower.includes('stok') && (lower.includes('berapa') || lower.includes('cek'))) {
+  if (
+    lower.includes('stok') &&
+    (isQuestionLike || lower.includes('sisa') || lower.includes('tinggal')) &&
+    !lower.includes('urus') &&
+    !lower.includes('pesan') &&
+    !lower.includes('restock')
+  ) {
     if (lower.includes('menipis') || lower.includes('habis') || lower.includes('kurang')) {
       const { recommendations } = buildRestockRecommendations(db);
       if (recommendations.length === 0) {
@@ -457,10 +718,11 @@ function generateMockAgentResponse(db, rawText) {
     }
   }
 
-  // 2b. Cek kasbon jatuh tempo (Read-Only)
+  // 2b. Cek kasbon jatuh tempo / ringkasan kasbon (Read-Only)
   if (
     lower.includes('kasbon') &&
-    (lower.includes('cek') || lower.includes('jatuh tempo') || lower.includes('siapa') || lower.includes('berapa'))
+    (isQuestionLike || lower.includes('jatuh tempo')) &&
+    !/\bcatat\b/.test(lower)
   ) {
     const overdue = db.customers
       .filter((c) => c.balance > 0 && daysBetween(c.oldestDebtDate) > 7)
@@ -490,7 +752,12 @@ function generateMockAgentResponse(db, rawText) {
   }
 
   // 3. Restock / Pesan Supplier (HITL Risiko Tinggi + PIN)
-  if (lower.includes('restock') || lower.includes('habis') || lower.includes('pesan') || lower.includes('urus')) {
+  if (
+    lower.includes('restock') ||
+    lower.includes('pesan') ||
+    lower.includes('urus') ||
+    (lower.includes('habis') && !isQuestionLike)
+  ) {
     const { recommendations } = buildRestockRecommendations(db);
     const filtered = recommendations.filter((r) => !r.noSupplier);
     const target =
@@ -529,7 +796,9 @@ function generateMockAgentResponse(db, rawText) {
             purchaseUnit: target.purchaseUnit,
             sellUnit: target.sellUnit,
             unitsPerPurchase: target.unitsPerPurchase,
-            unitPriceEstimate: target.referencePrice?.pricePerPurchaseUnit || Math.round(totalEst / target.suggestedPurchaseQty),
+            unitPriceEstimate:
+              target.referencePrice?.pricePerPurchaseUnit ||
+              Math.round(totalEst / target.suggestedPurchaseQty),
           },
         ],
       },
@@ -629,7 +898,12 @@ function generateMockAgentResponse(db, rawText) {
   }
 
   // 6. Pelunasan Kasbon (HITL Risiko Rendah)
-  if (lower.includes('bayar') && (lower.includes('utang') || lower.includes('kasbon') || db.customers.some((c) => lower.includes(c.name.toLowerCase())))) {
+  if (
+    lower.includes('bayar') &&
+    (lower.includes('utang') ||
+      lower.includes('kasbon') ||
+      db.customers.some((c) => lower.includes(c.name.toLowerCase())))
+  ) {
     const cust =
       db.customers.find((c) => lower.includes(c.name.toLowerCase())) ||
       db.customers.find((c) => c.balance > 0);
@@ -664,91 +938,58 @@ function generateMockAgentResponse(db, rawText) {
     }
   }
 
-  // 7. Default: Catat Penjualan / Kasbon Barang (HITL Risiko Rendah)
-  const isKasbon = lower.includes('kasbon') || lower.includes('utang') || lower.includes('ngutang');
-  const qtyFromLaku = lower.match(/(?:laku|beli|jual|ambil|tambah)\s+(\d+)/);
-  const qtyFromEnd = lower.match(/\b(\d+)\s*(?:pcs|botol|bungkus|dus|pouch|kg|pasang|renceng)?$/);
-  const parsedQty = Math.max(
-    1,
-    Number((qtyFromLaku && qtyFromLaku[1]) || (qtyFromEnd && qtyFromEnd[1]) || 1),
-  );
-  const matchedItems = [];
-  for (const p of db.products) {
-    if (!p.isActive) continue;
-    const keywords = [p.name.toLowerCase(), ...(p.alias || '').split(',').map((s) => s.trim().toLowerCase())].filter(Boolean);
-    const exactMatch = lower.includes(p.name.toLowerCase());
-    const keywordMatch = keywords.some((kw) => kw.length >= 4 && lower.includes(kw.split(' ')[0]));
-    if (exactMatch || keywordMatch) {
-      const qty = exactMatch || matchedItems.length === 0 ? parsedQty : 1;
-      matchedItems.push({
-        productId: p.id,
-        productName: p.name,
-        qty,
-        sellUnit: p.sellUnit,
-        costPrice: p.costPrice,
-        sellPrice: p.sellPrice,
-        subtotal: p.sellPrice * qty,
-      });
-      if (exactMatch) break;
-    }
-    if (matchedItems.length >= 2) break;
+  // 7. Catat Penjualan / Kasbon Barang (HITL Risiko Rendah, hanya jika cocok produk dan bukan kalimat tanya)
+  const isKasbon = /\b(kasbon|utang|ngutang)\b/.test(lower);
+  const hasTransactionVerb = /\b(catat|laku|terjual|beli|jual|ambil|tambah)\b/.test(lower);
+  const parsedQty = parseSaleQuantity(lower);
+  const matchedItems = matchProductsFromText(db.products, lower, parsedQty);
+
+  const canRecordTransaction =
+    matchedItems.length > 0 && (!isQuestionLike || hasTransactionVerb || isKasbon);
+
+  if (canRecordTransaction) {
+    const totalAmount = matchedItems.reduce((sum, i) => sum + i.subtotal, 0);
+    const targetCustomer = isKasbon
+      ? db.customers.find((c) => lower.includes(c.name.toLowerCase())) || db.customers[0]
+      : null;
+
+    const card = {
+      toolCallId: uid(isKasbon ? 'tc-kasbon' : 'tc-sale'),
+      toolName: isKasbon ? 'recordKasbon' : 'recordSale',
+      riskLevel: 'low',
+      status: 'pending',
+      title: isKasbon
+        ? `Catat kasbon ${targetCustomer?.name || 'Pelanggan'}`
+        : 'Catat penjualan tunai',
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      reasoning: isKasbon
+        ? `Mencatat kasbon barang untuk ${targetCustomer?.name || 'pelanggan'} sebesar Rp ${totalAmount.toLocaleString('id-ID')}.`
+        : `Mencatat ${matchedItems.length} item penjualan tunai dengan total Rp ${totalAmount.toLocaleString('id-ID')}.`,
+      args: {
+        customerId: targetCustomer?.id || null,
+        customerName: targetCustomer?.name || null,
+        items: matchedItems,
+        totalAmount,
+      },
+    };
+    db.pendingApprovals.push(card);
+
+    const itemSummary = matchedItems
+      .map((item) => `${item.productName} ${item.qty} ${item.sellUnit}`)
+      .join(', ');
+
+    return {
+      reply: `Oke, ${matchedItems.length} barang (${itemSummary}). Totalnya Rp ${totalAmount.toLocaleString('id-ID')}. Ucapkan OK atau tekan Simpan.`,
+      pendingApprovals: [card],
+    };
   }
 
-  if (matchedItems.length === 0) {
-    const fallbackA = db.products.find((p) => p.id === 'prod-nabati-500') || db.products[0];
-    const fallbackB = db.products.find((p) => p.id === 'prod-teh-pucuk') || db.products[1];
-    matchedItems.push(
-      {
-        productId: fallbackA.id,
-        productName: fallbackA.name,
-        qty: 1,
-        sellUnit: fallbackA.sellUnit,
-        costPrice: fallbackA.costPrice,
-        sellPrice: fallbackA.sellPrice,
-        subtotal: fallbackA.sellPrice,
-      },
-      {
-        productId: fallbackB.id,
-        productName: fallbackB.name,
-        qty: 1,
-        sellUnit: fallbackB.sellUnit,
-        costPrice: fallbackB.costPrice,
-        sellPrice: fallbackB.sellPrice,
-        subtotal: fallbackB.sellPrice,
-      },
-    );
-  }
-
-  const totalAmount = matchedItems.reduce((sum, i) => sum + i.subtotal, 0);
-  const targetCustomer = isKasbon
-    ? db.customers.find((c) => lower.includes(c.name.toLowerCase())) || db.customers[0]
-    : null;
-
-  const card = {
-    toolCallId: uid(isKasbon ? 'tc-kasbon' : 'tc-sale'),
-    toolName: isKasbon ? 'recordKasbon' : 'recordSale',
-    riskLevel: 'low',
-    status: 'pending',
-    title: isKasbon
-      ? `Catat kasbon ${targetCustomer?.name || 'Pelanggan'}`
-      : 'Catat penjualan tunai',
-    createdAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-    reasoning: isKasbon
-      ? `Mencatat kasbon barang untuk ${targetCustomer?.name || 'pelanggan'} sebesar Rp ${totalAmount.toLocaleString('id-ID')}.`
-      : `Mencatat ${matchedItems.length} item penjualan tunai dengan total Rp ${totalAmount.toLocaleString('id-ID')}.`,
-    args: {
-      customerId: targetCustomer?.id || null,
-      customerName: targetCustomer?.name || null,
-      items: matchedItems,
-      totalAmount,
-    },
-  };
-  db.pendingApprovals.push(card);
-
+  // 8. Fallback Jelas (tanpa menebak transaksi sembarangan)
   return {
-    reply: `Oke, ${matchedItems.length} barang. Totalnya Rp ${totalAmount.toLocaleString('id-ID')}. Ucapkan OK atau tekan Simpan.`,
-    pendingApprovals: [card],
+    reply:
+      'Perintah belum dikenali. Coba ucapkan: Catat Aqua 600ml laku 5, Cek omset 7 hari ini, atau Apa produk terlaris hari ini.',
+    pendingApprovals: [],
   };
 }
 
@@ -2664,35 +2905,7 @@ export const reportService = {
     }
     await delay();
     const db = loadMockDb();
-    const series = db.reportSeriesByPeriod[period] || db.reportSeriesByPeriod.today;
-    const activeKasbon = db.customers.reduce((sum, c) => sum + c.balance, 0);
-
-    if (period === 'today') {
-      const dash = computeDashboardMetrics(db);
-      return {
-        period,
-        omzet: dash.omzetToday,
-        hpp: dash.hppToday,
-        profit: dash.profitToday,
-        marginPercent: dash.marginPercent,
-        totalKasbonUnpaid: activeKasbon,
-        series,
-      };
-    }
-
-    const omzet = series.reduce((sum, pt) => sum + pt.omzet, 0);
-    const hpp = series.reduce((sum, pt) => sum + pt.hpp, 0);
-    const profit = series.reduce((sum, pt) => sum + pt.untung, 0);
-
-    return {
-      period,
-      omzet,
-      hpp,
-      profit,
-      marginPercent: omzet > 0 ? (profit / omzet) * 100 : 0,
-      totalKasbonUnpaid: activeKasbon,
-      series,
-    };
+    return computeReportSummary(db, period);
   },
 
   async getProducts({ period = 'today' } = {}) {
@@ -2702,43 +2915,7 @@ export const reportService = {
     }
     await delay();
     const db = loadMockDb();
-    const multiplier =
-      period === 'today' ? 1 : period === 'yesterday' ? 1.1 : period === 'week' ? 7 : 28;
-
-    const active = db.products.filter((p) => p.isActive);
-    const topSelling = active
-      .filter((p) => p.salesVelocityPerDay > 0)
-      .map((p) => {
-        const unitsSold = Math.max(1, Math.round(p.salesVelocityPerDay * multiplier));
-        const profitContribution = unitsSold * (p.sellPrice - p.costPrice);
-        return {
-          productId: p.id,
-          name: p.name,
-          sellUnit: p.sellUnit,
-          unitsSold,
-          profitContribution,
-        };
-      })
-      .sort((a, b) => b.profitContribution - a.profitContribution)
-      .slice(0, 5);
-
-    const deadStock = active
-      .filter((p) => (p.sold14Days || 0) <= 2)
-      .map((p) => ({
-        productId: p.id,
-        name: p.name,
-        stock: p.stock,
-        sellUnit: p.sellUnit,
-        sold14Days: p.sold14Days || 0,
-        tiedCapital: p.stock * p.costPrice,
-      }));
-
-    const agentNote =
-      deadStock.length > 0
-        ? `${deadStock[0].name} tidak laku selama 14 hari terakhir dengan sisa ${deadStock[0].stock} ${deadStock[0].sellUnit}. Pertimbangkan untuk menghentikan pembelian ulang dan alihkan modal ke ${topSelling[0]?.name || 'produk terlaris'}.`
-        : 'Seluruh produk bergerak aktif dalam 14 hari terakhir. Pertahankan stok produk terlaris agar tidak kehabisan.';
-
-    return { topSelling, deadStock, agentNote };
+    return computeReportProducts(db, period);
   },
 };
 
@@ -3157,32 +3334,53 @@ export const settingsService = {
       storeId: db.store.id,
       storeName: db.store.name,
       ownerName: db.store.ownerName,
+      address: db.store.address || 'Jl. Melati No. 18, Kebayoran Lama, Jakarta Selatan',
       email: db.store.email,
       role: db.store.role,
       isDemo: db.store.isDemo,
       waMode: db.store.waMode,
       testWaNumber: db.store.testWaNumber,
+      adminWaNumber: db.store.adminWaNumber || db.store.testWaNumber || '6281234567890',
       ttsProvider: db.store.ttsProvider,
       isMuted: db.store.isMuted,
       hasPassword: db.store.hasPassword,
     };
   },
 
-  async updateProfile({ storeName }) {
+  async updateProfile({ storeName, ownerName, address }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.patch('/api/settings/profile', { storeName });
+      const { data } = await apiClient.patch('/api/settings/profile', {
+        storeName,
+        ownerName,
+        address,
+      });
       return data;
     }
     await delay();
     if (!storeName?.trim()) throw new Error('Nama warung tidak boleh kosong.');
+    if (ownerName !== undefined && !ownerName.trim()) {
+      throw new Error('Nama pemilik tidak boleh kosong.');
+    }
     const db = loadMockDb();
+    const prevName = db.store.name;
     db.store.name = storeName.trim();
-    db.user.storeName = storeName.trim();
+    db.user.storeName = db.store.name;
+    if (ownerName !== undefined) {
+      db.store.ownerName = ownerName.trim();
+      db.user.name = db.store.ownerName;
+    }
+    if (address !== undefined) {
+      db.store.address = address.trim();
+    }
     const session = getStoredSession();
     if (session) {
       setStoredSession({
         ...session,
-        user: { ...session.user, storeName: db.store.name },
+        user: {
+          ...session.user,
+          storeName: db.store.name,
+          name: db.store.ownerName,
+        },
         store: db.store,
       });
     }
@@ -3190,12 +3388,24 @@ export const settingsService = {
       triggerType: 'manual',
       riskLevel: 'low',
       toolName: 'updateProfile',
-      summary: `Mengubah nama warung menjadi ${db.store.name}`,
+      approvalMethod: 'screen',
+      summary: `Memperbarui profil warung ${db.store.name}`,
       inputTranscript: 'Aksi manual dari Pengaturan',
+      actionPayload: {
+        beforeStoreName: prevName,
+        storeName: db.store.name,
+        ownerName: db.store.ownerName,
+        address: db.store.address,
+      },
       relatedEntityType: 'settings',
     });
     saveMockDb(db);
-    return { storeName: db.store.name, store: db.store };
+    return {
+      storeName: db.store.name,
+      ownerName: db.store.ownerName,
+      address: db.store.address,
+      store: db.store,
+    };
   },
 
   async updatePin({ oldPin, newPin }) {
@@ -3257,30 +3467,48 @@ export const settingsService = {
     return { ok: true };
   },
 
-  async updateWhatsapp({ waMode, testWaNumber = '' }) {
+  async updateWhatsapp({ waMode, testWaNumber = '', adminWaNumber }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.patch('/api/settings/whatsapp', { waMode, testWaNumber });
+      const { data } = await apiClient.patch('/api/settings/whatsapp', {
+        waMode,
+        testWaNumber,
+        adminWaNumber,
+      });
       return data;
     }
     await delay();
-    const normalizedTest = testWaNumber ? normalizeWhatsAppNumber(testWaNumber) : '';
-    if (waMode === 'real' && normalizedTest && !isValidWhatsAppNumber(normalizedTest)) {
-      throw new Error('Format nomor WA uji coba harus 628...');
+    const rawNumber = adminWaNumber !== undefined ? adminWaNumber : testWaNumber;
+    const normalizedNumber = rawNumber ? normalizeWhatsAppNumber(rawNumber) : '';
+    if (normalizedNumber && !isValidWhatsAppNumber(normalizedNumber)) {
+      throw new Error('Format nomor WhatsApp tidak valid. Gunakan awalan 08 atau 628.');
     }
     const db = loadMockDb();
     db.store.waMode = waMode === 'real' ? 'real' : 'sandbox';
-    db.store.testWaNumber = normalizedTest;
+    db.store.testWaNumber = normalizedNumber;
+    db.store.adminWaNumber = normalizedNumber;
+    const session = getStoredSession();
+    if (session) {
+      setStoredSession({
+        ...session,
+        store: db.store,
+      });
+    }
     pushAuditLog(db, {
       triggerType: 'manual',
       riskLevel: 'high',
       toolName: 'updateWhatsappSettings',
-      summary: `Mengubah mode WhatsApp ke ${db.store.waMode === 'real' ? 'Mode Real WhatsApp' : 'Mode Simulasi Inbox'}`,
+      approvalMethod: 'screen',
+      summary: `Mengubah mode WhatsApp ke ${db.store.waMode === 'real' ? 'WhatsApp Asli' : 'Mode Simulasi (Sandbox)'}`,
       inputTranscript: 'Aksi manual dari Pengaturan',
-      actionPayload: { waMode: db.store.waMode, testWaNumber: normalizedTest },
+      actionPayload: { waMode: db.store.waMode, adminWaNumber: normalizedNumber },
       relatedEntityType: 'settings',
     });
     saveMockDb(db);
-    return { waMode: db.store.waMode, testWaNumber: db.store.testWaNumber };
+    return {
+      waMode: db.store.waMode,
+      testWaNumber: db.store.testWaNumber,
+      adminWaNumber: db.store.adminWaNumber,
+    };
   },
 
   async getWhatsappSandboxLogs() {

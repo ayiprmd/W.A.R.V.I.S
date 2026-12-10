@@ -227,16 +227,26 @@ export function AuthProvider({ children }) {
       if (session) {
         setStoredSession({
           ...session,
-          user: partial.name
-            ? { ...session.user, storeName: partial.name }
-            : session.user,
+          user: {
+            ...session.user,
+            ...(partial.name ? { storeName: partial.name } : {}),
+            ...(partial.ownerName ? { name: partial.ownerName } : {}),
+          },
           store: next,
         });
       }
       return next;
     });
-    if (partial.name) {
-      setUser((prev) => (prev ? { ...prev, storeName: partial.name } : prev));
+    if (partial.name || partial.ownerName) {
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...(partial.name ? { storeName: partial.name } : {}),
+              ...(partial.ownerName ? { name: partial.ownerName } : {}),
+            }
+          : prev,
+      );
     }
   }, []);
 

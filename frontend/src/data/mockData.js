@@ -50,12 +50,14 @@ export function createInitialMockState() {
     id: 'store-demo-berkah-jaya',
     name: 'Warung Berkah Jaya',
     ownerName: 'Pak Budi Santoso',
+    address: 'Jl. Melati No. 18, Kebayoran Lama, Jakarta Selatan',
     email: 'budi@warungberkah.id',
     role: 'demo',
     isDemo: true,
     pin: '123456',
     waMode: 'sandbox', // 'sandbox' | 'real'
     testWaNumber: '',
+    adminWaNumber: '6281234567890',
     ttsProvider: 'elevenlabs', // 'elevenlabs' | 'browser'
     isMuted: false,
     hasPassword: true,
