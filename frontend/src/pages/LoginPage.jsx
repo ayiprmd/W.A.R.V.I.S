@@ -1,8 +1,9 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Download, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
+import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { authService } from '@/services/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ import { OnboardingModal } from '@/components/auth/OnboardingModal';
 export function LoginPage() {
   const { loginManual, loginDemoMode, needsOnboarding } = useAuth();
   const { showToast } = useJarvis();
+  const { canInstall, promptInstall } = usePwaInstall();
   const navigate = useNavigate();
 
   const [identifier, setIdentifier] = React.useState('');
@@ -128,7 +130,7 @@ export function LoginPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
-                <Badge variant="selected">Mode Demo</Badge>
+                <Badge variant="demo">DEMO</Badge>
                 <span className="font-mono-code text-caption text-muted-foreground">
                   PIN demo: 123456
                 </span>
@@ -148,10 +150,35 @@ export function LoginPage() {
                 onClick={handleDemoLogin}
                 className="w-full"
               >
-                Coba Mode Demo
+                Masuk Mode Demo
               </Button>
             </CardContent>
           </Card>
+
+          {/* Tab Switcher Autentikasi (Masuk / Daftar Toko) */}
+          <div
+            role="tablist"
+            aria-label="Pilih mode autentikasi"
+            className="flex min-h-12 w-full items-stretch overflow-hidden rounded-md border border-border bg-card"
+          >
+            <Link
+              to="/login"
+              role="tab"
+              aria-selected="true"
+              className="relative flex min-h-12 flex-1 items-center justify-center px-3 text-label font-semibold text-foreground"
+            >
+              Masuk
+              <span className="absolute inset-x-0 bottom-0 h-0.5 bg-brand" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/register"
+              role="tab"
+              aria-selected="false"
+              className="flex min-h-12 flex-1 items-center justify-center px-3 text-label text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Daftar Toko
+            </Link>
+          </div>
 
           {/* Kartu Login Manual & Google OAuth */}
           <Card>
@@ -165,7 +192,7 @@ export function LoginPage() {
             <CardContent className="space-y-4">
               {/* Google OAuth 2.0 */}
               <GoogleAuthSection
-                label="Lanjutkan dengan Google"
+                label="Masuk dengan Google"
                 disabled={isSubmitting || isEnteringDemo}
               />
 
@@ -211,7 +238,7 @@ export function LoginPage() {
                         setForgotStatus('');
                         setForgotOpen(true);
                       }}
-                      className="text-caption font-semibold text-muted-foreground hover:text-foreground"
+                      className="inline-flex min-h-12 -my-3 items-center px-1 text-caption font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Lupa kata sandi?
                     </button>
@@ -275,6 +302,31 @@ export function LoginPage() {
               </p>
             </CardContent>
           </Card>
+
+          {/* Banner Install PWA Kondisional */}
+          {canInstall ? (
+            <Card className="flex items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="text-label text-foreground">Pasang di Layar Utama</p>
+                <p className="text-caption text-muted-foreground">
+                  Buka W.A.R.V.I.S langsung dari beranda HP seperti aplikasi.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  const accepted = await promptInstall();
+                  if (accepted) showToast('Aplikasi dipasang ke layar utama.', 'success');
+                }}
+                className="shrink-0"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Pasang
+              </Button>
+            </Card>
+          ) : null}
 
           {/* Tautan ke Register */}
           <p className="text-center text-body-sm text-muted-foreground">

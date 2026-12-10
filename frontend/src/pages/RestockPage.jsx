@@ -12,16 +12,25 @@ import {
   Send,
   Truck,
 } from 'lucide-react';
-import { restockService } from '@/services/api';
+import { productService, restockService, supplierService } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
-import { PinModal6Digit } from '@/components/global/PinModal6Digit';
+import { HITLCard } from '@/components/global/HITLCard';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -62,7 +71,7 @@ function buildWaDraftMessage(storeName, supplierName, items) {
 
 export function RestockPage() {
   const { store } = useAuth();
-  const { dataVersion, bumpDataVersion, showToast } = useJarvis();
+  const { isOnline, dataVersion, bumpDataVersion, showToast } = useJarvis();
   const storeName = store?.name || 'Warung Berkah Jaya';
 
   const [activeTab, setActiveTab] = React.useState('recommendations');
@@ -73,6 +82,8 @@ export function RestockPage() {
   const [recommendations, setRecommendations] = React.useState([]);
   const [alreadyOrdered, setAlreadyOrdered] = React.useState([]);
   const [purchaseOrders, setPurchaseOrders] = React.useState([]);
+  const [allProducts, setAllProducts] = React.useState([]);
+  const [allSuppliers, setAllSuppliers] = React.useState([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [reloadTick, setReloadTick] = React.useState(0);
 
@@ -81,10 +92,8 @@ export function RestockPage() {
   const [waMessageOverrides, setWaMessageOverrides] = React.useState({});
   const [editingWaSupplierId, setEditingWaSupplierId] = React.useState(null);
 
-  // HITL Risiko Tinggi Confirmation Sheet + PIN Modal state
+  // HITL Risiko Tinggi Confirmation Sheet (menggunakan HITLCard + PinModal6Digit)
   const [confirmDraft, setConfirmDraft] = React.useState(null);
-  const [pendingSendOrder, setPendingSendOrder] = React.useState(null);
-  const [pinModalOpen, setPinModalOpen] = React.useState(false);
 
   // Receive Goods Sheet state
   const [receiveTarget, setReceiveTarget] = React.useState(null);
@@ -94,7 +103,18 @@ export function RestockPage() {
   const [receiveError, setReceiveError] = React.useState('');
   const [isReceiving, setIsReceiving] = React.useState(false);
 
-  // Cancel PO state
+  // Barang Masuk Langsung (tanpa PO, PRD §9.1H)
+  const [directOpen, setDirectOpen] = React.useState(false);
+  const [directSupplierId, setDirectSupplierId] = React.useState('');
+  const [directProductId, setDirectProductId] = React.useState('');
+  const [directQty, setDirectQty] = React.useState('1');
+  const [directUsePurchaseUnit, setDirectUsePurchaseUnit] = React.useState(true);
+  const [directTotal, setDirectTotal] = React.useState('');
+  const [directError, setDirectError] = React.useState('');
+  const [savingDirect, setSavingDirect] = React.useState(false);
+
+  // Cancel PO dialog state
+  const [cancelPoTarget, setCancelPoTarget] = React.useState(null);
   const [cancellingPoId, setCancellingPoId] = React.useState('');
 
   React.useEffect(() => {
@@ -102,12 +122,16 @@ export function RestockPage() {
     Promise.all([
       restockService.getRecommendations(),
       restockService.listPurchaseOrders({ status: 'all' }),
+      productService.list(),
+      supplierService.list(),
     ])
-      .then(([recRes, poRes]) => {
+      .then(([recRes, poRes, prodRes, supRes]) => {
         if (!active) return;
         setRecommendations(recRes?.recommendations || []);
         setAlreadyOrdered(recRes?.alreadyOrdered || []);
         setPurchaseOrders(poRes || []);
+        setAllProducts(Array.isArray(prodRes) ? prodRes : []);
+        setAllSuppliers(Array.isArray(supRes) ? supRes : []);
       })
       .catch(() => {
         if (!active) return;
@@ -230,8 +254,12 @@ export function RestockPage() {
     });
   };
 
-  // HITL Risiko Tinggi: Open Confirmation Sheet -> PinModal6Digit -> createPurchaseOrders
+  // HITL Risiko Tinggi: Open Confirmation Sheet (HITLCard -> PinModal6Digit -> createPurchaseOrders)
   const handleOpenSendConfirmation = (draft) => {
+    if (!isOnline) {
+      showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
+      return;
+    }
     if (draft.activeItems.length === 0) {
       showToast('Tambahkan minimal satu item pesanan terlebih dahulu.', 'danger');
       return;
@@ -239,54 +267,119 @@ export function RestockPage() {
     setConfirmDraft(draft);
   };
 
-  const handleProceedSendToPin = () => {
+  const handleApproveSendPoViaHitl = async (_toolCallId, { pin, editedArgs }) => {
     if (!confirmDraft) return;
-    setPendingSendOrder({
+    const finalItems = (editedArgs?.items || confirmDraft.activeItems).map((it) => ({
+      productId: it.productId,
+      productName: it.productName,
+      purchaseUnit: it.purchaseUnit,
+      sellUnit: it.sellUnit,
+      unitsPerPurchase: it.unitsPerPurchase,
+      qtyOrdered: it.qtyOrdered,
+      unitPriceEstimate: it.unitPriceEstimate,
+    }));
+    const finalTotal =
+      editedArgs?.estimatedTotal !== undefined
+        ? editedArgs.estimatedTotal
+        : confirmDraft.estimatedTotal;
+    const finalMessage =
+      typeof editedArgs?.waMessage === 'string' && editedArgs.waMessage.trim()
+        ? editedArgs.waMessage.trim()
+        : confirmDraft.waMessage;
+
+    const orderPayload = {
       previewCode: confirmDraft.previewCode,
       supplierId: confirmDraft.supplier.id,
       supplierName: confirmDraft.supplier.name,
       supplierPhone: confirmDraft.supplier.phone,
-      waMessage: confirmDraft.waMessage,
-      estimatedTotal: confirmDraft.estimatedTotal,
+      waMessage: finalMessage,
+      estimatedTotal: finalTotal,
       reasoning: confirmDraft.reasoning,
-      items: confirmDraft.activeItems.map((it) => ({
-        productId: it.productId,
-        productName: it.productName,
-        purchaseUnit: it.purchaseUnit,
-        sellUnit: it.sellUnit,
-        unitsPerPurchase: it.unitsPerPurchase,
-        qtyOrdered: it.qtyOrdered,
-        unitPriceEstimate: it.unitPriceEstimate,
-      })),
+      items: finalItems,
+    };
+
+    const res = await restockService.createPurchaseOrders({
+      orders: [orderPayload],
+      pin,
+    });
+    const createdPo = res?.orders?.[0];
+    showToast(
+      `Pesanan ${createdPo?.code || orderPayload.previewCode} terkirim ke ${orderPayload.supplierName}.`,
+      'success',
+    );
+    setWaMessageOverrides((prev) => {
+      const next = { ...prev };
+      delete next[orderPayload.supplierId];
+      return next;
     });
     setConfirmDraft(null);
-    setPinModalOpen(true);
+    setActiveTab('orders');
+    setPoFilter('all');
+    refreshData();
   };
 
-  const handleExecuteSendPoWithPin = async (pin) => {
-    if (!pendingSendOrder) return;
+  const openDirectReceiveSheet = () => {
+    setDirectSupplierId('');
+    setDirectProductId(allProducts[0]?.id || '');
+    setDirectQty('1');
+    setDirectUsePurchaseUnit(true);
+    setDirectTotal('');
+    setDirectError('');
+    setDirectOpen(true);
+  };
+
+  const selectedDirectProduct = React.useMemo(
+    () => allProducts.find((p) => p.id === directProductId) || null,
+    [allProducts, directProductId],
+  );
+
+  const handleSubmitDirectReceive = async (event) => {
+    event.preventDefault();
+    if (!isOnline) {
+      showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
+      return;
+    }
+    setDirectError('');
+    if (!selectedDirectProduct) {
+      setDirectError('Pilih produk terlebih dahulu.');
+      return;
+    }
+    const qtyNum = Math.max(0, Number(directQty) || 0);
+    if (qtyNum <= 0) {
+      setDirectError('Jumlah barang masuk harus lebih dari 0.');
+      return;
+    }
+    const totalNum = Math.max(0, Number(directTotal) || 0);
+    const unitsPerPurchase = directUsePurchaseUnit
+      ? selectedDirectProduct.unitsPerPurchase || 1
+      : 1;
+    const addedSellUnits = qtyNum * unitsPerPurchase;
+    const pricePerUnit = totalNum > 0 ? Math.round(totalNum / qtyNum) : 0;
+    const newCostPerSellUnit =
+      totalNum > 0 && addedSellUnits > 0 ? Math.round(totalNum / addedSellUnits) : 0;
+
+    setSavingDirect(true);
     try {
-      const res = await restockService.createPurchaseOrders({
-        orders: [pendingSendOrder],
-        pin,
+      await restockService.directReceive({
+        supplierId: directSupplierId || null,
+        actualTotal: totalNum,
+        items: [
+          {
+            productId: selectedDirectProduct.id,
+            qty: qtyNum,
+            usePurchaseUnit: directUsePurchaseUnit,
+            pricePerUnit,
+            newCostPerSellUnit,
+          },
+        ],
       });
-      const createdPo = res?.orders?.[0];
-      showToast(
-        `Pesanan ${createdPo?.code || pendingSendOrder.previewCode} terkirim ke ${pendingSendOrder.supplierName}.`,
-        'success',
-      );
-      setWaMessageOverrides((prev) => {
-        const next = { ...prev };
-        delete next[pendingSendOrder.supplierId];
-        return next;
-      });
-      setPendingSendOrder(null);
-      setActiveTab('orders');
-      setPoFilter('all');
+      setDirectOpen(false);
+      showToast('Stok dan harga modal berhasil diperbarui.', 'success');
       refreshData();
     } catch (err) {
-      showToast(err?.message || 'Gagal mengirim pesanan ke supplier.', 'danger');
-      throw err;
+      setDirectError(err?.message || 'Gagal mencatat barang masuk langsung.');
+    } finally {
+      setSavingDirect(false);
     }
   };
 
@@ -415,9 +508,14 @@ export function RestockPage() {
   };
 
   const handleCancelPo = async (po) => {
+    if (!isOnline) {
+      showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
+      return;
+    }
     setCancellingPoId(po.id);
     try {
       await restockService.cancelOrder(po.id);
+      setCancelPoTarget(null);
       showToast(`Pesanan ${po.code} dibatalkan.`, 'success');
       refreshData();
     } catch (err) {
@@ -734,7 +832,7 @@ export function RestockPage() {
                                       isEditingMsg ? null : draft.supplier.id,
                                     )
                                   }
-                                  className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-caption font-semibold text-foreground hover:bg-muted"
+                                  className="inline-flex min-h-12 items-center gap-1 rounded-md px-2.5 text-caption font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                                   <span>{isEditingMsg ? 'Selesai Ubah' : 'Ubah Pesan'}</span>
@@ -781,7 +879,7 @@ export function RestockPage() {
                             <Button
                               type="button"
                               variant="brand"
-                              disabled={!canSend}
+                              disabled={!isOnline || !canSend}
                               onClick={() => handleOpenSendConfirmation(draft)}
                               className="w-full"
                             >
@@ -801,26 +899,39 @@ export function RestockPage() {
 
         {/* TAB 2: PESANAN BERJALAN & PENERIMAAN BARANG */}
         <TabsContent value="orders" className="mt-4 flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status pesanan">
-            {PO_STATUS_FILTERS.map((flt) => {
-              const isSelected = poFilter === flt.value;
-              return (
-                <button
-                  key={flt.value}
-                  type="button"
-                  onClick={() => setPoFilter(flt.value)}
-                  className={cn(
-                    'inline-flex min-h-11 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-                    isSelected
-                      ? 'border-primary bg-primary text-white'
-                      : 'border-border bg-card text-foreground hover:bg-muted',
-                  )}
-                >
-                  {flt.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status pesanan">
+              {PO_STATUS_FILTERS.map((flt) => {
+                const isSelected = poFilter === flt.value;
+                return (
+                  <button
+                    key={flt.value}
+                    type="button"
+                    onClick={() => setPoFilter(flt.value)}
+                    className={cn(
+                      'inline-flex min-h-12 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                      isSelected
+                        ? 'border-primary bg-primary text-white'
+                        : 'border-border bg-card text-foreground hover:bg-muted',
+                    )}
+                  >
+                    {flt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!isOnline || allProducts.length === 0}
+              onClick={openDirectReceiveSheet}
+              className="w-full sm:w-auto"
+            >
+              <Plus className="h-5 w-5" aria-hidden="true" />
+              <span>Barang Masuk Langsung</span>
+            </Button>
           </div>
 
           {isLoading ? (
@@ -928,6 +1039,7 @@ export function RestockPage() {
                           <Button
                             type="button"
                             variant="default"
+                            disabled={!isOnline}
                             onClick={() => openReceiveSheet(po)}
                             className="flex-1"
                           >
@@ -937,8 +1049,8 @@ export function RestockPage() {
                           <Button
                             type="button"
                             variant="secondary"
-                            disabled={cancellingPoId === po.id}
-                            onClick={() => handleCancelPo(po)}
+                            disabled={!isOnline || cancellingPoId === po.id}
+                            onClick={() => setCancelPoTarget(po)}
                             className="sm:w-auto"
                           >
                             {cancellingPoId === po.id ? 'Membatalkan...' : 'Batalkan'}
@@ -954,86 +1066,49 @@ export function RestockPage() {
         </TabsContent>
       </Tabs>
 
-      {/* SHEET: KONFIRMASI HITL RISIKO TINGGI SEBELUM KIRIM WA */}
+      {/* SHEET: KONFIRMASI HITL RISIKO TINGGI SEBELUM KIRIM WA (HITLCard + PinModal6Digit) */}
       <Sheet open={Boolean(confirmDraft)} onOpenChange={(open) => !open && setConfirmDraft(null)}>
         <SheetContent ariaLabel="Konfirmasi kirim pesanan WhatsApp">
           <SheetHeader>
             <div className="flex items-center gap-2">
-              <Badge variant="high">Risiko Tinggi · Butuh PIN</Badge>
               {confirmDraft ? (
                 <span className="font-mono-code text-caption text-muted-foreground">
                   {confirmDraft.previewCode}
                 </span>
               ) : null}
             </div>
-            <SheetTitle>Konfirmasi Kirim Pesanan WA</SheetTitle>
+            <SheetTitle>Persetujuan Kirim Pesanan WA</SheetTitle>
             <SheetDescription>
-              Pesanan ini akan mengirim pesan ke supplier eksternal dan memerlukan PIN 6 digit.
+              Periksa rincian item dan draf pesan WhatsApp lalu verifikasi dengan PIN 6 digit.
             </SheetDescription>
           </SheetHeader>
 
-          {confirmDraft ? (
-            <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
-              <div className="space-y-1 rounded-md border border-border bg-card p-3">
-                <p className="text-caption text-muted-foreground">Tujuan Supplier</p>
-                <p className="text-card font-semibold text-foreground">
-                  {confirmDraft.supplier.name}
-                </p>
-                <p className="font-mono-code text-body-sm text-muted-foreground">
-                  {confirmDraft.supplier.phone}
-                </p>
-              </div>
-
-              <div className="space-y-2 rounded-md border border-border bg-card p-3">
-                <p className="text-caption font-semibold text-muted-foreground">Ringkasan Item</p>
-                <ul className="space-y-1.5">
-                  {confirmDraft.activeItems.map((it) => (
-                    <li
-                      key={it.productId}
-                      className="flex items-center justify-between gap-2 text-body-sm"
-                    >
-                      <span className="text-foreground">
-                        {it.productName} ({it.qtyOrdered} {it.purchaseUnit})
-                      </span>
-                      <span className="font-semibold text-foreground tabular-nums">
-                        {formatRupiah(it.subtotal)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="flex items-center justify-between border-t border-border pt-2 text-body-sm">
-                  <span className="font-medium text-muted-foreground">Estimasi Total</span>
-                  <span className="font-bold text-foreground tabular-nums">
-                    {formatRupiah(confirmDraft.estimatedTotal)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="text-caption font-semibold text-foreground">Isi Pesan WhatsApp</p>
-                <pre className="whitespace-pre-wrap rounded-md border border-border bg-muted p-3 font-sans text-body-sm text-foreground">
-                  {confirmDraft.waMessage}
-                </pre>
-              </div>
-            </div>
-          ) : null}
-
-          <SheetFooter className="grid grid-cols-2 gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setConfirmDraft(null)}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="brand"
-              onClick={handleProceedSendToPin}
-            >
-              Setujui & Masukkan PIN
-            </Button>
-          </SheetFooter>
+          <SheetBody>
+            {confirmDraft ? (
+              <HITLCard
+                card={{
+                  toolCallId: `po-draft-${confirmDraft.supplier.id}`,
+                  toolName: 'draftPurchaseOrder',
+                  riskLevel: 'high',
+                  status: 'pending',
+                  primaryLabel: 'Approve & Kirim WA ke Supplier',
+                  title: `Kirim pesanan ${confirmDraft.previewCode} ke ${confirmDraft.supplier.name}`,
+                  reasoning: confirmDraft.reasoning,
+                  args: {
+                    supplierId: confirmDraft.supplier.id,
+                    supplierName: confirmDraft.supplier.name,
+                    supplierPhone: confirmDraft.supplier.phone,
+                    waMessage: confirmDraft.waMessage,
+                    estimatedTotal: confirmDraft.estimatedTotal,
+                    items: confirmDraft.activeItems,
+                  },
+                }}
+                onApprove={handleApproveSendPoViaHitl}
+                onReject={() => setConfirmDraft(null)}
+                disabled={!isOnline}
+              />
+            ) : null}
+          </SheetBody>
         </SheetContent>
       </Sheet>
 
@@ -1232,21 +1307,206 @@ export function RestockPage() {
         </SheetContent>
       </Sheet>
 
-      {/* PIN MODAL 6 DIGIT UNTUK KIRIM PO VIA WHATSAPP */}
-      <PinModal6Digit
-        open={pinModalOpen}
-        onOpenChange={(open) => {
-          setPinModalOpen(open);
-          if (!open) setPendingSendOrder(null);
-        }}
-        title="Verifikasi Kirim Pesanan WA"
-        contextLabel={
-          pendingSendOrder
-            ? `Masukkan PIN 6 digit untuk mengirim ${pendingSendOrder.previewCode} ke ${pendingSendOrder.supplierName} (${formatRupiah(pendingSendOrder.estimatedTotal)}).`
-            : 'Masukkan PIN 6 digit untuk mengirim pesanan ke supplier.'
-        }
-        onSuccess={handleExecuteSendPoWithPin}
-      />
+      {/* SHEET: BARANG MASUK LANGSUNG TANPA PO (PRD §9.1H) */}
+      <Sheet open={directOpen} onOpenChange={setDirectOpen}>
+        <SheetContent ariaLabel="Catat barang masuk langsung">
+          <SheetHeader>
+            <SheetTitle>Barang Masuk Langsung</SheetTitle>
+            <SheetDescription>
+              Catat stok masuk dari belanja langsung di pasar atau toko tanpa PO sebelumnya.
+            </SheetDescription>
+          </SheetHeader>
+
+          <form onSubmit={handleSubmitDirectReceive} className="flex min-h-0 flex-1 flex-col">
+            <SheetBody className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="direct-supplier">Sumber / Supplier (Opsional)</Label>
+                <select
+                  id="direct-supplier"
+                  value={directSupplierId}
+                  onChange={(e) => setDirectSupplierId(e.target.value)}
+                  className="flex min-h-12 w-full rounded-md border border-border bg-card px-3 py-2 text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="">Beli di pasar / toko</option>
+                  {allSuppliers.map((sup) => (
+                    <option key={sup.id} value={sup.id}>
+                      {sup.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="direct-product">Produk</Label>
+                <select
+                  id="direct-product"
+                  value={directProductId}
+                  onChange={(e) => {
+                    setDirectProductId(e.target.value);
+                    setDirectError('');
+                  }}
+                  className="flex min-h-12 w-full rounded-md border border-border bg-card px-3 py-2 text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {allProducts.map((prod) => (
+                    <option key={prod.id} value={prod.id}>
+                      {prod.name} (stok {prod.stock} {prod.sellUnit})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {selectedDirectProduct ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDirectUsePurchaseUnit(true)}
+                    className={cn(
+                      'flex min-h-12 items-center justify-center rounded-md border px-2 text-body-sm font-semibold transition-colors',
+                      directUsePurchaseUnit
+                        ? 'border-primary bg-primary text-white'
+                        : 'border-border bg-card text-foreground hover:bg-muted',
+                    )}
+                  >
+                    Satuan {selectedDirectProduct.purchaseUnit || 'dus'} (isi{' '}
+                    {selectedDirectProduct.unitsPerPurchase || 1})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDirectUsePurchaseUnit(false)}
+                    className={cn(
+                      'flex min-h-12 items-center justify-center rounded-md border px-2 text-body-sm font-semibold transition-colors',
+                      !directUsePurchaseUnit
+                        ? 'border-primary bg-primary text-white'
+                        : 'border-border bg-card text-foreground hover:bg-muted',
+                    )}
+                  >
+                    Satuan {selectedDirectProduct.sellUnit || 'pcs'}
+                  </button>
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="direct-qty">Jumlah Masuk</Label>
+                  <Input
+                    id="direct-qty"
+                    type="number"
+                    min="1"
+                    inputMode="numeric"
+                    value={directQty}
+                    onChange={(e) => {
+                      setDirectQty(e.target.value);
+                      setDirectError('');
+                    }}
+                    className="tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="direct-total">Total Nota (Rp)</Label>
+                  <Input
+                    id="direct-total"
+                    type="number"
+                    min="0"
+                    step="500"
+                    inputMode="numeric"
+                    value={directTotal}
+                    onChange={(e) => setDirectTotal(e.target.value)}
+                    placeholder="Contoh: 126000"
+                    className="tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {selectedDirectProduct && Number(directQty) > 0 ? (
+                <div className="rounded-sm bg-muted p-3 text-body-sm text-foreground tabular-nums">
+                  Stok {selectedDirectProduct.name} bertambah{' '}
+                  <span className="font-semibold">
+                    +
+                    {formatNumber(
+                      Number(directQty) *
+                        (directUsePurchaseUnit ? selectedDirectProduct.unitsPerPurchase || 1 : 1),
+                    )}{' '}
+                    {selectedDirectProduct.sellUnit}
+                  </span>
+                  {Number(directTotal) > 0 ? (
+                    <>
+                      {' · '}Modal baru{' '}
+                      <span className="font-semibold">
+                        {formatRupiah(
+                          Math.round(
+                            Number(directTotal) /
+                              (Number(directQty) *
+                                (directUsePurchaseUnit
+                                  ? selectedDirectProduct.unitsPerPurchase || 1
+                                  : 1)),
+                          ),
+                        )}
+                        /{selectedDirectProduct.sellUnit}
+                      </span>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {directError ? (
+                <p role="alert" className="text-body-sm font-medium text-destructive">
+                  {directError}
+                </p>
+              ) : null}
+            </SheetBody>
+
+            <SheetFooter className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={savingDirect}
+                onClick={() => setDirectOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" variant="default" loading={savingDirect}>
+                Konfirmasi Barang Masuk
+              </Button>
+            </SheetFooter>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* DIALOG KONFIRMASI BATALKAN PO */}
+      <Dialog
+        open={Boolean(cancelPoTarget)}
+        onOpenChange={(open) => (!open ? setCancelPoTarget(null) : undefined)}
+      >
+        <DialogContent ariaLabel="Konfirmasi batal PO">
+          <DialogHeader>
+            <DialogTitle>Batalkan Pesanan {cancelPoTarget?.code}?</DialogTitle>
+            <DialogDescription>
+              Status pesanan ke {cancelPoTarget?.supplierName} akan diubah menjadi dibatalkan. Tidak
+              ada pesan WhatsApp otomatis yang dikirim.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={Boolean(cancellingPoId)}
+              onClick={() => setCancelPoTarget(null)}
+              className="w-full sm:w-auto"
+            >
+              Kembali
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              loading={Boolean(cancellingPoId)}
+              onClick={() => cancelPoTarget && handleCancelPo(cancelPoTarget)}
+              className="w-full sm:w-auto"
+            >
+              Batalkan PO
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { Delete, Loader2, Lock, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { cn, formatTimeWIB } from '@/lib/utils';
@@ -44,6 +45,7 @@ function PinModalBody({
   onCancel,
 }) {
   const { isDemo, isPinLocked, pinLockUntil, verifyPin } = useAuth();
+  const navigate = useNavigate();
   const [digits, setDigits] = React.useState('');
   const [errorMessage, setErrorMessage] = React.useState('');
   const [isVerifying, setIsVerifying] = React.useState(false);
@@ -64,6 +66,14 @@ function PinModalBody({
 
       try {
         await verifyPin(fullPin);
+      } catch (err) {
+        setDigits('');
+        setErrorMessage(err?.message || 'PIN tidak sesuai. Silakan coba lagi.');
+        setIsVerifying(false);
+        return;
+      }
+
+      try {
         if (onSuccess) {
           await onSuccess(fullPin);
         }
@@ -71,10 +81,11 @@ function PinModalBody({
         onOpenChange?.(false);
       } catch (err) {
         setDigits('');
-        if (err?.status === 429) {
-          setErrorMessage(err.message);
+        if (err?.status === 403 || err?.status === 429) {
+          setErrorMessage(err?.message || 'PIN tidak sesuai. Silakan coba lagi.');
         } else {
-          setErrorMessage('PIN tidak sesuai. Silakan coba lagi.');
+          // Error non-PIN (mis. 409 konflik domain / jaringan) ditangani oleh komponen pemanggil
+          onOpenChange?.(false);
         }
       } finally {
         setIsVerifying(false);
@@ -307,7 +318,10 @@ function PinModalBody({
           ) : (
             <button
               type="button"
-              onClick={handleClose}
+              onClick={() => {
+                handleClose();
+                navigate('/pengaturan');
+              }}
               className="inline-flex min-h-12 items-center px-3 text-label text-muted-foreground hover:text-foreground"
             >
               Lupa PIN? Atur ulang di Pengaturan

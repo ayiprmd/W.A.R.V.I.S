@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Check,
+  Download,
   Eye,
   EyeOff,
   Lock,
@@ -11,22 +12,17 @@ import {
   Save,
   ShieldAlert,
   Store,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { settingsService } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
-import { PinModal6Digit } from '@/components/global/PinModal6Digit';
+import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { HITLCard } from '@/components/global/HITLCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import {
   Sheet,
@@ -47,7 +43,17 @@ function sanitizePinInput(value) {
 export function SettingsPage() {
   const navigate = useNavigate();
   const { user, store, isDemo, verifyPin, updateStoreState, resetDemoData, logout } = useAuth();
-  const { bumpDataVersion, showToast } = useJarvis();
+  const {
+    isOnline,
+    ttsProvider,
+    setTtsProvider,
+    isMuted,
+    toggleMute,
+    speak,
+    bumpDataVersion,
+    showToast,
+  } = useJarvis();
+  const { canInstall, promptInstall } = usePwaInstall();
 
   const [isLoading, setIsLoading] = React.useState(true);
   const [reloadTick, setReloadTick] = React.useState(0);
@@ -80,9 +86,8 @@ export function SettingsPage() {
   const [sandboxLogs, setSandboxLogs] = React.useState([]);
   const [loadingInbox, setLoadingInbox] = React.useState(false);
 
-  // 4. Reset Data Demo (HITL Risiko Tinggi + PIN 6 Digit)
-  const [resetDialogOpen, setResetDialogOpen] = React.useState(false);
-  const [resetPinOpen, setResetPinOpen] = React.useState(false);
+  // 4. Reset Data Demo (HITL Risiko Tinggi via HITLCard + PinModal6Digit)
+  const [resetSheetOpen, setResetSheetOpen] = React.useState(false);
 
   // 5. Logout
   const [loggingOut, setLoggingOut] = React.useState(false);
@@ -230,22 +235,13 @@ export function SettingsPage() {
     }
   };
 
-  // Handler 4: Reset Data Demo (HITL Risiko Tinggi + PIN 6 Digit)
-  const handleProceedResetToPin = () => {
-    setResetDialogOpen(false);
-    setResetPinOpen(true);
-  };
-
-  const handleConfirmResetWithPin = async () => {
-    try {
-      await resetDemoData();
-      setReloadTick((t) => t + 1);
-      bumpDataVersion();
-      showToast('Data demo berhasil dikembalikan ke kondisi awal.', 'success');
-    } catch (err) {
-      showToast(err?.message || 'Gagal mereset data demo.', 'danger');
-      throw err;
-    }
+  // Handler 4: Reset Data Demo (HITL Risiko Tinggi via HITLCard + PinModal6Digit)
+  const handleApproveResetViaHitl = async (_toolCallId, { pin }) => {
+    await resetDemoData(pin);
+    setResetSheetOpen(false);
+    setReloadTick((t) => t + 1);
+    bumpDataVersion();
+    showToast('Data demo berhasil dikembalikan ke kondisi awal.', 'success');
   };
 
   // Handler 5: Logout
@@ -261,7 +257,7 @@ export function SettingsPage() {
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-24">
+    <section className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <header className="space-y-1">
         <h1 className="text-title text-foreground">Pengaturan Toko & Integrasi</h1>
         <p className="text-body-sm text-muted-foreground">
@@ -340,6 +336,7 @@ export function SettingsPage() {
               <Button
                 type="submit"
                 variant="default"
+                disabled={!isOnline}
                 loading={savingProfile}
                 className="w-full sm:w-auto"
               >
@@ -441,6 +438,7 @@ export function SettingsPage() {
               <Button
                 type="submit"
                 variant="default"
+                disabled={!isOnline}
                 loading={savingPin}
                 className="w-full sm:w-auto"
               >
@@ -500,7 +498,7 @@ export function SettingsPage() {
                   'flex min-h-20 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   waMode === 'sandbox'
-                    ? 'border-[#202022] bg-muted'
+                    ? 'border-primary bg-muted'
                     : 'border-border bg-card hover:bg-muted/50',
                 )}
               >
@@ -509,7 +507,7 @@ export function SettingsPage() {
                     Mode Simulasi (Sandbox)
                   </span>
                   {waMode === 'sandbox' ? (
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#202022] text-white">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white">
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   ) : null}
@@ -532,14 +530,14 @@ export function SettingsPage() {
                   'flex min-h-20 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   waMode === 'real'
-                    ? 'border-[#202022] bg-muted'
+                    ? 'border-primary bg-muted'
                     : 'border-border bg-card hover:bg-muted/50',
                 )}
               >
                 <div className="flex w-full items-center justify-between gap-2">
                   <span className="text-body-sm font-semibold text-foreground">WhatsApp Asli</span>
                   {waMode === 'real' ? (
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#202022] text-white">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white">
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   ) : null}
@@ -580,6 +578,7 @@ export function SettingsPage() {
               <Button
                 type="submit"
                 variant="default"
+                disabled={!isOnline}
                 loading={savingWa}
                 className="w-full sm:w-auto"
               >
@@ -601,7 +600,101 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* 4. MODE DEMO & MANAJEMEN DATA */}
+      {/* 4. PENGATURAN SUARA JARVIS (TTS, PRD §12.1D) */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2">
+              {isMuted ? (
+                <VolumeX className="h-5 w-5 text-foreground" aria-hidden="true" />
+              ) : (
+                <Volume2 className="h-5 w-5 text-foreground" aria-hidden="true" />
+              )}
+              <span>Suara Jarvis (TTS)</span>
+            </CardTitle>
+            <Badge variant={isMuted ? 'neutral' : 'safe'}>
+              {isMuted ? 'Senyap' : ttsProvider === 'elevenlabs' ? 'ElevenLabs' : 'Browser'}
+            </Badge>
+          </div>
+          <CardDescription>
+            Pilih mesin suara balasan Jarvis. Otomatis beralih ke suara browser bila kuota habis.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Pilihan mesin suara TTS">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={ttsProvider === 'elevenlabs'}
+              onClick={() => setTtsProvider('elevenlabs')}
+              className={cn(
+                'flex min-h-16 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                ttsProvider === 'elevenlabs'
+                  ? 'border-primary bg-muted'
+                  : 'border-border bg-card hover:bg-muted/50',
+              )}
+            >
+              <span className="text-body-sm font-semibold text-foreground">ElevenLabs (Auto-Fallback)</span>
+              <span className="text-caption text-muted-foreground">
+                Suara natural dari server, jatuh aman ke Web Speech API saat offline.
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={ttsProvider === 'browser'}
+              onClick={() => setTtsProvider('browser')}
+              className={cn(
+                'flex min-h-16 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                ttsProvider === 'browser'
+                  ? 'border-primary bg-muted'
+                  : 'border-border bg-card hover:bg-muted/50',
+              )}
+            >
+              <span className="text-body-sm font-semibold text-foreground">Suara Browser (Web Speech)</span>
+              <span className="text-caption text-muted-foreground">
+                Langsung memakai suara Bahasa Indonesia bawaan perangkat.
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() =>
+                speak('Siap. Suara Warung Jarvis aktif dan siap mencatat penjualan warung.', {
+                  forceVisualSpeaking: true,
+                })
+              }
+              className="w-full sm:w-auto"
+            >
+              <Volume2 className="h-5 w-5" aria-hidden="true" />
+              <span>Tes Suara Jarvis</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={toggleMute}
+              className="w-full sm:w-auto"
+            >
+              {isMuted ? (
+                <Volume2 className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-5 w-5" aria-hidden="true" />
+              )}
+              <span>{isMuted ? 'Aktifkan Suara' : 'Aktifkan Mode Senyap'}</span>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 5. MODE DEMO & MANAJEMEN DATA */}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -610,7 +703,7 @@ export function SettingsPage() {
               <span>Mode Demo & Manajemen Data</span>
             </CardTitle>
             {isDemo ? (
-              <Badge variant="selected">Mode Demo Aktif</Badge>
+              <Badge variant="demo">DEMO</Badge>
             ) : (
               <Badge variant="neutral">Akun Standar</Badge>
             )}
@@ -630,7 +723,8 @@ export function SettingsPage() {
           <Button
             type="button"
             variant="destructive"
-            onClick={() => setResetDialogOpen(true)}
+            disabled={!isOnline}
+            onClick={() => setResetSheetOpen(true)}
             className="w-full sm:w-auto"
           >
             <RotateCcw className="h-5 w-5" aria-hidden="true" />
@@ -639,10 +733,10 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* 5. SESI AKUN */}
+      {/* 6. SESI AKUN & PWA */}
       <Card>
         <CardHeader>
-          <CardTitle>Sesi Akun</CardTitle>
+          <CardTitle>Sesi Akun & Aplikasi</CardTitle>
           <CardDescription>
             Masuk sebagai {ownerName || user?.name || 'Pemilik Warung'}
             {user?.email ? ` (${user.email})` : ''}. Keluar untuk beralih akun atau kembali ke
@@ -650,7 +744,22 @@ export function SettingsPage() {
           </CardDescription>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {canInstall ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={async () => {
+                const accepted = await promptInstall();
+                if (accepted) showToast('Aplikasi dipasang ke layar utama.', 'success');
+              }}
+              className="w-full sm:w-auto"
+            >
+              <Download className="h-5 w-5" aria-hidden="true" />
+              <span>Pasang Aplikasi di Layar Utama</span>
+            </Button>
+          ) : null}
+
           <Button
             type="button"
             variant="destructive"
@@ -716,52 +825,46 @@ export function SettingsPage() {
         </SheetContent>
       </Sheet>
 
-      {/* DIALOG KONFIRMASI RESET DATA DEMO (HITL RISIKO TINGGI + PIN) */}
-      <Dialog
-        open={resetDialogOpen && !resetPinOpen}
-        onOpenChange={(open) => (!open && !resetPinOpen ? setResetDialogOpen(false) : undefined)}
-      >
-        <DialogContent ariaLabel="Konfirmasi reset data demo">
-          <DialogHeader>
-            <div className="mb-1">
-              <Badge variant="high">Risiko Tinggi · Butuh PIN</Badge>
-            </div>
-            <DialogTitle>Reset Data Demo?</DialogTitle>
-            <DialogDescription>
-              Seluruh perubahan stok produk, riwayat transaksi, pelunasan kasbon, PO supplier, dan
-              audit trail akan dikembalikan ke data contoh awal.
-            </DialogDescription>
-          </DialogHeader>
+      {/* SHEET KONFIRMASI RESET DATA DEMO (HITL RISIKO TINGGI VIA HITLCard + PIN 6 DIGIT) */}
+      <Sheet open={resetSheetOpen} onOpenChange={setResetSheetOpen}>
+        <SheetContent ariaLabel="Konfirmasi reset data demo">
+          <SheetHeader>
+            <SheetTitle>Persetujuan Reset Data Demo</SheetTitle>
+            <SheetDescription>
+              Tindakan ini mengembalikan seluruh data warung ke kondisi contoh awal dan memerlukan
+              PIN 6 digit.
+            </SheetDescription>
+          </SheetHeader>
 
-          <DialogFooter className="mt-5">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setResetDialogOpen(false)}
-              className="w-full sm:w-auto"
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleProceedResetToPin}
-              className="w-full sm:w-auto"
-            >
-              Setujui & Masukkan PIN
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* PIN MODAL 6 DIGIT UNTUK RESET DATA DEMO */}
-      <PinModal6Digit
-        open={resetPinOpen}
-        onOpenChange={setResetPinOpen}
-        title="Konfirmasi Reset Data Demo"
-        contextLabel="Masukkan PIN 6 digit untuk mengembalikan seluruh data warung ke kondisi awal."
-        onSuccess={handleConfirmResetWithPin}
-      />
+          <SheetBody>
+            <HITLCard
+              card={{
+                toolCallId: 'reset-demo-data',
+                toolName: 'resetDemo',
+                riskLevel: 'high',
+                status: 'pending',
+                destructive: true,
+                allowEdit: false,
+                primaryLabel: 'Reset Data Demo',
+                title: 'Reset seluruh data demo warung',
+                description:
+                  'Stok produk, transaksi, catatan kasbon, pesanan supplier, simulasi inbox WA, dan audit trail akan dikembalikan ke data awal.',
+                reasoning:
+                  'Preferensi suara TTS tetap dipertahankan sesuai aturan aplikasi. Perubahan yang belum dicatat ulang akan hilang.',
+                args: {
+                  impacts: [
+                    'Semua transaksi dan stok kembali ke data Warung Berkah Jaya',
+                    'Riwayat audit agen dan simulasi inbox WA dikembalikan ke awal',
+                  ],
+                },
+              }}
+              onApprove={handleApproveResetViaHitl}
+              onReject={() => setResetSheetOpen(false)}
+              disabled={!isOnline}
+            />
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }

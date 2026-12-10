@@ -100,6 +100,31 @@ export function RegisterPage() {
             </p>
           </header>
 
+          {/* Tab Switcher Autentikasi (Masuk / Daftar Toko) */}
+          <div
+            role="tablist"
+            aria-label="Pilih mode autentikasi"
+            className="flex min-h-12 w-full items-stretch overflow-hidden rounded-md border border-border bg-card"
+          >
+            <Link
+              to="/login"
+              role="tab"
+              aria-selected="false"
+              className="flex min-h-12 flex-1 items-center justify-center px-3 text-label text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Masuk
+            </Link>
+            <Link
+              to="/register"
+              role="tab"
+              aria-selected="true"
+              className="relative flex min-h-12 flex-1 items-center justify-center px-3 text-label font-semibold text-foreground"
+            >
+              Daftar Toko
+              <span className="absolute inset-x-0 bottom-0 h-0.5 bg-brand" aria-hidden="true" />
+            </Link>
+          </div>
+
           {/* Kartu Daftar Akun Warung */}
           <Card>
             <CardHeader>
@@ -111,7 +136,7 @@ export function RegisterPage() {
 
             <CardContent className="space-y-4">
               <GoogleAuthSection
-                label="Lanjutkan dengan Google"
+                label="Daftar dengan Google"
                 disabled={isSubmitting}
               />
 

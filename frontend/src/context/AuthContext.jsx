@@ -1,10 +1,12 @@
 import * as React from 'react';
 import {
+  AUTH_UNAUTHORIZED_EVENT,
   authService,
   dashboardService,
   getStoredSession,
   getStoredToken,
   setStoredSession,
+  setStoredToken,
 } from '@/services/api';
 import { formatTimeWIB } from '@/lib/utils';
 
@@ -39,11 +41,45 @@ export function AuthProvider({ children }) {
   }, [pinLockUntil]);
 
   const applySession = React.useCallback((payload) => {
-    setToken(payload.token || '');
-    setUser(payload.user || null);
-    setStore(payload.store || null);
+    const nextToken = payload?.token || getStoredToken() || '';
+    const nextNeedsOnboarding = Boolean(
+      payload?.needsOnboarding ?? payload?.user?.needsOnboarding,
+    );
+    const nextUser = payload?.user
+      ? { ...payload.user, needsOnboarding: nextNeedsOnboarding }
+      : null;
+    const nextStore = nextNeedsOnboarding ? null : payload?.store || null;
+
+    setToken(nextToken);
+    setUser(nextUser);
+    setStore(nextStore);
     setPinFailedAttempts(0);
     setPinLockUntil(null);
+
+    if (nextToken) {
+      setStoredToken(nextToken);
+    }
+    if (nextUser) {
+      setStoredSession({ token: nextToken, user: nextUser, store: nextStore });
+    }
+  }, []);
+
+  // Dengarkan event 401 Unauthorized dari apiClient agar sesi dibersihkan tanpa crash
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleUnauthorized = () => {
+      setToken('');
+      setUser(null);
+      setStore(null);
+      setPinFailedAttempts(0);
+      setPinLockUntil(null);
+      setStoredToken('');
+      setStoredSession(null);
+    };
+    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => {
+      window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    };
   }, []);
 
   const refreshSession = React.useCallback(async () => {
@@ -58,14 +94,17 @@ export function AuthProvider({ children }) {
 
     try {
       const data = await authService.getMe();
+      const nextNeedsOnboarding = Boolean(data?.needsOnboarding ?? data?.user?.needsOnboarding);
+      const nextUser = data?.user ? { ...data.user, needsOnboarding: nextNeedsOnboarding } : null;
       setToken(existingToken);
-      setUser(data.user || null);
-      setStore(data.store || null);
+      setUser(nextUser);
+      setStore(nextNeedsOnboarding ? null : data?.store || null);
       return data;
     } catch {
       setToken('');
       setUser(null);
       setStore(null);
+      setStoredToken('');
       setStoredSession(null);
       return null;
     } finally {
@@ -81,15 +120,18 @@ export function AuthProvider({ children }) {
       .getMe()
       .then((data) => {
         if (!active) return;
+        const nextNeedsOnboarding = Boolean(data?.needsOnboarding ?? data?.user?.needsOnboarding);
+        const nextUser = data?.user ? { ...data.user, needsOnboarding: nextNeedsOnboarding } : null;
         setToken(existingToken);
-        setUser(data.user || null);
-        setStore(data.store || null);
+        setUser(nextUser);
+        setStore(nextNeedsOnboarding ? null : data?.store || null);
       })
       .catch(() => {
         if (!active) return;
         setToken('');
         setUser(null);
         setStore(null);
+        setStoredToken('');
         setStoredSession(null);
       })
       .finally(() => {
@@ -174,7 +216,16 @@ export function AuthProvider({ children }) {
         setPinFailedAttempts(0);
         setPinLockUntil(null);
         return { valid: true };
-      } catch {
+      } catch (apiErr) {
+        if (apiErr?.isNetworkError) {
+          throw apiErr;
+        }
+        if (apiErr?.status === 429) {
+          if (apiErr.lockedUntil) {
+            setPinLockUntil(apiErr.lockedUntil);
+          }
+          throw apiErr;
+        }
         if (isDemo) {
           const err = new Error('PIN salah. PIN demo adalah 123456.');
           err.status = 403;
@@ -195,7 +246,10 @@ export function AuthProvider({ children }) {
           throw err;
         }
 
-        const remaining = MAX_PIN_ATTEMPTS - nextAttempts;
+        const remaining =
+          apiErr?.remainingAttempts !== undefined
+            ? apiErr.remainingAttempts
+            : MAX_PIN_ATTEMPTS - nextAttempts;
         const err = new Error(`PIN salah (sisa percobaan: ${remaining})`);
         err.status = 403;
         err.remainingAttempts = remaining;
@@ -210,8 +264,8 @@ export function AuthProvider({ children }) {
     setPinLockUntil(null);
   }, []);
 
-  const resetDemoData = React.useCallback(async () => {
-    const res = await dashboardService.resetDemo();
+  const resetDemoData = React.useCallback(async (pin = '') => {
+    const res = await dashboardService.resetDemo({ pin });
     if (res?.store) {
       setStore(res.store);
       setUser((prev) => (prev ? { ...prev, storeName: res.store.name } : prev));

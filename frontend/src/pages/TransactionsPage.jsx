@@ -4,12 +4,14 @@ import {
   Ban,
   Check,
   Clock,
+  MessageSquare,
   Minus,
   Pencil,
   Phone,
   Plus,
   ReceiptText,
   Search,
+  Send,
   UserCheck,
   Wallet,
 } from 'lucide-react';
@@ -20,21 +22,14 @@ import {
   transactionService,
 } from '@/services/api';
 import { useJarvis } from '@/context/JarvisContext';
-import { PinModal6Digit } from '@/components/global/PinModal6Digit';
+import { HITLCard } from '@/components/global/HITLCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -50,7 +45,12 @@ import {
   formatTimeWIB,
 } from '@/lib/utils';
 
-const STATUS_FILTERS = ['Semua', 'Lunas', 'Kasbon'];
+const PERIOD_FILTERS = [
+  { value: 'today', label: 'Hari Ini' },
+  { value: '7d', label: '7 Hari' },
+  { value: 'month', label: 'Bulan Ini' },
+];
+const STATUS_FILTERS = ['Semua', 'Tunai', 'Kasbon', 'Pelunasan', 'Dibatalkan'];
 const KASBON_FILTERS = [
   { value: 'Semua', label: 'Semua' },
   { value: 'overdue', label: 'Jatuh Tempo > 7 Hari' },
@@ -98,7 +98,7 @@ function getKasbonAgeBadge(customer) {
 
 export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { dataVersion, bumpDataVersion, showToast } = useJarvis();
+  const { isOnline, dataVersion, bumpDataVersion, showToast } = useJarvis();
 
   const activeTab = searchParams.get('tab') === 'kasbon' ? 'kasbon' : 'history';
 
@@ -123,6 +123,7 @@ export function TransactionsPage() {
 
   // Filter state
   const [trxSearch, setTrxSearch] = React.useState('');
+  const [periodFilter, setPeriodFilter] = React.useState('month');
   const [statusFilter, setStatusFilter] = React.useState('Semua');
   const [kasbonSearch, setKasbonSearch] = React.useState('');
   const [kasbonFilter, setKasbonFilter] = React.useState('Semua');
@@ -149,11 +150,22 @@ export function TransactionsPage() {
   const [correctError, setCorrectError] = React.useState('');
   const [isCorrecting, setIsCorrecting] = React.useState(false);
 
-  // Cancel Transaction Dialog + PIN state (HITL Risiko Tinggi)
+  // Cancel Transaction Sheet (HITL Risiko Tinggi via HITLCard + PinModal6Digit)
   const [cancelTarget, setCancelTarget] = React.useState(null);
   const [cancelReason, setCancelReason] = React.useState('');
-  const [pendingCancelPayload, setPendingCancelPayload] = React.useState(null);
-  const [pinModalOpen, setPinModalOpen] = React.useState(false);
+
+  // Kasbon WA Reminder Sheet (HITL Risiko Tinggi via HITLCard + PinModal6Digit)
+  const [reminderSheetOpen, setReminderSheetOpen] = React.useState(false);
+  const [reminderLoading, setReminderLoading] = React.useState(false);
+  const [reminderDrafts, setReminderDrafts] = React.useState([]);
+  const [reminderSkipped, setReminderSkipped] = React.useState([]);
+  const [activeReminderIndex, setActiveReminderIndex] = React.useState(0);
+
+  // Edit Nomor WA Pelanggan Sheet (PRD §8.1I)
+  const [contactTarget, setContactTarget] = React.useState(null);
+  const [contactPhoneInput, setContactPhoneInput] = React.useState('');
+  const [contactError, setContactError] = React.useState('');
+  const [savingContact, setSavingContact] = React.useState(false);
 
   // Kasbon Payment Sheet state (HITL Risiko Sedang)
   const [payTarget, setPayTarget] = React.useState(null);
@@ -167,7 +179,7 @@ export function TransactionsPage() {
     let active = true;
     Promise.all([
       dashboardService.getSummary(),
-      transactionService.list({ period: 'month', type: 'Semua' }),
+      transactionService.list({ period: periodFilter, type: 'Semua' }),
       kasbonService.list({ filter: 'Semua' }),
       productService.list({}),
     ])
@@ -194,7 +206,7 @@ export function TransactionsPage() {
     return () => {
       active = false;
     };
-  }, [dataVersion, reloadTick, showToast]);
+  }, [dataVersion, periodFilter, reloadTick, showToast]);
 
   const refreshData = () => {
     setReloadTick((t) => t + 1);
@@ -205,12 +217,15 @@ export function TransactionsPage() {
   const filteredTransactions = React.useMemo(() => {
     const q = trxSearch.trim().toLowerCase();
     return transactions.filter((trx) => {
-      if (statusFilter === 'Lunas') {
-        if (trx.status === 'cancelled') return false;
-        if (trx.type !== 'sale_cash' && trx.type !== 'kasbon_payment') return false;
+      if (statusFilter === 'Tunai') {
+        if (trx.status === 'cancelled' || trx.type !== 'sale_cash') return false;
       } else if (statusFilter === 'Kasbon') {
         if (trx.status === 'cancelled') return false;
         if (trx.type !== 'sale_kasbon' && trx.type !== 'kasbon_money') return false;
+      } else if (statusFilter === 'Pelunasan') {
+        if (trx.status === 'cancelled' || trx.type !== 'kasbon_payment') return false;
+      } else if (statusFilter === 'Dibatalkan') {
+        if (trx.status !== 'cancelled') return false;
       }
 
       if (!q) return true;
@@ -465,38 +480,109 @@ export function TransactionsPage() {
     }
   };
 
-  // Cancel Handlers (HITL Risiko Tinggi + PIN 6 Digit)
+  // Cancel Handlers (HITL Risiko Tinggi via HITLCard + PinModal6Digit)
   const openCancelDialog = (trx) => {
+    if (!isOnline) {
+      showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
+      return;
+    }
     setCancelTarget(trx);
     setCancelReason('');
   };
 
-  const proceedCancelToPin = () => {
+  const handleApproveCancelViaHitl = async (_toolCallId, { pin }) => {
     if (!cancelTarget) return;
-    setPendingCancelPayload({
-      id: cancelTarget.id,
-      code: cancelTarget.code,
-      totalAmount: cancelTarget.totalAmount,
+    await transactionService.cancel(cancelTarget.id, {
       reason: cancelReason.trim() || 'Pembatalan transaksi dari aplikasi',
+      pin,
     });
+    showToast(`Transaksi ${cancelTarget.code} berhasil dibatalkan.`, 'success');
     setCancelTarget(null);
-    setPinModalOpen(true);
+    setCancelReason('');
+    refreshData();
   };
 
-  const executeCancelWithPin = async (pin) => {
-    if (!pendingCancelPayload) return;
+  // Kasbon WA Reminder Handlers (HITL Risiko Tinggi via HITLCard + PinModal6Digit)
+  const openCustomerContactSheet = (customer, notice = '') => {
+    setContactTarget(customer);
+    setContactPhoneInput(customer.phone || '');
+    setContactError(notice);
+  };
+
+  const handleSaveCustomerContact = async (event) => {
+    event.preventDefault();
+    if (!contactTarget) return;
+    if (!isOnline) {
+      showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
+      return;
+    }
+    setContactError('');
+    setSavingContact(true);
     try {
-      await transactionService.cancel(pendingCancelPayload.id, {
-        reason: pendingCancelPayload.reason,
-        pin,
+      await kasbonService.updateCustomer(contactTarget.id, {
+        name: contactTarget.name,
+        phone: contactPhoneInput.trim(),
       });
-      showToast(`Transaksi ${pendingCancelPayload.code} berhasil dibatalkan.`, 'success');
-      setPendingCancelPayload(null);
+      showToast(`Nomor WA ${contactTarget.name} berhasil disimpan.`, 'success');
+      setContactTarget(null);
       refreshData();
     } catch (err) {
-      showToast(err?.message || 'Gagal membatalkan transaksi.', 'danger');
-      throw err;
+      setContactError(err?.message || 'Gagal menyimpan nomor WhatsApp.');
+    } finally {
+      setSavingContact(false);
     }
+  };
+
+  const openWaReminderFlow = async ({ customer = null, overdueOnly = true } = {}) => {
+    if (!isOnline) {
+      showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
+      return;
+    }
+    if (customer && !customer.phone) {
+      openCustomerContactSheet(customer, 'Isi nomor WA dulu untuk menagih.');
+      return;
+    }
+    setReminderSheetOpen(true);
+    setReminderLoading(true);
+    setReminderDrafts([]);
+    setReminderSkipped([]);
+    setActiveReminderIndex(0);
+    try {
+      const res = await kasbonService.draftReminders({
+        customerId: customer?.id || null,
+        overdueOnly,
+      });
+      setReminderDrafts(Array.isArray(res?.drafts) ? res.drafts : []);
+      setReminderSkipped(Array.isArray(res?.skipped) ? res.skipped : []);
+    } catch (err) {
+      setReminderSheetOpen(false);
+      showToast(err?.message || 'Gagal menyusun draf penagihan WA.', 'danger');
+    } finally {
+      setReminderLoading(false);
+    }
+  };
+
+  const handleApproveReminderViaHitl = async (_toolCallId, { pin, editedArgs }) => {
+    const activeDraft = reminderDrafts[activeReminderIndex];
+    if (!activeDraft) return;
+    const messageToSend =
+      typeof editedArgs?.waMessage === 'string' && editedArgs.waMessage.trim()
+        ? editedArgs.waMessage.trim()
+        : activeDraft.message;
+
+    await kasbonService.sendReminders({
+      drafts: [{ ...activeDraft, message: messageToSend }],
+      pin,
+    });
+    showToast(`Pesan penagihan ke ${activeDraft.customerName} berhasil dikirim.`, 'success');
+
+    const remainingDrafts = reminderDrafts.filter((_, i) => i !== activeReminderIndex);
+    setReminderDrafts(remainingDrafts);
+    setActiveReminderIndex(0);
+    if (remainingDrafts.length === 0) {
+      setReminderSheetOpen(false);
+    }
+    refreshData();
   };
 
   // Kasbon Payment Handlers (HITL Risiko Sedang)
@@ -585,28 +671,28 @@ export function TransactionsPage() {
           {/* Ringkasan Hari Ini */}
           <div className="grid grid-cols-2 gap-3">
             <Card>
-              <CardContent className="flex flex-col gap-1 p-4">
-                <span className="text-caption font-medium text-muted-foreground">
+              <CardContent className="flex min-w-0 flex-col gap-1 p-4">
+                <span className="truncate text-caption font-medium text-muted-foreground">
                   Omzet Hari Ini
                 </span>
-                <span className="text-metric font-bold text-foreground tabular-nums">
+                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
                   {formatRupiah(totalToday)}
                 </span>
-                <span className="text-caption text-muted-foreground tabular-nums">
+                <span className="truncate text-caption text-muted-foreground tabular-nums">
                   Kas masuk {formatRupiah(cashInToday)}
                 </span>
               </CardContent>
             </Card>
 
             <Card>
-              <CardContent className="flex flex-col gap-1 p-4">
-                <span className="text-caption font-medium text-muted-foreground">
+              <CardContent className="flex min-w-0 flex-col gap-1 p-4">
+                <span className="truncate text-caption font-medium text-muted-foreground">
                   Transaksi Hari Ini
                 </span>
-                <span className="text-metric font-bold text-foreground tabular-nums">
+                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
                   {formatNumber(trxCountToday)}
                 </span>
-                <span className="text-caption text-muted-foreground">
+                <span className="truncate text-caption text-muted-foreground">
                   Total nota aktif hari ini
                 </span>
               </CardContent>
@@ -633,6 +719,7 @@ export function TransactionsPage() {
               <Button
                 type="button"
                 variant="brand"
+                disabled={!isOnline}
                 onClick={() => openCreateSheet('cash')}
                 className="w-full shrink-0 sm:w-auto"
               >
@@ -641,7 +728,29 @@ export function TransactionsPage() {
               </Button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status transaksi">
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap" role="group" aria-label="Filter periode transaksi">
+              {PERIOD_FILTERS.map((prd) => {
+                const isSelected = periodFilter === prd.value;
+                return (
+                  <button
+                    key={prd.value}
+                    type="button"
+                    onClick={() => setPeriodFilter(prd.value)}
+                    className={cn(
+                      'inline-flex min-h-12 shrink-0 items-center justify-center rounded-full px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                      isSelected
+                        ? 'bg-brand-soft text-brand-soft-foreground'
+                        : 'border border-border bg-card text-foreground hover:bg-muted',
+                    )}
+                  >
+                    {prd.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap" role="group" aria-label="Filter status transaksi">
               {STATUS_FILTERS.map((status) => {
                 const isSelected = statusFilter === status;
                 return (
@@ -650,7 +759,7 @@ export function TransactionsPage() {
                     type="button"
                     onClick={() => setStatusFilter(status)}
                     className={cn(
-                      'inline-flex min-h-11 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
+                      'inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                       isSelected
                         ? 'border-primary bg-primary text-white'
@@ -750,6 +859,7 @@ export function TransactionsPage() {
                           <Button
                             type="button"
                             variant="secondary"
+                            disabled={!isOnline}
                             onClick={() => openCorrectionSheet(trx)}
                             className="flex-1 sm:flex-none"
                           >
@@ -759,6 +869,7 @@ export function TransactionsPage() {
                           <Button
                             type="button"
                             variant="destructive"
+                            disabled={!isOnline}
                             onClick={() => openCancelDialog(trx)}
                             className="flex-1 sm:flex-none"
                           >
@@ -780,33 +891,46 @@ export function TransactionsPage() {
           {/* Ringkasan Piutang Aktif */}
           <div className="grid grid-cols-2 gap-3">
             <Card>
-              <CardContent className="flex flex-col gap-1 p-4">
-                <span className="text-caption font-medium text-muted-foreground">
+              <CardContent className="flex min-w-0 flex-col gap-1 p-4">
+                <span className="truncate text-caption font-medium text-muted-foreground">
                   Total Piutang Aktif
                 </span>
-                <span className="text-metric font-bold text-foreground tabular-nums">
+                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
                   {formatRupiah(kasbonData.summary.totalReceivable)}
                 </span>
-                <span className="text-caption text-muted-foreground tabular-nums">
+                <span className="truncate text-caption text-muted-foreground tabular-nums">
                   {kasbonData.summary.overdueCount} lewat 7 hari
                 </span>
               </CardContent>
             </Card>
 
             <Card>
-              <CardContent className="flex flex-col gap-1 p-4">
-                <span className="text-caption font-medium text-muted-foreground">
+              <CardContent className="flex min-w-0 flex-col gap-1 p-4">
+                <span className="truncate text-caption font-medium text-muted-foreground">
                   Pelanggan Berkasbon
                 </span>
-                <span className="text-metric font-bold text-foreground tabular-nums">
+                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
                   {formatNumber(kasbonData.summary.activeCustomerCount)}
                 </span>
-                <span className="text-caption text-muted-foreground">
+                <span className="truncate text-caption text-muted-foreground">
                   Memiliki saldo belum lunas
                 </span>
               </CardContent>
             </Card>
           </div>
+
+          {kasbonData.summary.overdueCount > 0 ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!isOnline}
+              onClick={() => openWaReminderFlow({ overdueOnly: true })}
+              className="w-full"
+            >
+              <Send className="h-5 w-5" aria-hidden="true" />
+              <span>Tagih Semua Lewat Jatuh Tempo (WA)</span>
+            </Button>
+          ) : null}
 
           {/* Pencarian, Filter Umur & Tambah Kasbon */}
           <div className="flex flex-col gap-3">
@@ -828,6 +952,7 @@ export function TransactionsPage() {
               <Button
                 type="button"
                 variant="brand"
+                disabled={!isOnline}
                 onClick={() => openCreateSheet('kasbon')}
                 className="w-full shrink-0 sm:w-auto"
               >
@@ -836,7 +961,7 @@ export function TransactionsPage() {
               </Button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status kasbon">
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap" role="group" aria-label="Filter status kasbon">
               {KASBON_FILTERS.map((flt) => {
                 const isSelected = kasbonFilter === flt.value;
                 return (
@@ -845,7 +970,7 @@ export function TransactionsPage() {
                     type="button"
                     onClick={() => setKasbonFilter(flt.value)}
                     className={cn(
-                      'inline-flex min-h-11 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
+                      'inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                       isSelected
                         ? 'border-primary bg-primary text-white'
@@ -960,17 +1085,28 @@ export function TransactionsPage() {
                         </div>
                       ) : null}
 
-                      {/* Tombol Catat Pelunasan */}
+                      {/* Tombol Catat Pelunasan & Tagih WA */}
                       {customer.balance > 0 ? (
-                        <div className="border-t border-border pt-3">
+                        <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
                           <Button
                             type="button"
                             variant="default"
+                            disabled={!isOnline}
                             onClick={() => openPaySheet(customer)}
                             className="w-full"
                           >
-                            <Check className="h-5 w-5" aria-hidden="true" />
-                            <span>Catat Pelunasan</span>
+                            <Check className="h-4 w-4" aria-hidden="true" />
+                            <span>Catat Bayar</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={!isOnline}
+                            onClick={() => openWaReminderFlow({ customer, overdueOnly: false })}
+                            className="w-full"
+                          >
+                            <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                            <span>{customer.phone ? 'Tagih WA' : 'Isi Nomor WA'}</span>
                           </Button>
                         </div>
                       ) : null}
@@ -1055,7 +1191,7 @@ export function TransactionsPage() {
                             type="button"
                             onClick={() => handleSelectExistingCustomer(cust)}
                             className={cn(
-                              'inline-flex min-h-9 items-center rounded-md border px-2.5 text-caption font-semibold transition-colors',
+                              'inline-flex min-h-12 items-center rounded-md border px-3 text-caption font-semibold transition-colors',
                               selectedCustomerId === cust.id
                                 ? 'border-primary bg-primary text-white'
                                 : 'border-border bg-card text-foreground hover:bg-muted',
@@ -1087,7 +1223,7 @@ export function TransactionsPage() {
                         type="button"
                         onClick={() => setKasbonMode('items')}
                         className={cn(
-                          'flex min-h-11 items-center justify-center rounded-md border text-body-sm font-semibold transition-colors',
+                          'flex min-h-12 items-center justify-center rounded-md border text-body-sm font-semibold transition-colors',
                           kasbonMode === 'items'
                             ? 'border-primary bg-primary text-white'
                             : 'border-border bg-card text-foreground hover:bg-muted',
@@ -1099,7 +1235,7 @@ export function TransactionsPage() {
                         type="button"
                         onClick={() => setKasbonMode('money')}
                         className={cn(
-                          'flex min-h-11 items-center justify-center rounded-md border text-body-sm font-semibold transition-colors',
+                          'flex min-h-12 items-center justify-center rounded-md border text-body-sm font-semibold transition-colors',
                           kasbonMode === 'money'
                             ? 'border-primary bg-primary text-white'
                             : 'border-border bg-card text-foreground hover:bg-muted',
@@ -1182,7 +1318,7 @@ export function TransactionsPage() {
                               onClick={() => adjustCartQty(product, -1)}
                               disabled={qty === 0}
                               aria-label={`Kurangi ${product.name}`}
-                              className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-border bg-secondary text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                              className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-border bg-secondary text-foreground transition-colors hover:bg-muted disabled:opacity-40"
                             >
                               <Minus className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -1194,7 +1330,7 @@ export function TransactionsPage() {
                               onClick={() => adjustCartQty(product, 1)}
                               disabled={isOut || qty >= product.stock}
                               aria-label={`Tambah ${product.name}`}
-                              className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-primary bg-primary text-white transition-colors hover:bg-primary-hover disabled:opacity-40"
+                              className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-white transition-colors hover:bg-primary-hover disabled:opacity-40"
                             >
                               <Plus className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -1400,66 +1536,69 @@ export function TransactionsPage() {
         </SheetContent>
       </Sheet>
 
-      {/* DIALOG: BATALKAN TRANSAKSI (HITL RISIKO TINGGI + PIN 6 DIGIT) */}
-      <Dialog open={Boolean(cancelTarget)} onOpenChange={(open) => !open && setCancelTarget(null)}>
-        <DialogContent ariaLabel="Konfirmasi pembatalan transaksi">
-          <DialogHeader>
-            <div className="mb-1 flex items-center gap-2">
-              <Badge variant="high">Risiko Tinggi · Butuh PIN</Badge>
+      {/* SHEET: BATALKAN TRANSAKSI (HITL RISIKO TINGGI VIA HITLCard + PIN 6 DIGIT) */}
+      <Sheet open={Boolean(cancelTarget)} onOpenChange={(open) => !open && setCancelTarget(null)}>
+        <SheetContent ariaLabel="Konfirmasi pembatalan transaksi">
+          <SheetHeader>
+            <div className="flex items-center gap-2">
+              {cancelTarget ? (
+                <span className="font-mono-code text-caption text-muted-foreground">
+                  {cancelTarget.code}
+                </span>
+              ) : null}
             </div>
-            <DialogTitle>Batalkan Transaksi</DialogTitle>
-            <DialogDescription>
-              Pembatalan akan mengembalikan stok barang dan menyesuaikan omzet atau saldo kasbon
-              terkait.
-            </DialogDescription>
-          </DialogHeader>
+            <SheetTitle>Persetujuan Pembatalan Transaksi</SheetTitle>
+            <SheetDescription>
+              Pembatalan akan mengembalikan stok barang serta menyesuaikan omzet atau saldo kasbon
+              terkait setelah verifikasi PIN.
+            </SheetDescription>
+          </SheetHeader>
 
-          {cancelTarget ? (
-            <div className="mt-4 space-y-3">
-              <div className="space-y-1.5 rounded-md border border-border bg-muted p-3">
-                <div className="flex items-center justify-between text-body-sm">
-                  <span className="font-mono-code text-muted-foreground">{cancelTarget.code}</span>
-                  <span className="font-bold text-foreground tabular-nums">
-                    {formatRupiah(cancelTarget.totalAmount)}
-                  </span>
-                </div>
-                <p className="text-body-sm text-foreground">
-                  {getTransactionSummaryText(cancelTarget)}
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="cancel-reason">Alasan Pembatalan (Opsional)</Label>
-                <Input
-                  id="cancel-reason"
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="Contoh: Pembeli batal membeli"
-                />
-              </div>
+          <SheetBody className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="cancel-reason">Alasan Pembatalan (Opsional)</Label>
+              <Input
+                id="cancel-reason"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Contoh: Pembeli batal membeli"
+              />
             </div>
-          ) : null}
 
-          <DialogFooter className="mt-5">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setCancelTarget(null)}
-              className="flex-1"
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="brand"
-              onClick={proceedCancelToPin}
-              className="flex-1"
-            >
-              Setujui & Masukkan PIN
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            {cancelTarget ? (
+              <HITLCard
+                card={{
+                  toolCallId: `cancel-trx-${cancelTarget.id}`,
+                  toolName: 'cancelTransaction',
+                  riskLevel: 'high',
+                  status: 'pending',
+                  destructive: true,
+                  allowEdit: false,
+                  primaryLabel: 'Batalkan Transaksi',
+                  title: `Batalkan transaksi ${cancelTarget.code}`,
+                  description: getTransactionSummaryText(cancelTarget),
+                  reasoning:
+                    'Stok produk yang terjual akan dikembalikan ke katalog dan pencatatan keuangan atau kasbon diperbarui secara atomik.',
+                  args: {
+                    transactionId: cancelTarget.id,
+                    items: cancelTarget.items || [],
+                    totalAmount: cancelTarget.totalAmount,
+                    impacts: [
+                      `Nominal dibalikkan: ${formatRupiah(cancelTarget.totalAmount)}`,
+                      cancelTarget.customerName
+                        ? `Saldo kasbon ${cancelTarget.customerName} disesuaikan`
+                        : 'Omzet dan kas hari ini disesuaikan',
+                    ],
+                  },
+                }}
+                onApprove={handleApproveCancelViaHitl}
+                onReject={() => setCancelTarget(null)}
+                disabled={!isOnline}
+              />
+            ) : null}
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
 
       {/* SHEET: CATAT PELUNASAN KASBON (HITL RISIKO SEDANG) */}
       <Sheet open={Boolean(payTarget)} onOpenChange={(open) => !open && setPayTarget(null)}>
@@ -1618,21 +1757,175 @@ export function TransactionsPage() {
         </SheetContent>
       </Sheet>
 
-      {/* PIN MODAL 6 DIGIT UNTUK PEMBATALAN TRANSAKSI */}
-      <PinModal6Digit
-        open={pinModalOpen}
-        onOpenChange={(open) => {
-          setPinModalOpen(open);
-          if (!open) setPendingCancelPayload(null);
-        }}
-        title="Konfirmasi Pembatalan"
-        contextLabel={
-          pendingCancelPayload
-            ? `Masukkan PIN 6 digit untuk membatalkan transaksi ${pendingCancelPayload.code} (${formatRupiah(pendingCancelPayload.totalAmount)}).`
-            : 'Masukkan PIN 6 digit untuk membatalkan transaksi.'
-        }
-        onSuccess={executeCancelWithPin}
-      />
+      {/* SHEET: DRAF PENAGIHAN KASBON WA (HITL RISIKO TINGGI VIA HITLCard + PIN) */}
+      <Sheet open={reminderSheetOpen} onOpenChange={setReminderSheetOpen}>
+        <SheetContent ariaLabel="Draf penagihan kasbon WhatsApp">
+          <SheetHeader>
+            <SheetTitle>Draf Penagihan Kasbon WA</SheetTitle>
+            <SheetDescription>
+              Tinjau atau ubah teks pesan penagihan lalu verifikasi dengan PIN 6 digit.
+            </SheetDescription>
+          </SheetHeader>
+
+          <SheetBody className="space-y-4">
+            {reminderLoading ? (
+              <div className="space-y-3">
+                <div className="h-40 animate-skeleton rounded-xl bg-muted" />
+              </div>
+            ) : reminderDrafts.length > 0 ? (
+              <div className="space-y-3">
+                {reminderDrafts.length > 1 ? (
+                  <div className="flex items-center justify-between text-caption font-semibold text-muted-foreground tabular-nums">
+                    <span>
+                      Penerima {activeReminderIndex + 1}/{reminderDrafts.length}
+                    </span>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={activeReminderIndex <= 0}
+                        onClick={() => setActiveReminderIndex((i) => Math.max(0, i - 1))}
+                      >
+                        Sebelumnya
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={activeReminderIndex >= reminderDrafts.length - 1}
+                        onClick={() =>
+                          setActiveReminderIndex((i) => Math.min(reminderDrafts.length - 1, i + 1))
+                        }
+                      >
+                        Berikutnya
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {reminderDrafts[activeReminderIndex] ? (
+                  <HITLCard
+                    key={reminderDrafts[activeReminderIndex].customerId}
+                    card={{
+                      toolCallId: `wa-kasbon-${reminderDrafts[activeReminderIndex].customerId}`,
+                      toolName: 'sendKasbonReminders',
+                      riskLevel: 'high',
+                      status: 'pending',
+                      primaryLabel: 'Approve & Kirim WA',
+                      title: `Tagih kasbon WA ke ${reminderDrafts[activeReminderIndex].customerName}`,
+                      reasoning: reminderDrafts[activeReminderIndex].reasoning,
+                      args: {
+                        customerId: reminderDrafts[activeReminderIndex].customerId,
+                        customerName: reminderDrafts[activeReminderIndex].customerName,
+                        customerPhone: reminderDrafts[activeReminderIndex].phone,
+                        amount: reminderDrafts[activeReminderIndex].balance,
+                        waMessage: reminderDrafts[activeReminderIndex].message,
+                      },
+                    }}
+                    onApprove={handleApproveReminderViaHitl}
+                    onReject={() => setReminderSheetOpen(false)}
+                    disabled={!isOnline}
+                  />
+                ) : null}
+              </div>
+            ) : (
+              <p className="rounded-md bg-muted p-4 text-body-sm text-muted-foreground">
+                Tidak ada pelanggan dengan nomor WhatsApp yang siap ditagih.
+              </p>
+            )}
+
+            {reminderSkipped.length > 0 ? (
+              <div className="space-y-2 rounded-xl border border-border bg-card p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-label text-foreground">Dilewati (tanpa nomor WA)</p>
+                  <Badge variant="neutral" className="tabular-nums">
+                    {reminderSkipped.length}
+                  </Badge>
+                </div>
+                <ul className="divide-y divide-border">
+                  {reminderSkipped.map((item) => (
+                    <li
+                      key={item.customerId}
+                      className="flex items-center justify-between gap-2 py-2 text-body-sm first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-foreground">{item.customerName}</p>
+                        <p className="text-caption text-muted-foreground tabular-nums">
+                          {formatRupiah(item.balance)} · lewat {item.ageDays} hari
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          const found = kasbonData.customers.find((c) => c.id === item.customerId);
+                          setReminderSheetOpen(false);
+                          if (found) openCustomerContactSheet(found, 'Isi nomor WA dulu untuk menagih.');
+                        }}
+                      >
+                        Isi WA
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
+
+      {/* SHEET: LENGKAPI NOMOR WA PELANGGAN (PRD §8.1I) */}
+      <Sheet open={Boolean(contactTarget)} onOpenChange={(open) => !open && setContactTarget(null)}>
+        <SheetContent ariaLabel="Lengkapi nomor WhatsApp pelanggan">
+          <SheetHeader>
+            <SheetTitle>Nomor WhatsApp Pelanggan</SheetTitle>
+            <SheetDescription>
+              Simpan nomor WhatsApp untuk {contactTarget?.name || 'pelanggan'} agar bisa mengirim
+              pengingat kasbon.
+            </SheetDescription>
+          </SheetHeader>
+
+          <form onSubmit={handleSaveCustomerContact} className="flex min-h-0 flex-1 flex-col">
+            <SheetBody className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-cust-phone">Nomor WhatsApp</Label>
+                <Input
+                  id="edit-cust-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  value={contactPhoneInput}
+                  onChange={(e) => {
+                    setContactPhoneInput(e.target.value);
+                    setContactError('');
+                  }}
+                  placeholder="0812... atau 62812..."
+                  className="font-mono-code"
+                />
+              </div>
+              {contactError ? (
+                <p role="alert" className="text-body-sm font-medium text-destructive">
+                  {contactError}
+                </p>
+              ) : null}
+            </SheetBody>
+            <SheetFooter className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={savingContact}
+                onClick={() => setContactTarget(null)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" variant="default" loading={savingContact}>
+                Simpan Nomor
+              </Button>
+            </SheetFooter>
+          </form>
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }

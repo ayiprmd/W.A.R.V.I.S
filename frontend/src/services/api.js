@@ -3,14 +3,80 @@ import { createInitialMockState } from '@/data/mockData';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '@/lib/utils';
 
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+export const API_BASE_URL = String(
+  import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? '',
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+export const AUTH_UNAUTHORIZED_EVENT = 'warvis:auth-unauthorized';
 
 const MOCK_STORAGE_KEY = 'warvis_mock_db_v2_1';
 const TOKEN_STORAGE_KEY = 'warvis_auth_token';
 const SESSION_STORAGE_KEY = 'warvis_auth_session';
 
-// ── Axios Instance untuk Real Backend (/api/* via Vite proxy -> localhost:5001) ──
+const PUBLIC_AUTH_ENDPOINTS = [
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/google',
+  '/api/auth/demo',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+];
+
+function isPublicAuthUrl(url = '') {
+  return PUBLIC_AUTH_ENDPOINTS.some((prefix) => String(url).includes(prefix));
+}
+
+function normalizeApiError(error) {
+  if (!error) {
+    return new Error('Terjadi gangguan saat memproses permintaan. Silakan coba lagi.');
+  }
+
+  if (!error.response) {
+    const isTimeout = error.code === 'ECONNABORTED';
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const message = isOffline
+      ? 'Koneksi terputus. Periksa jaringan lalu coba lagi.'
+      : isTimeout
+        ? 'Permintaan melebihi batas waktu. Periksa koneksi lalu coba lagi.'
+        : 'Tidak dapat terhubung ke server. Periksa koneksi jaringan Anda.';
+    const networkErr = new Error(message);
+    networkErr.status = 0;
+    networkErr.code = error.code || 'NETWORK_ERROR';
+    networkErr.isNetworkError = true;
+    return networkErr;
+  }
+
+  const { status, data } = error.response;
+  const serverMessage =
+    (typeof data?.message === 'string' && data.message.trim()) ||
+    (typeof data?.error === 'string' && data.error.trim()) ||
+    '';
+
+  let fallbackMessage = 'Terjadi gangguan pada server. Silakan coba lagi sebentar.';
+  if (status === 400) fallbackMessage = 'Data yang dikirim belum lengkap atau tidak valid.';
+  else if (status === 401) fallbackMessage = 'Sesi login berakhir. Silakan masuk kembali.';
+  else if (status === 403) fallbackMessage = 'Akses ditolak atau PIN tidak sesuai.';
+  else if (status === 404) fallbackMessage = 'Data atau layanan yang diminta tidak ditemukan.';
+  else if (status === 409) fallbackMessage = 'Tindakan tidak dapat dilanjutkan karena konflik data.';
+  else if (status === 429) fallbackMessage = 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+
+  const normalized = new Error(serverMessage || fallbackMessage);
+  normalized.status = status;
+  normalized.code = data?.code || error.code || `HTTP_${status}`;
+  if (data?.remainingAttempts !== undefined) {
+    normalized.remainingAttempts = data.remainingAttempts;
+  }
+  if (data?.lockedUntil !== undefined) {
+    normalized.lockedUntil = data.lockedUntil;
+  }
+  return normalized;
+}
+
+// ── Axios Instance untuk Real Backend (/api/* via VITE_API_BASE_URL atau Vite proxy) ──
 export const apiClient = axios.create({
-  baseURL: '',
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
@@ -24,6 +90,76 @@ apiClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const reqUrl = error?.config?.url || '';
+    if (status === 401 && !isPublicAuthUrl(reqUrl)) {
+      setStoredToken('');
+      setStoredSession(null);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT));
+      }
+    }
+    return Promise.reject(normalizeApiError(error));
+  },
+);
+
+function normalizeAuthPayload(data, fallbackToken = '') {
+  const token = data?.token || fallbackToken || getStoredToken();
+  const rawUser = data?.user || (data?.userId ? {
+    id: data.userId,
+    name: data.ownerName || data.name || 'Pemilik Warung',
+    email: data.email || '',
+    role: data.role || 'owner',
+    storeId: data.storeId || null,
+    storeName: data.storeName || '',
+    isDemo: data.role === 'demo' || Boolean(data.isDemo),
+    needsOnboarding: Boolean(data.needsOnboarding),
+    hasPassword: Boolean(data.hasPassword),
+  } : null);
+
+  const needsOnboarding = Boolean(data?.needsOnboarding ?? rawUser?.needsOnboarding);
+  const user = rawUser ? { ...rawUser, needsOnboarding } : null;
+  const store =
+    data?.store ||
+    (user && !needsOnboarding && (data?.storeId || user.storeId)
+      ? {
+          id: data?.storeId || user.storeId,
+          name: data?.storeName || user.storeName || 'Warung Anda',
+          ownerName: user.name,
+          email: user.email,
+          role: user.role,
+          isDemo: Boolean(user.isDemo || user.role === 'demo'),
+          waMode: data?.whatsappMode || data?.waMode || 'sandbox',
+        }
+      : null);
+
+  return {
+    ...data,
+    token,
+    user,
+    store,
+    needsOnboarding,
+  };
+}
+
+function persistRealAuthSession(data) {
+  const normalized = normalizeAuthPayload(data);
+  if (normalized.token) {
+    setStoredToken(normalized.token);
+  }
+  if (normalized.user) {
+    setStoredSession({
+      token: normalized.token,
+      user: normalized.user,
+      store: normalized.store,
+    });
+  }
+  return normalized;
+}
 
 export function getStoredToken() {
   try {
@@ -998,7 +1134,7 @@ export const authService = {
   async login({ email, password }) {
     if (!USE_MOCK) {
       const { data } = await apiClient.post('/api/auth/login', { email, password });
-      return data;
+      return persistRealAuthSession(data);
     }
     await delay();
     const db = loadMockDb();
@@ -1062,7 +1198,7 @@ export const authService = {
         password,
         pin,
       });
-      return data;
+      return persistRealAuthSession(data);
     }
     await delay();
     const db = loadMockDb();
@@ -1126,7 +1262,7 @@ export const authService = {
   async loginWithGoogle({ idToken = 'mock-google-token', email, name, scenario = 'new_user' } = {}) {
     if (!USE_MOCK) {
       const { data } = await apiClient.post('/api/auth/google', { idToken });
-      return data;
+      return persistRealAuthSession(data);
     }
     await delay(280);
     const db = loadMockDb();
@@ -1205,7 +1341,7 @@ export const authService = {
   async completeOnboarding({ storeName, pin }) {
     if (!USE_MOCK) {
       const { data } = await apiClient.post('/api/auth/complete-onboarding', { storeName, pin });
-      return data;
+      return persistRealAuthSession(data);
     }
     await delay();
     if (!storeName?.trim()) {
@@ -1260,7 +1396,7 @@ export const authService = {
   async loginDemo() {
     if (!USE_MOCK) {
       const { data } = await apiClient.post('/api/auth/demo');
-      return data;
+      return persistRealAuthSession(data);
     }
     await delay(320);
     const db = resetDemoData();
@@ -1273,7 +1409,7 @@ export const authService = {
   async getMe() {
     if (!USE_MOCK) {
       const { data } = await apiClient.get('/api/auth/me');
-      return data;
+      return persistRealAuthSession(data);
     }
     await delay(120);
     const token = getStoredToken();
@@ -1293,8 +1429,17 @@ export const authService = {
 
   async verifyPin(pin) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/auth/verify-pin', { pin });
-      return data;
+      try {
+        const { data } = await apiClient.post('/api/auth/verify-pin', { pin });
+        return data;
+      } catch (err) {
+        // PRD §5.3 memvalidasi PIN langsung pada endpoint aksi (DELETE/POST),
+        // sehingga jika /api/auth/verify-pin tidak tersedia (404), lanjutkan ke aksi utama.
+        if (err?.status === 404) {
+          return { valid: true, delegatedToAction: true };
+        }
+        throw err;
+      }
     }
     await delay(200);
     const db = loadMockDb();
@@ -1405,12 +1550,18 @@ export const dashboardService = {
     return { ok: true };
   },
 
-  async resetDemo() {
+  async resetDemo({ pin = '' } = {}) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/demo/reset');
+      const { data } = await apiClient.post('/api/demo/reset', pin ? { pin } : {});
       return data;
     }
     await delay(300);
+    const db = loadMockDb();
+    if (pin && !validatePinInDb(db, pin)) {
+      const err = new Error('PIN salah.');
+      err.status = 403;
+      throw err;
+    }
     const fresh = resetDemoData();
     const session = getStoredSession();
     if (session) {

@@ -146,6 +146,9 @@ export function HITLCard({
       setIsEditing(false);
     } catch (err) {
       setLocalError(err?.message || 'Gagal menjalankan tindakan. Silakan coba lagi.');
+      if (err?.status === 403 || err?.status === 429) {
+        throw err;
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -194,6 +197,20 @@ export function HITLCard({
 
   const recipientName = card.args?.supplierName || card.args?.customerName || '';
   const recipientPhone = card.args?.supplierPhone || card.args?.customerPhone || '';
+  const isDestructiveAction =
+    Boolean(card.destructive) ||
+    ['deleteProduct', 'deleteSupplier', 'cancelTransaction', 'resetDemo'].includes(card.toolName);
+  const canEditCard =
+    card.allowEdit !== false &&
+    (editedItems.length > 0 ||
+      editedChanges.length > 0 ||
+      (typeof card.args?.waMessage === 'string' && card.args.waMessage.length > 0));
+  const primaryHighLabel =
+    card.primaryLabel ||
+    (card.toolName === 'deleteProduct' || card.toolName === 'deleteSupplier'
+      ? 'Hapus Permanen'
+      : 'Approve & Eksekusi');
+  const rejectLabel = card.rejectLabel || (riskLevel === 'high' ? 'Tolak' : 'Batal');
 
   return (
     <>
@@ -213,8 +230,13 @@ export function HITLCard({
           </Badge>
         </div>
 
-        {/* Judul Aksi */}
-        <h3 className="text-card text-foreground">{card.title}</h3>
+        {/* Judul Aksi & Keterangan Dampak */}
+        <div className="space-y-1">
+          <h3 className="text-card text-foreground">{card.title}</h3>
+          {card.description ? (
+            <p className="text-body-sm text-muted-foreground">{card.description}</p>
+          ) : null}
+        </div>
 
         {/* Tujuan untuk WA / Supplier / Pelanggan */}
         {recipientName ? (
@@ -263,7 +285,7 @@ export function HITLCard({
                         type="button"
                         onClick={() => handleAdjustItemQty(idx, -1)}
                         aria-label={`Kurangi ${item.productName}`}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-card text-foreground hover:bg-muted"
+                        className="inline-flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-card text-foreground hover:bg-muted"
                       >
                         <Minus className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -274,7 +296,7 @@ export function HITLCard({
                         type="button"
                         onClick={() => handleAdjustItemQty(idx, 1)}
                         aria-label={`Tambah ${item.productName}`}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-card text-foreground hover:bg-muted"
+                        className="inline-flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-card text-foreground hover:bg-muted"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -316,8 +338,8 @@ export function HITLCard({
 
         {/* Tabel Sebelum -> Sesudah untuk Risiko Sedang */}
         {editedChanges.length > 0 ? (
-          <div className="overflow-hidden rounded-sm border border-border">
-            <table className="w-full border-collapse text-body-sm">
+          <div className="overflow-x-auto rounded-sm border border-border">
+            <table className="w-full min-w-[260px] border-collapse text-body-sm">
               <thead>
                 <tr className="bg-muted text-left text-caption font-semibold text-muted-foreground">
                   <th className="px-3 py-2">Barang</th>
@@ -339,18 +361,18 @@ export function HITLCard({
                             type="button"
                             onClick={() => handleAdjustChangeQty(idx, -1)}
                             aria-label={`Kurangi ${ch.productName}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-border bg-card hover:bg-muted"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-sm border border-border bg-card hover:bg-muted"
                           >
-                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Minus className="h-4 w-4" aria-hidden="true" />
                           </button>
                           <span className="w-7 text-center tabular-nums">{ch.afterQty}</span>
                           <button
                             type="button"
                             onClick={() => handleAdjustChangeQty(idx, 1)}
                             aria-label={`Tambah ${ch.productName}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-border bg-card hover:bg-muted"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-sm border border-border bg-card hover:bg-muted"
                           >
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Plus className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </div>
                       ) : (
@@ -437,24 +459,26 @@ export function HITLCard({
                   loading={isSubmitting}
                   className="w-full"
                 >
-                  Konfirmasi
+                  {card.primaryLabel || 'OK / Simpan'}
                 </Button>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    variant="secondary"
-                    onClick={() => setIsEditing((prev) => !prev)}
-                    disabled={disabled || isSubmitting}
-                    className="w-full"
-                  >
-                    {isEditing ? 'Selesai Ubah' : 'Ubah'}
-                  </Button>
+                <div className={cn('grid gap-2', canEditCard ? 'grid-cols-2' : 'grid-cols-1')}>
+                  {canEditCard ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setIsEditing((prev) => !prev)}
+                      disabled={disabled || isSubmitting}
+                      className="w-full"
+                    >
+                      {isEditing ? 'Selesai Edit' : 'Edit'}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="secondary"
                     onClick={handleRejectClick}
                     disabled={disabled || isSubmitting}
                     className="w-full"
                   >
-                    Batal
+                    {rejectLabel}
                   </Button>
                 </div>
                 <p className="text-center text-caption text-muted-foreground">
@@ -472,24 +496,26 @@ export function HITLCard({
                   loading={isSubmitting}
                   className="w-full"
                 >
-                  Setujui
+                  {card.primaryLabel || 'Konfirmasi Perubahan'}
                 </Button>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    variant="secondary"
-                    onClick={() => setIsEditing((prev) => !prev)}
-                    disabled={disabled || isSubmitting}
-                    className="w-full"
-                  >
-                    {isEditing ? 'Selesai Ubah' : 'Ubah'}
-                  </Button>
+                <div className={cn('grid gap-2', canEditCard ? 'grid-cols-2' : 'grid-cols-1')}>
+                  {canEditCard ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setIsEditing((prev) => !prev)}
+                      disabled={disabled || isSubmitting}
+                      className="w-full"
+                    >
+                      {isEditing ? 'Selesai Edit' : 'Edit'}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="secondary"
                     onClick={handleRejectClick}
                     disabled={disabled || isSubmitting}
                     className="w-full"
                   >
-                    Batal
+                    {rejectLabel}
                   </Button>
                 </div>
               </>
@@ -498,30 +524,32 @@ export function HITLCard({
             {riskLevel === 'high' ? (
               <>
                 <Button
-                  variant="brand"
+                  variant={isDestructiveAction ? 'destructive' : 'default'}
                   onClick={handlePrimaryClick}
                   disabled={disabled || isSubmitting}
                   loading={isSubmitting}
                   className="w-full"
                 >
-                  Setujui &amp; Masukkan PIN
+                  {primaryHighLabel}
                 </Button>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    variant="secondary"
-                    onClick={() => setIsEditing((prev) => !prev)}
-                    disabled={disabled || isSubmitting}
-                    className="w-full"
-                  >
-                    {isEditing ? 'Selesai Ubah' : 'Ubah'}
-                  </Button>
+                <div className={cn('grid gap-2', canEditCard ? 'grid-cols-2' : 'grid-cols-1')}>
+                  {canEditCard ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setIsEditing((prev) => !prev)}
+                      disabled={disabled || isSubmitting}
+                      className="w-full"
+                    >
+                      {isEditing ? 'Selesai Edit' : 'Edit'}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="secondary"
                     onClick={handleRejectClick}
                     disabled={disabled || isSubmitting}
                     className="w-full"
                   >
-                    Batal
+                    {rejectLabel}
                   </Button>
                 </div>
               </>

@@ -19,6 +19,7 @@ import { cn, formatNumber, formatPercent, formatRupiah } from '@/lib/utils';
 
 const PERIOD_OPTIONS = [
   { value: 'today', label: 'Hari Ini', chartSubtitle: 'Perbandingan omzet dan estimasi laba per jam hari ini' },
+  { value: 'yesterday', label: 'Kemarin', chartSubtitle: 'Perbandingan omzet dan estimasi laba per jam kemarin' },
   { value: 'week', label: '7 Hari', chartSubtitle: 'Perbandingan omzet dan estimasi laba selama 7 hari terakhir' },
   { value: 'month', label: '30 Hari', chartSubtitle: 'Perbandingan omzet dan estimasi laba selama 30 hari terakhir' },
 ];
@@ -41,15 +42,15 @@ function ReportChartTooltip({ active, payload, label }) {
   }
 
   return (
-    <div className="rounded-md border border-[#E5E2DC] bg-[#FFFFFF] px-3 py-2.5 text-[#202022] shadow-[var(--shadow-fab)]">
-      <p className="mb-1.5 text-caption font-semibold text-[#202022]">{label}</p>
+    <div className="rounded-md border border-border bg-card px-3 py-2.5 text-foreground shadow-[var(--shadow-fab)]">
+      <p className="mb-1.5 text-caption font-semibold text-foreground">{label}</p>
       <div className="space-y-1">
         {payload.map((entry) => (
           <div
             key={entry.dataKey}
             className="flex items-center justify-between gap-4 text-body-sm"
           >
-            <span className="inline-flex items-center gap-1.5 text-[#66645E]">
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
                 style={{ backgroundColor: entry.color }}
@@ -57,7 +58,7 @@ function ReportChartTooltip({ active, payload, label }) {
               />
               <span>{entry.name}</span>
             </span>
-            <span className="font-semibold text-[#202022] tabular-nums">
+            <span className="font-semibold text-foreground tabular-nums">
               {formatRupiah(entry.value)}
             </span>
           </div>
@@ -153,7 +154,7 @@ export function ReportsPage() {
       <div
         role="group"
         aria-label="Pilih rentang waktu laporan"
-        className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
+        className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
       >
         {PERIOD_OPTIONS.map((opt) => {
           const isSelected = period === opt.value;
@@ -168,8 +169,8 @@ export function ReportsPage() {
                 'transition-all duration-150 ease-out active:scale-[0.98]',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                 isSelected
-                  ? 'border-[#202022] bg-[#202022] text-white'
-                  : 'border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] hover:bg-muted',
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-border bg-card text-foreground hover:bg-muted',
               )}
             >
               {opt.label}
@@ -193,23 +194,23 @@ export function ReportsPage() {
         ) : (
           <>
             <Card>
-              <CardContent className="flex flex-col gap-1 p-4">
-                <span className="text-caption font-medium text-muted-foreground">Total Omzet</span>
-                <span className="text-metric font-bold text-foreground tabular-nums">
+              <CardContent className="flex min-w-0 flex-col gap-1 p-4">
+                <span className="truncate text-caption font-medium text-muted-foreground">Total Omzet</span>
+                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
                   {formatRupiah(summary?.omzet ?? 0)}
                 </span>
-                <span className="text-caption text-muted-foreground tabular-nums">
+                <span className="truncate text-caption text-muted-foreground tabular-nums">
                   Modal HPP {formatRupiah(summary?.hpp ?? 0)}
                 </span>
               </CardContent>
             </Card>
 
             <Card>
-              <CardContent className="flex flex-col gap-1 p-4">
-                <span className="text-caption font-medium text-muted-foreground">
+              <CardContent className="flex min-w-0 flex-col gap-1 p-4">
+                <span className="truncate text-caption font-medium text-muted-foreground">
                   Estimasi Laba Bersih
                 </span>
-                <span className="text-metric font-bold text-foreground tabular-nums">
+                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
                   {formatRupiah(summary?.profit ?? 0)}
                 </span>
                 <div className="pt-0.5">
@@ -221,27 +222,27 @@ export function ReportsPage() {
             </Card>
 
             <Card>
-              <CardContent className="flex flex-col gap-1 p-4">
-                <span className="text-caption font-medium text-muted-foreground">
+              <CardContent className="flex min-w-0 flex-col gap-1 p-4">
+                <span className="truncate text-caption font-medium text-muted-foreground">
                   Total Transaksi
                 </span>
-                <span className="text-metric font-bold text-foreground tabular-nums">
+                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
                   {formatNumber(summary?.transactionCount ?? 0)}
                 </span>
-                <span className="text-caption text-muted-foreground">
-                  Penjualan lunas & kasbon
+                <span className="truncate text-caption text-muted-foreground">
+                  Penjualan lunas &amp; kasbon
                 </span>
               </CardContent>
             </Card>
 
             <Link
               to="/transaksi?tab=kasbon"
-              className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Card className="h-full transition-colors duration-150 group-hover:bg-muted/40">
-                <CardContent className="flex h-full flex-col gap-1 p-4">
+                <CardContent className="flex h-full min-w-0 flex-col gap-1 p-4">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-caption font-medium text-muted-foreground">
+                    <span className="truncate text-caption font-medium text-muted-foreground">
                       Kasbon Terbayar
                     </span>
                     <ChevronRight
@@ -249,10 +250,10 @@ export function ReportsPage() {
                       aria-hidden="true"
                     />
                   </div>
-                  <span className="text-metric font-bold text-foreground tabular-nums">
+                  <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
                     {formatRupiah(summary?.kasbonPaid ?? 0)}
                   </span>
-                  <span className="text-caption text-muted-foreground tabular-nums">
+                  <span className="truncate text-caption text-muted-foreground tabular-nums">
                     Sisa piutang {formatRupiah(summary?.totalKasbonUnpaid ?? 0)}
                   </span>
                 </CardContent>
@@ -277,14 +278,14 @@ export function ReportsPage() {
             <div className="flex flex-wrap items-center gap-4 text-caption font-semibold text-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="h-2.5 w-2.5 rounded-[2px] bg-[#202022]"
+                  className="h-2.5 w-2.5 rounded-[2px] bg-primary"
                   aria-hidden="true"
                 />
                 <span>Omzet</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="h-2.5 w-2.5 rounded-[2px] bg-[#F55814]"
+                  className="h-2.5 w-2.5 rounded-[2px] bg-brand"
                   aria-hidden="true"
                 />
                 <span>Estimasi Laba</span>
@@ -392,7 +393,7 @@ export function ReportsPage() {
                 return (
                   <li key={item.productId} className="py-3.5 first:pt-0 last:pb-0">
                     <Link
-                      to="/produk"
+                      to={`/produk?search=${encodeURIComponent(item.name)}`}
                       className="block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -419,13 +420,13 @@ export function ReportsPage() {
                         </div>
                       </div>
 
-                      {/* Bar Proporsi Flat Solid #F55814 di atas track #F2EFE9 */}
+                      {/* Bar Proporsi Flat Solid Signal Orange di atas track subtle surface */}
                       <div
-                        className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#F2EFE9]"
+                        className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-muted"
                         aria-hidden="true"
                       >
                         <div
-                          className="h-full rounded-full bg-[#F55814]"
+                          className="h-full rounded-full bg-brand"
                           style={{ width: `${proportionPct}%` }}
                         />
                       </div>
@@ -466,20 +467,25 @@ export function ReportsPage() {
                 {deadStock.map((item) => (
                   <li
                     key={item.productId}
-                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                    className="py-2.5 first:pt-0 last:pb-0"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-body-sm font-semibold text-foreground">
-                        {item.name}
-                      </p>
-                      <p className="text-caption text-muted-foreground tabular-nums">
-                        Terjual {formatNumber(item.sold14Days)} dalam 14 hari · Sisa{' '}
-                        {formatNumber(item.stock)} {item.sellUnit}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-body-sm font-semibold text-foreground tabular-nums">
-                      Modal {formatRupiah(item.tiedCapital)}
-                    </span>
+                    <Link
+                      to={`/produk?search=${encodeURIComponent(item.name)}`}
+                      className="flex items-center justify-between gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-body-sm font-semibold text-foreground">
+                          {item.name}
+                        </p>
+                        <p className="text-caption text-muted-foreground tabular-nums">
+                          Terjual {formatNumber(item.sold14Days)} dalam 14 hari · Sisa{' '}
+                          {formatNumber(item.stock)} {item.sellUnit}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-body-sm font-semibold text-foreground tabular-nums">
+                        Modal {formatRupiah(item.tiedCapital)}
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>

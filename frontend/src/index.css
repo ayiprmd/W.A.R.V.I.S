@@ -289,7 +289,7 @@
 }
 
 .animate-fade-in {
-  animation: warvis-fade-in 200ms ease-out forwards;
+  animation: warvis-fade-in 150ms ease-out forwards;
 }
 
 .animate-toast-in {

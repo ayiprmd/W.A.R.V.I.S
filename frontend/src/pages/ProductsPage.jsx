@@ -1,7 +1,9 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Check,
   ClipboardCheck,
+  Mic,
   Minus,
   Package,
   Pencil,
@@ -21,14 +23,6 @@ import { useJarvis } from '@/context/JarvisContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import {
   Sheet,
@@ -40,7 +34,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { PinModal6Digit } from '@/components/global/PinModal6Digit';
+import { HITLCard } from '@/components/global/HITLCard';
 import {
   cn,
   formatDateTimeWIB,
@@ -98,15 +92,46 @@ function formatOpnameDiff(diff) {
 }
 
 export function ProductsPage() {
-  const { isOnline, showToast, bumpDataVersion, dataVersion } = useJarvis();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { isOnline, showToast, bumpDataVersion, dataVersion, startListening } = useJarvis();
 
-  const [activeTab, setActiveTab] = React.useState('catalog');
+  const tabParam = searchParams.get('tab');
+  const activeTab =
+    tabParam === 'supplier' || tabParam === 'suppliers'
+      ? 'suppliers'
+      : tabParam === 'opname'
+        ? 'opname'
+        : 'catalog';
+
+  const handleTabChange = (nextTab) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextTab === 'catalog') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', nextTab);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
   const [products, setProducts] = React.useState([]);
   const [suppliers, setSuppliers] = React.useState([]);
+  const [opnameHistory, setOpnameHistory] = React.useState([]);
   const [isLoading, setIsLoading] = React.useState(true);
 
   // Tab 1: Filter & Pencarian Katalog
-  const [searchQuery, setSearchQuery] = React.useState('');
+  const searchParamValue = searchParams.get('search') || '';
+  const [searchState, setSearchState] = React.useState({
+    paramKey: searchParamValue,
+    value: searchParamValue,
+  });
+  const searchQuery =
+    searchState.paramKey === searchParamValue ? searchState.value : searchParamValue;
+  const setSearchQuery = React.useCallback(
+    (nextValue) => {
+      setSearchState({ paramKey: searchParamValue, value: nextValue });
+    },
+    [searchParamValue],
+  );
   const [catalogFilter, setCatalogFilter] = React.useState('Semua');
 
   // Form Tambah / Edit Produk + Deteksi Produk Mirip
@@ -118,13 +143,14 @@ export function ProductsPage() {
   const [similarMatches, setSimilarMatches] = React.useState([]);
   const [ignoredSimilarName, setIgnoredSimilarName] = React.useState('');
 
-  // Hapus Produk (HITL Risiko Tinggi + PIN 6 Digit)
+  // Hapus Produk & Supplier (HITL Risiko Tinggi via HITLCard + PinModal6Digit)
   const [deleteTarget, setDeleteTarget] = React.useState(null);
-  const [deletePinOpen, setDeletePinOpen] = React.useState(false);
+  const [deleteSupplierTarget, setDeleteSupplierTarget] = React.useState(null);
 
   // Tab 2: Supplier
   const [sectorFilter, setSectorFilter] = React.useState('Semua');
   const [supplierSheetOpen, setSupplierSheetOpen] = React.useState(false);
+  const [editingSupplier, setEditingSupplier] = React.useState(null);
   const [supplierForm, setSupplierForm] = React.useState(EMPTY_SUPPLIER_FORM);
   const [supplierErrors, setSupplierErrors] = React.useState({});
   const [savingSupplier, setSavingSupplier] = React.useState(false);
@@ -133,20 +159,25 @@ export function ProductsPage() {
   const [physicalCounts, setPhysicalCounts] = React.useState({});
   const [opnameConfirmOpen, setOpnameConfirmOpen] = React.useState(false);
   const [opnameReason, setOpnameReason] = React.useState('forgot_sale');
-  const [recordAsSale, setRecordAsSale] = React.useState(false);
+  const [recordAsSale, setRecordAsSale] = React.useState(true);
   const [submittingOpname, setSubmittingOpname] = React.useState(false);
 
   const [reloadTick, setReloadTick] = React.useState(0);
 
   React.useEffect(() => {
     let active = true;
-    Promise.all([productService.list(), supplierService.list()])
-      .then(([prodList, supList]) => {
+    Promise.all([
+      productService.list(),
+      supplierService.list(),
+      productService.listOpnameSessions(),
+    ])
+      .then(([prodList, supList, opnList]) => {
         if (!active) return;
         const safeProds = Array.isArray(prodList) ? prodList : [];
         const safeSups = Array.isArray(supList) ? supList : [];
         setProducts(safeProds);
         setSuppliers(safeSups);
+        setOpnameHistory(Array.isArray(opnList) ? opnList : []);
         setPhysicalCounts((prev) => {
           const next = {};
           for (const p of safeProds) {
@@ -340,20 +371,44 @@ export function ProductsPage() {
     }
   };
 
-  const handleConfirmDeleteWithPin = async (verifiedPin) => {
+  const handleApproveDeleteProduct = async (_toolCallId, { pin }) => {
     if (!deleteTarget) return;
-    try {
-      await productService.remove(deleteTarget.id, { pin: verifiedPin });
-      showToast(`Produk ${deleteTarget.name} dihapus.`, 'success');
-      setDeleteTarget(null);
-      setReloadTick((t) => t + 1);
-      bumpDataVersion();
-    } catch (err) {
-      showToast(err?.message || 'Gagal menghapus produk.', 'danger');
-    }
+    await productService.remove(deleteTarget.id, { pin });
+    showToast(`Produk ${deleteTarget.name} dihapus.`, 'success');
+    setDeleteTarget(null);
+    setReloadTick((t) => t + 1);
+    bumpDataVersion();
+  };
+
+  const handleApproveDeleteSupplier = async (_toolCallId, { pin }) => {
+    if (!deleteSupplierTarget) return;
+    await supplierService.remove(deleteSupplierTarget.id, { pin });
+    showToast(`Supplier ${deleteSupplierTarget.name} dihapus.`, 'success');
+    setDeleteSupplierTarget(null);
+    setReloadTick((t) => t + 1);
+    bumpDataVersion();
   };
 
   // Handlers Tab 2: Supplier
+  const openAddSupplier = () => {
+    setEditingSupplier(null);
+    setSupplierForm(EMPTY_SUPPLIER_FORM);
+    setSupplierErrors({});
+    setSupplierSheetOpen(true);
+  };
+
+  const openEditSupplier = (sup) => {
+    setEditingSupplier(sup);
+    setSupplierForm({
+      name: sup.name || '',
+      phone: sup.phone || '',
+      specialtyCategories: Array.isArray(sup.specialtyCategories) ? sup.specialtyCategories : [],
+      notes: sup.notes || '',
+    });
+    setSupplierErrors({});
+    setSupplierSheetOpen(true);
+  };
+
   const toggleSupplierSector = (sector) => {
     setSupplierForm((prev) => {
       const exists = prev.specialtyCategories.includes(sector);
@@ -386,14 +441,21 @@ export function ProductsPage() {
 
     setSavingSupplier(true);
     try {
-      await supplierService.create({
+      const payload = {
         name: supplierForm.name.trim(),
         phone: supplierForm.phone.trim(),
         specialtyCategories: supplierForm.specialtyCategories,
         notes: supplierForm.notes.trim(),
-      });
-      showToast('Supplier baru berhasil disimpan.', 'success');
+      };
+      if (editingSupplier) {
+        await supplierService.update(editingSupplier.id, payload);
+        showToast('Perubahan supplier berhasil disimpan.', 'success');
+      } else {
+        await supplierService.create(payload);
+        showToast('Supplier baru berhasil disimpan.', 'success');
+      }
       setSupplierSheetOpen(false);
+      setEditingSupplier(null);
       setSupplierForm(EMPTY_SUPPLIER_FORM);
       setReloadTick((t) => t + 1);
       bumpDataVersion();
@@ -476,8 +538,8 @@ export function ProductsPage() {
         </p>
       </header>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="sticky top-14 z-10 -mx-4 px-4 md:static md:mx-0 md:rounded-t-xl md:border md:border-b-0 md:px-0">
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
+        <TabsList className="rounded-md border border-border">
           <TabsTrigger value="catalog">Katalog Produk</TabsTrigger>
           <TabsTrigger value="suppliers">Supplier</TabsTrigger>
           <TabsTrigger value="opname">Stok Opname</TabsTrigger>
@@ -485,7 +547,7 @@ export function ProductsPage() {
 
         {/* ================= TAB 1: KATALOG PRODUK ================= */}
         <TabsContent value="catalog" className="mt-4 space-y-4">
-          {/* Pencarian + Tambah Produk */}
+          {/* Pencarian + Tambah Manual / Via Suara */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <Search
@@ -500,20 +562,36 @@ export function ProductsPage() {
                 className="pl-11"
               />
             </div>
-            <Button
-              type="button"
-              variant="default"
-              disabled={!isOnline}
-              onClick={openAddProduct}
-              className="w-full sm:w-auto"
-            >
-              <Plus className="h-5 w-5" aria-hidden="true" />
-              Tambah Produk
-            </Button>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+              <Button
+                type="button"
+                variant="default"
+                disabled={!isOnline}
+                onClick={openAddProduct}
+                className="w-full sm:w-auto"
+              >
+                <Plus className="h-5 w-5" aria-hidden="true" />
+                <span>Tambah Manual</span>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!isOnline}
+                onClick={() =>
+                  startListening({
+                    hint: 'Sebutkan nama produk, harga modal, harga jual, dan stok awal',
+                  })
+                }
+                className="w-full sm:w-auto"
+              >
+                <Mic className="h-5 w-5" aria-hidden="true" />
+                <span>Via Suara</span>
+              </Button>
+            </div>
           </div>
 
           {/* Filter Chip Kategori */}
-          <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
             {CATALOG_FILTERS.map((chip) => {
               const selected = catalogFilter === chip;
               return (
@@ -522,7 +600,7 @@ export function ProductsPage() {
                   type="button"
                   onClick={() => setCatalogFilter(chip)}
                   className={cn(
-                    'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-label transition-all duration-150 ease-out active:scale-[0.98]',
+                    'inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-label transition-all duration-150 ease-out active:scale-[0.98]',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     selected
                       ? 'bg-brand-soft text-brand-soft-foreground font-semibold'
@@ -662,7 +740,7 @@ export function ProductsPage() {
         {/* ================= TAB 2: SUPPLIER SEKTOR KHUSUS ================= */}
         <TabsContent value="suppliers" className="mt-4 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
               {['Semua', ...SUPPLIER_SECTORS.slice(0, 5)].map((sector) => {
                 const selected = sectorFilter === sector;
                 return (
@@ -671,7 +749,7 @@ export function ProductsPage() {
                     type="button"
                     onClick={() => setSectorFilter(sector)}
                     className={cn(
-                      'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-label transition-all duration-150 ease-out active:scale-[0.98]',
+                      'inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-label transition-all duration-150 ease-out active:scale-[0.98]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       selected
                         ? 'bg-brand-soft text-brand-soft-foreground font-semibold'
@@ -689,11 +767,7 @@ export function ProductsPage() {
               type="button"
               variant="default"
               disabled={!isOnline}
-              onClick={() => {
-                setSupplierForm(EMPTY_SUPPLIER_FORM);
-                setSupplierErrors({});
-                setSupplierSheetOpen(true);
-              }}
+              onClick={openAddSupplier}
               className="w-full shrink-0 sm:w-auto"
             >
               <Plus className="h-5 w-5" aria-hidden="true" />
@@ -782,6 +856,29 @@ export function ProductsPage() {
                       </p>
                     )}
                   </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={!isOnline}
+                      onClick={() => openEditSupplier(sup)}
+                      className="w-full"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      Edit
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={!isOnline}
+                      onClick={() => setDeleteSupplierTarget(sup)}
+                      className="w-full"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      Hapus
+                    </Button>
+                  </div>
                 </Card>
               ))}
             </div>
@@ -803,15 +900,31 @@ export function ProductsPage() {
               </p>
             </div>
 
-            <Button
-              type="button"
-              variant="brand"
-              disabled={!isOnline || opnameDiscrepancies.length === 0}
-              onClick={() => setOpnameConfirmOpen(true)}
-              className="w-full shrink-0 sm:w-auto"
-            >
-              Simpan Hasil Opname ({opnameDiscrepancies.length})
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!isOnline}
+                onClick={() =>
+                  startListening({
+                    hint: 'Sebutkan kategori atau nama barang dan jumlah fisik rak',
+                  })
+                }
+                className="w-full sm:w-auto"
+              >
+                <Mic className="h-5 w-5" aria-hidden="true" />
+                <span>Pandu Suara</span>
+              </Button>
+              <Button
+                type="button"
+                variant="brand"
+                disabled={!isOnline || opnameDiscrepancies.length === 0}
+                onClick={() => setOpnameConfirmOpen(true)}
+                className="w-full tabular-nums sm:w-auto"
+              >
+                Simpan Opname ({opnameDiscrepancies.length})
+              </Button>
+            </div>
           </Card>
 
           <Card className="divide-y divide-border overflow-hidden">
@@ -890,11 +1003,42 @@ export function ProductsPage() {
                 variant="brand"
                 disabled={!isOnline}
                 onClick={() => setOpnameConfirmOpen(true)}
-                className="w-full sm:w-auto"
+                className="w-full tabular-nums sm:w-auto"
               >
                 Simpan Hasil Opname ({opnameDiscrepancies.length})
               </Button>
             </div>
+          ) : null}
+
+          {opnameHistory.length > 0 ? (
+            <Card className="space-y-2.5 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-card text-foreground">Riwayat Stok Opname</h3>
+                <Badge variant="neutral" className="tabular-nums">
+                  {opnameHistory.length} sesi
+                </Badge>
+              </div>
+              <div className="divide-y divide-border">
+                {opnameHistory.slice(0, 5).map((sess) => (
+                  <div
+                    key={sess.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-body-sm first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-foreground">{sess.category || 'Semua'}</p>
+                      <p className="font-mono-code text-caption text-muted-foreground">
+                        {formatDateTimeWIB(sess.submittedAt || sess.startedAt)}
+                      </p>
+                    </div>
+                    <div className="text-right tabular-nums">
+                      <Badge variant={sess.discrepancyCount > 0 ? 'warning' : 'safe'}>
+                        {sess.discrepancyCount || 0} selisih ({formatOpnameDiff(sess.totalDiff || 0)})
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
           ) : null}
         </TabsContent>
       </Tabs>
@@ -944,7 +1088,7 @@ export function ProductsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="warning">Produk Mirip Ditemukan</Badge>
                   </div>
-                  <p className="text-body-sm text-foreground">
+                  <p className="text-body-sm text-foreground tabular-nums">
                     Sudah ada <span className="font-semibold">{activeSimilarMatches[0].name}</span>{' '}
                     (sisa {formatNumber(activeSimilarMatches[0].stock)}{' '}
                     {activeSimilarMatches[0].sellUnit}, jual{' '}
@@ -1157,55 +1301,112 @@ export function ProductsPage() {
         </SheetContent>
       </Sheet>
 
-      {/* ================= DIALOG KONFIRMASI HAPUS PRODUK (RISIKO TINGGI + PIN) ================= */}
-      <Dialog
-        open={Boolean(deleteTarget) && !deletePinOpen}
-        onOpenChange={(open) => (!open && !deletePinOpen ? setDeleteTarget(null) : undefined)}
+      {/* ================= HITL KONFIRMASI HAPUS PRODUK (RISIKO TINGGI + PIN) ================= */}
+      <Sheet
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => (!open ? setDeleteTarget(null) : undefined)}
       >
-        <DialogContent ariaLabel="Konfirmasi hapus produk">
-          <DialogHeader>
-            <div className="mb-1">
-              <Badge variant="high">Risiko Tinggi · Butuh PIN</Badge>
-            </div>
-            <DialogTitle>Hapus {deleteTarget?.name}?</DialogTitle>
-            <DialogDescription>
-              Produk akan disembunyikan dari katalog aktif. Riwayat transaksi lama tetap tersimpan.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="mt-4">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setDeleteTarget(null)}
-              className="w-full sm:w-auto"
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => setDeletePinOpen(true)}
-              className="w-full sm:w-auto"
-            >
-              Hapus &amp; Masukkan PIN
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <PinModal6Digit
-        open={deletePinOpen}
-        onOpenChange={setDeletePinOpen}
-        contextLabel={`Untuk menghapus produk ${deleteTarget?.name || ''}`}
-        onSuccess={handleConfirmDeleteWithPin}
-        onCancel={() => setDeleteTarget(null)}
-      />
-
-      {/* ================= SHEET FORM TAMBAH SUPPLIER ================= */}
-      <Sheet open={supplierSheetOpen} onOpenChange={setSupplierSheetOpen}>
-        <SheetContent side="responsive" desktopWidth="md:w-[460px]" ariaLabel="Tambah supplier">
+        <SheetContent side="responsive" desktopWidth="md:w-[440px]" ariaLabel="Konfirmasi hapus produk">
           <SheetHeader>
-            <SheetTitle>Tambah Supplier Baru</SheetTitle>
+            <SheetTitle>Persetujuan Hapus Produk</SheetTitle>
+            <SheetDescription>
+              Tindakan ini berisiko tinggi dan memerlukan verifikasi PIN 6 digit.
+            </SheetDescription>
+          </SheetHeader>
+          <SheetBody>
+            {deleteTarget ? (
+              <HITLCard
+                card={{
+                  toolCallId: `delete-product-${deleteTarget.id}`,
+                  toolName: 'deleteProduct',
+                  riskLevel: 'high',
+                  status: 'pending',
+                  destructive: true,
+                  allowEdit: false,
+                  primaryLabel: 'Hapus Permanen',
+                  title: `Hapus produk ${deleteTarget.name}`,
+                  description:
+                    'Produk akan dinonaktifkan dari katalog aktif dan tidak muncul di pencatatan baru.',
+                  reasoning: `Riwayat transaksi lama tetap tersimpan aman. Sisa stok tercatat saat ini ${formatNumber(deleteTarget.stock)} ${deleteTarget.sellUnit}.`,
+                  args: {
+                    productId: deleteTarget.id,
+                    productName: deleteTarget.name,
+                    impacts: [
+                      `SKU ${deleteTarget.sku || '-'} disembunyikan dari katalog`,
+                      'Ditolak otomatis jika produk masih ada di PO menunggu barang',
+                    ],
+                  },
+                }}
+                onApprove={handleApproveDeleteProduct}
+                onReject={() => setDeleteTarget(null)}
+                disabled={!isOnline}
+              />
+            ) : null}
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
+
+      {/* ================= HITL KONFIRMASI HAPUS SUPPLIER (RISIKO TINGGI + PIN) ================= */}
+      <Sheet
+        open={Boolean(deleteSupplierTarget)}
+        onOpenChange={(open) => (!open ? setDeleteSupplierTarget(null) : undefined)}
+      >
+        <SheetContent
+          side="responsive"
+          desktopWidth="md:w-[440px]"
+          ariaLabel="Konfirmasi hapus supplier"
+        >
+          <SheetHeader>
+            <SheetTitle>Persetujuan Hapus Supplier</SheetTitle>
+            <SheetDescription>
+              Tindakan ini berisiko tinggi dan memerlukan verifikasi PIN 6 digit.
+            </SheetDescription>
+          </SheetHeader>
+          <SheetBody>
+            {deleteSupplierTarget ? (
+              <HITLCard
+                card={{
+                  toolCallId: `delete-supplier-${deleteSupplierTarget.id}`,
+                  toolName: 'deleteSupplier',
+                  riskLevel: 'high',
+                  status: 'pending',
+                  destructive: true,
+                  allowEdit: false,
+                  primaryLabel: 'Hapus Permanen',
+                  title: `Hapus supplier ${deleteSupplierTarget.name}`,
+                  description:
+                    'Supplier dinonaktifkan dari daftar rekomendasi restock. Riwayat PO lama tetap terjaga.',
+                  reasoning: `Sektor khusus: ${(deleteSupplierTarget.specialtyCategories || []).join(', ') || '-'}.`,
+                  args: {
+                    supplierId: deleteSupplierTarget.id,
+                    supplierName: deleteSupplierTarget.name,
+                    supplierPhone: deleteSupplierTarget.phone,
+                  },
+                }}
+                onApprove={handleApproveDeleteSupplier}
+                onReject={() => setDeleteSupplierTarget(null)}
+                disabled={!isOnline}
+              />
+            ) : null}
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
+
+      {/* ================= SHEET FORM TAMBAH / EDIT SUPPLIER ================= */}
+      <Sheet
+        open={supplierSheetOpen}
+        onOpenChange={(open) => {
+          setSupplierSheetOpen(open);
+          if (!open) setEditingSupplier(null);
+        }}
+      >
+        <SheetContent
+          side="responsive"
+          desktopWidth="md:w-[460px]"
+          ariaLabel={editingSupplier ? 'Edit supplier' : 'Tambah supplier'}
+        >
+          <SheetHeader>
+            <SheetTitle>{editingSupplier ? 'Edit Supplier' : 'Tambah Supplier Baru'}</SheetTitle>
             <SheetDescription>
               Tentukan sektor khusus agar Jarvis dapat mencocokkan pesanan restock otomatis.
             </SheetDescription>
@@ -1269,7 +1470,7 @@ export function ProductsPage() {
                         type="button"
                         onClick={() => toggleSupplierSector(sector)}
                         className={cn(
-                          'inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 py-1.5 text-label transition-all duration-150 ease-out active:scale-[0.98]',
+                          'inline-flex min-h-12 items-center gap-1.5 rounded-full px-3.5 py-2 text-label transition-all duration-150 ease-out active:scale-[0.98]',
                           selected
                             ? 'bg-brand-soft text-brand-soft-foreground font-semibold'
                             : 'border border-border bg-card text-foreground hover:bg-muted',
@@ -1342,8 +1543,8 @@ export function ProductsPage() {
           </SheetHeader>
 
           <SheetBody className="space-y-4">
-            <div className="overflow-hidden rounded-sm border border-border">
-              <table className="w-full border-collapse text-body-sm">
+            <div className="overflow-x-auto rounded-sm border border-border">
+              <table className="w-full min-w-[280px] border-collapse text-body-sm">
                 <thead>
                   <tr className="bg-muted text-left text-caption font-semibold text-muted-foreground">
                     <th className="px-3 py-2">Produk</th>

@@ -26,6 +26,12 @@ const SHORT_MONTHS_ID = [
   'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
 ];
 
+const AUDIT_PERIODS = [
+  { value: 'today', label: 'Hari Ini' },
+  { value: '7d', label: '7 Hari' },
+  { value: '30d', label: '30 Hari' },
+];
+
 const AUDIT_FILTERS = [
   { value: 'all', label: 'Semua' },
   { value: 'low', label: 'Risiko Rendah' },
@@ -111,9 +117,11 @@ function getRelatedLink(log) {
     case 'purchase_order':
       return { to: '/restock', label: 'Lihat di Restock & PO' };
     case 'product':
-    case 'supplier':
-    case 'opname':
       return { to: '/produk', label: 'Lihat di Produk' };
+    case 'supplier':
+      return { to: '/produk?tab=suppliers', label: 'Lihat di Supplier' };
+    case 'opname':
+      return { to: '/produk?tab=opname', label: 'Lihat di Stok Opname' };
     case 'settings':
       return { to: '/pengaturan', label: 'Lihat di Pengaturan' };
     default:
@@ -197,8 +205,8 @@ function PayloadDetailRows({ payload }) {
       <p className="text-caption font-semibold text-foreground">Detail Perubahan Data</p>
 
       {hasChanges ? (
-        <div className="overflow-hidden rounded-sm border border-border bg-card">
-          <table className="w-full border-collapse text-caption">
+        <div className="overflow-x-auto rounded-sm border border-border bg-card">
+          <table className="w-full min-w-[260px] border-collapse text-caption">
             <thead>
               <tr className="bg-muted/70 text-left text-muted-foreground">
                 <th className="px-2.5 py-1.5 font-semibold">Bagian</th>
@@ -273,13 +281,14 @@ export function AgentHistoryPage() {
   const [logs, setLogs] = React.useState([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [period, setPeriod] = React.useState('30d');
   const [activeFilter, setActiveFilter] = React.useState('all');
   const [expandedIds, setExpandedIds] = React.useState({});
 
   React.useEffect(() => {
     let active = true;
     agentService
-      .getLogs({ period: '30d' })
+      .getLogs({ period })
       .then((res) => {
         if (!active) return;
         setLogs(Array.isArray(res) ? res : []);
@@ -295,7 +304,7 @@ export function AgentHistoryPage() {
     return () => {
       active = false;
     };
-  }, [dataVersion, showToast]);
+  }, [dataVersion, period, showToast]);
 
   const metrics = React.useMemo(() => {
     const total = logs.length;
@@ -372,21 +381,50 @@ export function AgentHistoryPage() {
         </Card>
       </div>
 
-      {/* Pencarian & Filter Chip */}
+      {/* Pencarian, Periode & Filter Chip */}
       <div className="flex flex-col gap-3">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari tindakan, produk, pelanggan, atau kode PO/TRX"
-            className="pl-11"
-            aria-label="Cari riwayat aktivitas agen"
-          />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari tindakan, produk, pelanggan, atau kode PO/TRX"
+              className="pl-11"
+              aria-label="Cari riwayat aktivitas agen"
+            />
+          </div>
+
+          <div
+            role="group"
+            aria-label="Pilih periode riwayat agen"
+            className="grid grid-cols-3 gap-1.5 sm:flex sm:shrink-0"
+          >
+            {AUDIT_PERIODS.map((opt) => {
+              const selected = period === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setPeriod(opt.value)}
+                  aria-pressed={selected}
+                  className={cn(
+                    'inline-flex min-h-12 items-center justify-center rounded-md border px-3 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    selected
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-border bg-card text-foreground hover:bg-muted',
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div
@@ -403,12 +441,12 @@ export function AgentHistoryPage() {
                 onClick={() => setActiveFilter(flt.value)}
                 aria-pressed={isSelected}
                 className={cn(
-                  'inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold',
+                  'inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold',
                   'transition-all duration-150 ease-out active:scale-[0.98]',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                   isSelected
-                    ? 'border-[#202022] bg-[#202022] text-white'
-                    : 'border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] hover:bg-muted',
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-border bg-card text-foreground hover:bg-muted',
                 )}
               >
                 {flt.label}
@@ -508,7 +546,7 @@ export function AgentHistoryPage() {
                       type="button"
                       onClick={() => toggleExpand(log.id)}
                       aria-expanded={isExpanded}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-body-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-12 items-center gap-1.5 rounded-md px-2.5 text-body-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span>{isExpanded ? 'Tutup Detail' : 'Lihat Detail'}</span>
                       {isExpanded ? (

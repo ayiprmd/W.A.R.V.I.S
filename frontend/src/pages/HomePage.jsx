@@ -106,7 +106,8 @@ function HomeSkeleton() {
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { openDrawer, simulateVoiceCommand, isOnline, dataVersion } = useJarvis();
+  const { openDrawer, simulateVoiceCommand, triggerProactiveCommand, isOnline, dataVersion } =
+    useJarvis();
 
   const [metrics, setMetrics] = React.useState(null);
   const [recentTransactions, setRecentTransactions] = React.useState([]);
@@ -192,6 +193,7 @@ export function HomePage() {
   const marginPercent = metrics?.marginPercent ?? 0;
   const totalKasbonActive = metrics?.totalKasbonActive ?? 0;
   const kasbonCustomerCount = metrics?.kasbonCustomerCount ?? 0;
+  const lowStockCount = metrics?.lowStockCount ?? 0;
 
   return (
     <section className="space-y-6">
@@ -201,75 +203,51 @@ export function HomePage() {
         <span className="text-caption text-muted-foreground">Ringkasan hari ini</span>
       </header>
 
-      {/* A. Ringkasan 4 Kartu Metrik Harian (Grid 2x2 Mobile, 4 Kolom Desktop) */}
+      {/* A. Ringkasan 4 Kartu Metrik Harian (Grid 2x2 Mobile, 4 Kolom Desktop, PRD §6.1A) */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {/* 1. Omzet Hari Ini */}
         <button
           type="button"
           onClick={() => navigate('/laporan')}
           className={cn(
-            'flex flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
             'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-caption font-semibold text-muted-foreground">
+            <span className="truncate text-caption font-semibold text-muted-foreground">
               Omzet Hari Ini
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-[20px] leading-7 font-bold text-foreground tabular-nums sm:text-metric">
+          <p className="mt-2 whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
             {formatRupiah(omzetToday)}
           </p>
           <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
             {transactionCountToday > 0
-              ? `Kas masuk ${formatRupiah(cashInToday)}`
+              ? `${formatNumber(transactionCountToday)} transaksi · Kas ${formatRupiah(cashInToday)}`
               : 'Belum ada transaksi hari ini'}
           </p>
         </button>
 
-        {/* 2. Transaksi Hari Ini */}
-        <button
-          type="button"
-          onClick={() => navigate('/transaksi')}
-          className={cn(
-            'flex flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
-            'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          )}
-        >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-caption font-semibold text-muted-foreground">
-              Transaksi Hari Ini
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </div>
-          <p className="mt-2 text-[20px] leading-7 font-bold text-foreground tabular-nums sm:text-metric">
-            {formatNumber(transactionCountToday)} transaksi
-          </p>
-          <p className="mt-1 truncate text-caption text-muted-foreground">
-            Penjualan dan pelunasan
-          </p>
-        </button>
-
-        {/* 3. Estimasi Laba */}
+        {/* 2. Untung Bersih Hari Ini */}
         <button
           type="button"
           onClick={() => navigate('/laporan')}
           className={cn(
-            'flex flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
             'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-caption font-semibold text-muted-foreground">
-              Estimasi Laba
+            <span className="truncate text-caption font-semibold text-muted-foreground">
+              Untung Bersih
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-[20px] leading-7 font-bold text-foreground tabular-nums sm:text-metric">
+          <p className="mt-2 whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
             {formatRupiah(profitToday)}
           </p>
           <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
@@ -277,28 +255,56 @@ export function HomePage() {
           </p>
         </button>
 
-        {/* 4. Total Kasbon Aktif */}
+        {/* 3. Total Kasbon Aktif */}
         <button
           type="button"
           onClick={() => navigate('/transaksi?tab=kasbon')}
           className={cn(
-            'flex flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
             'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-caption font-semibold text-muted-foreground">
-              Total Kasbon Aktif
+            <span className="truncate text-caption font-semibold text-muted-foreground">
+              Kasbon Aktif
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-[20px] leading-7 font-bold text-foreground tabular-nums sm:text-metric">
+          <p className="mt-2 whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
             {formatRupiah(totalKasbonActive)}
           </p>
           <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
             {formatNumber(kasbonCustomerCount)} pelanggan belum lunas
           </p>
+        </button>
+
+        {/* 4. Peringatan Stok */}
+        <button
+          type="button"
+          onClick={() => navigate('/restock')}
+          className={cn(
+            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          )}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="truncate text-caption font-semibold text-muted-foreground">
+              Peringatan Stok
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <p className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
+              {formatNumber(lowStockCount)} produk
+            </p>
+          </div>
+          <div className="mt-1">
+            <Badge variant={lowStockCount > 0 ? 'critical' : 'safe'}>
+              {lowStockCount > 0 ? 'Perlu restock' : 'Stok aman'}
+            </Badge>
+          </div>
         </button>
       </div>
 
@@ -334,7 +340,7 @@ export function HomePage() {
                   disabled={!isOnline}
                   onClick={() => simulateVoiceCommand(prompt)}
                   className={cn(
-                    'inline-flex min-h-11 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-label text-foreground',
+                    'inline-flex min-h-12 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-label text-foreground',
                     'transition-all duration-150 ease-out hover:bg-muted active:scale-[0.98] active:bg-muted',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     'disabled:pointer-events-none disabled:opacity-50',
@@ -414,12 +420,21 @@ export function HomePage() {
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
-                          navigate(isStock ? '/restock' : '/transaksi?tab=kasbon')
-                        }
+                        disabled={!isOnline && (isStock || alert.hasPhone)}
+                        onClick={() => {
+                          if (!isStock && !alert.hasPhone) {
+                            navigate('/transaksi?tab=kasbon');
+                            return;
+                          }
+                          if (alert.promptText) {
+                            triggerProactiveCommand(alert.promptText);
+                          } else {
+                            navigate(isStock ? '/restock' : '/transaksi?tab=kasbon');
+                          }
+                        }}
                         className="shrink-0"
                       >
-                        {isStock ? 'Restock' : 'Lihat'}
+                        {isStock ? 'Urus Restock' : 'Tagih WA'}
                       </Button>
                     </div>
                   </Card>

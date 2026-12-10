@@ -237,7 +237,7 @@ export function JarvisVoiceDrawer() {
                       onClick={handlePrevCard}
                       disabled={activeApprovalIndex <= 0}
                       aria-label="Usulan sebelumnya"
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted disabled:opacity-45"
+                      className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted disabled:opacity-45"
                     >
                       <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -246,7 +246,7 @@ export function JarvisVoiceDrawer() {
                       onClick={handleNextCard}
                       disabled={activeApprovalIndex >= pendingApprovals.length - 1}
                       aria-label="Usulan berikutnya"
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted disabled:opacity-45"
+                      className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted disabled:opacity-45"
                     >
                       <ChevronRight className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -278,7 +278,7 @@ export function JarvisVoiceDrawer() {
                 disabled={!isOnline || voiceState === 'processing' || voiceState === 'listening'}
                 onClick={() => simulateVoiceCommand(prompt)}
                 className={cn(
-                  'inline-flex min-h-10 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-label text-foreground',
+                  'inline-flex min-h-12 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-label text-foreground',
                   'transition-colors duration-150 hover:bg-muted active:bg-muted',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   'disabled:pointer-events-none disabled:opacity-45',

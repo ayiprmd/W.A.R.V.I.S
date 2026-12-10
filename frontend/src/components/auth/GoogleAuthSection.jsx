@@ -1,6 +1,8 @@
 import * as React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { ChevronRight, UserCheck, UserPlus } from 'lucide-react';
+import { USE_MOCK } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { Button } from '@/components/ui/button';
@@ -12,6 +14,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+
+const GOOGLE_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+const HAS_REAL_GOOGLE_CLIENT =
+  !USE_MOCK &&
+  Boolean(GOOGLE_CLIENT_ID) &&
+  !GOOGLE_CLIENT_ID.startsWith('your_') &&
+  !GOOGLE_CLIENT_ID.startsWith('dummy');
 
 function GoogleLogoSvg() {
   return (
@@ -37,17 +46,38 @@ function GoogleLogoSvg() {
 }
 
 /**
- * Tombol Google OAuth 2.0 + modal pilihan simulasi mock untuk pengujian lokal:
- * - Akun Warung Terdaftar -> langsung masuk ke /
- * - Akun Google Baru -> memicu needsOnboarding: true untuk membuka OnboardingModal
+ * Tombol Google OAuth 2.0:
+ * - Mode Mock (VITE_USE_MOCK=true): membuka modal simulasi 2 skenario
+ *   (Akun Terdaftar -> / atau Akun Baru -> needsOnboarding: true -> OnboardingModal)
+ * - Mode Real Backend (VITE_USE_MOCK=false): memakai @react-oauth/google
+ *   dan mengirim idToken ke POST /api/auth/google.
  */
 export function GoogleAuthSection({ label = 'Lanjutkan dengan Google', disabled = false }) {
   const { loginWithGoogleMock } = useAuth();
   const { showToast } = useJarvis();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [loadingScenario, setLoadingScenario] = React.useState('');
+
+  const handleAuthResult = React.useCallback(
+    (result) => {
+      if (result?.needsOnboarding) {
+        return;
+      }
+      if (
+        location.pathname === '/register' &&
+        (result?.authStatus === 'existing_google' || result?.authStatus === 'linked')
+      ) {
+        showToast('Akun Google sudah terdaftar, langsung masuk ke toko Anda.', 'neutral');
+      } else {
+        showToast('Berhasil masuk dengan akun Google.', 'success');
+      }
+      navigate('/', { replace: true });
+    },
+    [location.pathname, navigate, showToast],
+  );
 
   const handleSelectScenario = async (scenario) => {
     setLoadingScenario(scenario);
@@ -67,11 +97,7 @@ export function GoogleAuthSection({ label = 'Lanjutkan dengan Google', disabled 
 
       const result = await loginWithGoogleMock(options);
       setPickerOpen(false);
-
-      if (!result?.needsOnboarding) {
-        showToast('Berhasil masuk dengan akun Google.', 'success');
-        navigate('/', { replace: true });
-      }
+      handleAuthResult(result);
     } catch (err) {
       showToast(err?.message || 'Gagal memproses akun Google. Silakan coba lagi.', 'danger');
     } finally {
@@ -79,20 +105,73 @@ export function GoogleAuthSection({ label = 'Lanjutkan dengan Google', disabled 
     }
   };
 
+  const handleRealGoogleSuccess = async (credentialResponse) => {
+    const idToken = credentialResponse?.credential;
+    if (!idToken) {
+      showToast('Token Google tidak ditemukan. Silakan coba lagi.', 'danger');
+      return;
+    }
+    setLoadingScenario('real');
+    try {
+      const result = await loginWithGoogleMock({ idToken });
+      handleAuthResult(result);
+    } catch (err) {
+      showToast(err?.message || 'Gagal memproses akun Google. Silakan coba lagi.', 'danger');
+    } finally {
+      setLoadingScenario('');
+    }
+  };
+
+  if (HAS_REAL_GOOGLE_CLIENT) {
+    return (
+      <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+        <div
+          className={
+            disabled || loadingScenario
+              ? 'pointer-events-none flex min-h-12 w-full items-center justify-center opacity-50'
+              : 'flex min-h-12 w-full items-center justify-center'
+          }
+        >
+          <GoogleLogin
+            onSuccess={handleRealGoogleSuccess}
+            onError={() => showToast('Proses Google dibatalkan.', 'neutral')}
+            theme="outline"
+            size="large"
+            width="360"
+            text={location.pathname === '/register' ? 'signup_with' : 'signin_with'}
+            locale="id"
+          />
+        </div>
+      </GoogleOAuthProvider>
+    );
+  }
+
   return (
     <>
       <Button
         type="button"
         variant="outline"
         disabled={disabled}
-        onClick={() => setPickerOpen(true)}
+        onClick={() => {
+          if (!USE_MOCK) {
+            showToast(
+              'VITE_GOOGLE_CLIENT_ID belum dikonfigurasi pada environment frontend.',
+              'neutral',
+            );
+            return;
+          }
+          setPickerOpen(true);
+        }}
         className="w-full bg-card text-foreground hover:bg-muted"
       >
         <GoogleLogoSvg />
         <span>{label}</span>
       </Button>
 
-      <Dialog open={pickerOpen} onOpenChange={(next) => (!loadingScenario ? setPickerOpen(next) : undefined)}>
+      <Dialog
+        open={pickerOpen}
+        onOpenChange={(next) => (!loadingScenario ? setPickerOpen(next) : undefined)}
+      >
         <DialogContent ariaLabel="Simulasi akun Google" dismissible={!loadingScenario}>
           <DialogHeader>
             <DialogTitle>Pilih Simulasi Akun Google</DialogTitle>
