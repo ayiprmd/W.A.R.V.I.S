@@ -61,6 +61,8 @@ export function JarvisProvider({ children }) {
   const audioRef = React.useRef(null);
   const toastTimerRef = React.useRef(null);
   const listeningTimerRef = React.useRef(null);
+  const simulationTimerRef = React.useRef(null);
+  const speakFallbackTimerRef = React.useRef(null);
   const transcriptBufferRef = React.useRef('');
   const pendingApprovalsRef = React.useRef([]);
 
@@ -100,7 +102,7 @@ export function JarvisProvider({ children }) {
     setDataVersion((v) => v + 1);
   }, []);
 
-  // Pantau status koneksi internet (Online / Offline Guard — DESIGN.md §5.8)
+  // Pantau status koneksi internet (Online / Offline Guard, DESIGN.md §5.8)
   React.useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
@@ -161,6 +163,10 @@ export function JarvisProvider({ children }) {
   }, []);
 
   const stopSpeaking = React.useCallback(() => {
+    if (speakFallbackTimerRef.current) {
+      clearTimeout(speakFallbackTimerRef.current);
+      speakFallbackTimerRef.current = null;
+    }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
@@ -172,23 +178,52 @@ export function JarvisProvider({ children }) {
   }, []);
 
   const speak = React.useCallback(
-    async (text) => {
-      if (!text || isMuted) return;
+    async (text, { forceVisualSpeaking = false } = {}) => {
+      if (!text) return;
+      if (isMuted) {
+        if (forceVisualSpeaking) {
+          stopSpeaking();
+          setVoiceState('speaking');
+          speakFallbackTimerRef.current = setTimeout(() => {
+            setVoiceState((prev) => (prev === 'speaking' ? 'idle' : prev));
+            speakFallbackTimerRef.current = null;
+          }, 1200);
+        }
+        return;
+      }
       stopSpeaking();
       setVoiceState('speaking');
 
       const speakWithBrowser = () => {
         if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-          setVoiceState('idle');
+          if (forceVisualSpeaking) {
+            speakFallbackTimerRef.current = setTimeout(() => {
+              setVoiceState((prev) => (prev === 'speaking' ? 'idle' : prev));
+              speakFallbackTimerRef.current = null;
+            }, 1200);
+          } else {
+            setVoiceState('idle');
+          }
           return;
         }
         try {
           const utterance = new SpeechSynthesisUtterance(text);
           utterance.lang = 'id-ID';
           utterance.rate = 1.02;
-          utterance.onend = () => setVoiceState('idle');
+          utterance.onend = () => {
+            if (speakFallbackTimerRef.current) {
+              clearTimeout(speakFallbackTimerRef.current);
+              speakFallbackTimerRef.current = null;
+            }
+            setVoiceState('idle');
+          };
           utterance.onerror = () => setVoiceState('idle');
           window.speechSynthesis.speak(utterance);
+          // Fallback aman jika browser tidak memicu onend (mis. headless / tab muted)
+          speakFallbackTimerRef.current = setTimeout(() => {
+            setVoiceState((prev) => (prev === 'speaking' ? 'idle' : prev));
+            speakFallbackTimerRef.current = null;
+          }, Math.min(4500, Math.max(1500, text.length * 45)));
         } catch {
           setVoiceState('idle');
         }
@@ -235,6 +270,10 @@ export function JarvisProvider({ children }) {
 
   const closeDrawer = React.useCallback(() => {
     // Menutup drawer TIDAK membatalkan kartu HITL tertunda (DESIGN.md §5.4)
+    if (simulationTimerRef.current) {
+      clearTimeout(simulationTimerRef.current);
+      simulationTimerRef.current = null;
+    }
     if (recognitionRef.current) {
       try {
         recognitionRef.current.abort();
@@ -433,7 +472,7 @@ export function JarvisProvider({ children }) {
 
         setVoiceState('idle');
         if (replyText) {
-          speak(replyText);
+          speak(replyText, { forceVisualSpeaking: triggerType === 'voice' });
         }
         return response;
       } catch (err) {
@@ -592,6 +631,38 @@ export function JarvisProvider({ children }) {
     [isOnline, sendTextCommand, showToast, startListening],
   );
 
+  const simulateVoiceCommand = React.useCallback(
+    (promptText) => {
+      const cleanText = String(promptText || '').trim();
+      if (!cleanText) return;
+      if (!isOnline) {
+        showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
+        return;
+      }
+
+      stopSpeaking();
+      clearListeningTimer();
+      if (simulationTimerRef.current) {
+        clearTimeout(simulationTimerRef.current);
+        simulationTimerRef.current = null;
+      }
+
+      setIsOpen(true);
+      setListeningHint('');
+      setVoiceState('listening');
+      setListeningSeconds(1);
+      setInterimTranscript(cleanText);
+
+      simulationTimerRef.current = setTimeout(() => {
+        simulationTimerRef.current = null;
+        setListeningSeconds(0);
+        setInterimTranscript('');
+        sendTextCommand(cleanText, 'voice');
+      }, 700);
+    },
+    [clearListeningTimer, isOnline, sendTextCommand, showToast, stopSpeaking],
+  );
+
   const triggerProactiveCommand = React.useCallback(
     (promptText) => {
       sendTextCommand(promptText, 'proactive');
@@ -665,6 +736,7 @@ export function JarvisProvider({ children }) {
       stopListening,
       sendTextCommand,
       triggerQuickPrompt,
+      simulateVoiceCommand,
       triggerProactiveCommand,
       approveCard,
       rejectCard,
@@ -702,6 +774,7 @@ export function JarvisProvider({ children }) {
       stopListening,
       sendTextCommand,
       triggerQuickPrompt,
+      simulateVoiceCommand,
       triggerProactiveCommand,
       approveCard,
       rejectCard,

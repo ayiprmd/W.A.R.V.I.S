@@ -153,7 +153,7 @@ function pushAuditLog(db, entry) {
     toolName: entry.toolName || 'manualAction',
     summary: entry.summary,
     inputTranscript: entry.inputTranscript || 'Aksi manual dari aplikasi',
-    agentReasoning: entry.agentReasoning || '—',
+    agentReasoning: entry.agentReasoning || '-',
     actionPayload: entry.actionPayload || {},
     approvalMethod: entry.approvalMethod || 'manual',
     approvedBy: db.store?.ownerName || 'Pemilik Warung',
@@ -349,7 +349,7 @@ function buildProactiveNotifications(db) {
       subtitle:
         rec.stock === 0
           ? `Stok habis · laku ${rec.salesVelocityPerDay}/hari`
-          : `Sisa ${rec.stock} ${rec.sellUnit}, laku ${rec.salesVelocityPerDay}/hari — habis ±${Math.max(1, rec.estDaysLeft)} hari lagi`,
+          : `Sisa ${rec.stock} ${rec.sellUnit}, laku ${rec.salesVelocityPerDay}/hari. Habis sekitar ${Math.max(1, rec.estDaysLeft)} hari lagi.`,
       actionLabel: 'Urus Restock',
       promptText: `Stok ${rec.productName} menipis, carikan supplier yang sesuai dan buatkan draf pesanan restock`,
     });
@@ -381,7 +381,7 @@ function buildProactiveNotifications(db) {
     type: 'po_waiting',
     entityId: ord.poId,
     title: ord.productName,
-    subtitle: `Pesanan Sedang Diproses — ${ord.supplierName}`,
+    subtitle: `Pesanan Sedang Diproses · ${ord.supplierName}`,
     createdAt: ord.createdAt,
   }));
 
@@ -435,6 +435,38 @@ function generateMockAgentResponse(db, rawText) {
         pendingApprovals: [],
       };
     }
+  }
+
+  // 2b. Cek kasbon jatuh tempo (Read-Only)
+  if (
+    lower.includes('kasbon') &&
+    (lower.includes('cek') || lower.includes('jatuh tempo') || lower.includes('siapa') || lower.includes('berapa'))
+  ) {
+    const overdue = db.customers
+      .filter((c) => c.balance > 0 && daysBetween(c.oldestDebtDate) > 7)
+      .map((c) => ({
+        customerId: c.id,
+        name: c.name,
+        balance: c.balance,
+        ageDays: daysBetween(c.oldestDebtDate),
+        hasPhone: Boolean(c.phone),
+      }));
+    const totalOverdue = overdue.reduce((sum, c) => sum + c.balance, 0);
+    if (overdue.length === 0) {
+      return {
+        reply: 'Tidak ada kasbon yang lewat jatuh tempo 7 hari.',
+        readOnlyData: { type: 'kasbon_overdue', items: [], total: 0 },
+        pendingApprovals: [],
+      };
+    }
+    const summaryList = overdue
+      .map((c) => `${c.name} Rp ${c.balance.toLocaleString('id-ID')} (${c.ageDays} hari)`)
+      .join(', ');
+    return {
+      reply: `Ada ${overdue.length} pelanggan lewat 7 hari dengan total Rp ${totalOverdue.toLocaleString('id-ID')}: ${summaryList}.`,
+      readOnlyData: { type: 'kasbon_overdue', items: overdue, total: totalOverdue },
+      pendingApprovals: [],
+    };
   }
 
   // 3. Restock / Pesan Supplier (HITL Risiko Tinggi + PIN)
@@ -610,20 +642,30 @@ function generateMockAgentResponse(db, rawText) {
 
   // 7. Default: Catat Penjualan / Kasbon Barang (HITL Risiko Rendah)
   const isKasbon = lower.includes('kasbon') || lower.includes('utang') || lower.includes('ngutang');
+  const qtyFromLaku = lower.match(/(?:laku|beli|jual|ambil|tambah)\s+(\d+)/);
+  const qtyFromEnd = lower.match(/\b(\d+)\s*(?:pcs|botol|bungkus|dus|pouch|kg|pasang|renceng)?$/);
+  const parsedQty = Math.max(
+    1,
+    Number((qtyFromLaku && qtyFromLaku[1]) || (qtyFromEnd && qtyFromEnd[1]) || 1),
+  );
   const matchedItems = [];
   for (const p of db.products) {
     if (!p.isActive) continue;
     const keywords = [p.name.toLowerCase(), ...(p.alias || '').split(',').map((s) => s.trim().toLowerCase())].filter(Boolean);
-    if (keywords.some((kw) => kw.length >= 4 && lower.includes(kw.split(' ')[0]))) {
+    const exactMatch = lower.includes(p.name.toLowerCase());
+    const keywordMatch = keywords.some((kw) => kw.length >= 4 && lower.includes(kw.split(' ')[0]));
+    if (exactMatch || keywordMatch) {
+      const qty = exactMatch || matchedItems.length === 0 ? parsedQty : 1;
       matchedItems.push({
         productId: p.id,
         productName: p.name,
-        qty: 1,
+        qty,
         sellUnit: p.sellUnit,
         costPrice: p.costPrice,
         sellPrice: p.sellPrice,
-        subtotal: p.sellPrice,
+        subtotal: p.sellPrice * qty,
       });
+      if (exactMatch) break;
     }
     if (matchedItems.length >= 2) break;
   }
@@ -2590,7 +2632,7 @@ export const reportService = {
 
     const agentNote =
       deadStock.length > 0
-        ? `${deadStock[0].name} tidak laku selama 14 hari terakhir dengan sisa ${deadStock[0].stock} ${deadStock[0].sellUnit} — pertimbangkan untuk menghentikan pembelian ulang dan alihkan modal ke ${topSelling[0]?.name || 'produk terlaris'}.`
+        ? `${deadStock[0].name} tidak laku selama 14 hari terakhir dengan sisa ${deadStock[0].stock} ${deadStock[0].sellUnit}. Pertimbangkan untuk menghentikan pembelian ulang dan alihkan modal ke ${topSelling[0]?.name || 'produk terlaris'}.`
         : 'Seluruh produk bergerak aktif dalam 14 hari terakhir. Pertahankan stok produk terlaris agar tidak kehabisan.';
 
     return { topSelling, deadStock, agentNote };
