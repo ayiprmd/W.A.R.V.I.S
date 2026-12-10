@@ -419,8 +419,28 @@ function generateMockAgentResponse(db, rawText) {
     };
   }
 
-  // 2. Cek stok produk (Read-Only)
+  // 2. Cek stok produk atau daftar stok menipis (Read-Only)
   if (lower.includes('stok') && (lower.includes('berapa') || lower.includes('cek'))) {
+    if (lower.includes('menipis') || lower.includes('habis') || lower.includes('kurang')) {
+      const { recommendations } = buildRestockRecommendations(db);
+      if (recommendations.length === 0) {
+        return {
+          reply: 'Semua stok produk saat ini dalam kondisi aman.',
+          readOnlyData: { type: 'low_stock', items: [] },
+          pendingApprovals: [],
+        };
+      }
+      const preview = recommendations
+        .slice(0, 4)
+        .map((r) => `${r.productName} (sisa ${r.stock} ${r.sellUnit})`)
+        .join(', ');
+      return {
+        reply: `Ada ${recommendations.length} produk yang perlu restock: ${preview}. Tekan Buat pesanan restock jika ingin menyusun pesanan ke supplier.`,
+        readOnlyData: { type: 'low_stock', items: recommendations },
+        pendingApprovals: [],
+      };
+    }
+
     const matched = db.products.find(
       (p) =>
         p.isActive &&
@@ -562,7 +582,11 @@ function generateMockAgentResponse(db, rawText) {
 
   // 5. Koreksi / Batal Transaksi (HITL Risiko Sedang)
   if (lower.includes('koreksi') || lower.includes('batal') || lower.includes('salah')) {
-    const lastTrx = db.transactions.find((t) => t.status !== 'cancelled' && t.items.length > 0);
+    const trxByCode = db.transactions.find(
+      (t) => t.status !== 'cancelled' && t.items.length > 0 && lower.includes(t.code.toLowerCase()),
+    );
+    const lastTrx =
+      trxByCode || db.transactions.find((t) => t.status !== 'cancelled' && t.items.length > 0);
     if (lastTrx) {
       const firstItem = lastTrx.items[0];
       const newQty = Math.max(1, firstItem.qty - 1);

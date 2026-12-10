@@ -1,0 +1,533 @@
+import * as React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  CheckCircle2,
+  ChevronRight,
+  CircleAlert,
+  Mic,
+  Package,
+  ReceiptText,
+  Users,
+} from 'lucide-react';
+import { dashboardService } from '@/services/api';
+import { useJarvis } from '@/context/JarvisContext';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  cn,
+  formatNumber,
+  formatPercent,
+  formatRupiah,
+  formatTimeWIB,
+  getTimeGreeting,
+} from '@/lib/utils';
+
+const HOME_QUICK_PROMPTS = [
+  'Catat Aqua 600ml laku 5',
+  'Cek stok yang menipis',
+  'Cek kasbon jatuh tempo',
+  'Buat pesanan restock',
+];
+
+function summarizeTransaction(trx) {
+  if (trx.type === 'kasbon_payment') {
+    return `Pelunasan kasbon · ${trx.customerName || 'Pelanggan'}`;
+  }
+  if (trx.type === 'kasbon_money') {
+    return `Pinjam uang · ${trx.customerName || 'Pelanggan'}`;
+  }
+  if (Array.isArray(trx.items) && trx.items.length > 0) {
+    const first = `${trx.items[0].productName} (${trx.items[0].qty}x)`;
+    if (trx.items.length === 1) return first;
+    return `${first}, +${trx.items.length - 1} barang lain`;
+  }
+  return trx.note || trx.code;
+}
+
+function getPaymentBadge(trx) {
+  if (trx.status === 'cancelled') {
+    return { variant: 'neutral', label: 'Dibatalkan' };
+  }
+  if (trx.type === 'sale_kasbon' || trx.type === 'kasbon_money') {
+    return { variant: 'warning', label: 'Kasbon' };
+  }
+  return { variant: 'safe', label: 'Lunas' };
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Memuat data beranda">
+      {/* 4 Metric Card Skeletons */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="rounded-xl border border-border bg-card p-4"
+          >
+            <div className="h-3 w-20 rounded-xs bg-muted animate-skeleton" />
+            <div className="mt-3 h-6 w-28 rounded-xs bg-muted animate-skeleton" />
+            <div className="mt-2 h-3 w-24 rounded-xs bg-muted animate-skeleton" />
+          </div>
+        ))}
+      </div>
+
+      {/* Hero + Alerts Skeleton */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="rounded-xl border border-border bg-card p-5 lg:col-span-7">
+          <div className="h-5 w-48 rounded-xs bg-muted animate-skeleton" />
+          <div className="mt-2 h-4 w-64 rounded-xs bg-muted animate-skeleton" />
+          <div className="mt-4 h-12 w-full rounded-md bg-muted animate-skeleton" />
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4 lg:col-span-5">
+          <div className="h-5 w-36 rounded-xs bg-muted animate-skeleton" />
+          <div className="mt-3 space-y-3">
+            <div className="h-14 w-full rounded-md bg-muted animate-skeleton" />
+            <div className="h-14 w-full rounded-md bg-muted animate-skeleton" />
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Transactions Skeleton */}
+      <div className="rounded-xl border border-border bg-card divide-y divide-border">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="flex items-center justify-between gap-3 px-4 py-3.5">
+            <div className="space-y-2">
+              <div className="h-4 w-44 rounded-xs bg-muted animate-skeleton" />
+              <div className="h-3 w-24 rounded-xs bg-muted animate-skeleton" />
+            </div>
+            <div className="h-5 w-20 rounded-xs bg-muted animate-skeleton" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function HomePage() {
+  const navigate = useNavigate();
+  const { openDrawer, simulateVoiceCommand, isOnline, dataVersion } = useJarvis();
+
+  const [metrics, setMetrics] = React.useState(null);
+  const [recentTransactions, setRecentTransactions] = React.useState([]);
+  const [alerts, setAlerts] = React.useState([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState('');
+
+  const [retryTick, setRetryTick] = React.useState(0);
+
+  const handleRetry = () => {
+    setLoadError('');
+    setIsLoading(true);
+    setRetryTick((tick) => tick + 1);
+  };
+
+  React.useEffect(() => {
+    let active = true;
+    Promise.all([
+      dashboardService.getSummary(),
+      dashboardService.getRecentTransactions(5),
+      dashboardService.getProactiveNotifications(),
+    ])
+      .then(([summaryRes, trxRes, notifRes]) => {
+        if (!active) return;
+        setMetrics(summaryRes);
+        setRecentTransactions(Array.isArray(trxRes) ? trxRes : []);
+        setAlerts(Array.isArray(notifRes?.alerts) ? notifRes.alerts : []);
+        setLoadError('');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(err?.message || 'Gagal memuat data beranda.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [dataVersion, retryTick]);
+
+  const greeting = React.useMemo(() => getTimeGreeting(), []);
+
+  const displayedAlerts = React.useMemo(() => {
+    const stockAlerts = alerts.filter((a) => a.type === 'low_stock').slice(0, 2);
+    const kasbonAlerts = alerts.filter((a) => a.type === 'kasbon').slice(0, 2);
+    return [...stockAlerts, ...kasbonAlerts].slice(0, 4);
+  }, [alerts]);
+
+  if (isLoading && !metrics) {
+    return (
+      <section className="space-y-4">
+        <header>
+          <h1 className="text-title text-foreground">Beranda</h1>
+        </header>
+        <HomeSkeleton />
+      </section>
+    );
+  }
+
+  if (loadError && !metrics) {
+    return (
+      <section className="space-y-4">
+        <header>
+          <h1 className="text-title text-foreground">Beranda</h1>
+        </header>
+        <Card className="flex flex-col items-center justify-center gap-3 p-8 text-center">
+          <CircleAlert className="h-8 w-8 text-status-critical-fg" aria-hidden="true" />
+          <p className="text-body text-foreground">{loadError}</p>
+          <Button variant="secondary" onClick={handleRetry}>
+            Coba Lagi
+          </Button>
+        </Card>
+      </section>
+    );
+  }
+
+  const omzetToday = metrics?.omzetToday ?? 0;
+  const cashInToday = metrics?.cashInToday ?? 0;
+  const transactionCountToday = metrics?.transactionCountToday ?? 0;
+  const profitToday = metrics?.profitToday ?? 0;
+  const marginPercent = metrics?.marginPercent ?? 0;
+  const totalKasbonActive = metrics?.totalKasbonActive ?? 0;
+  const kasbonCustomerCount = metrics?.kasbonCustomerCount ?? 0;
+
+  return (
+    <section className="space-y-6">
+      {/* Header Judul Halaman (Desktop terlihat jelas, Mobile ringkas) */}
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="text-title text-foreground">Beranda</h1>
+        <span className="text-caption text-muted-foreground">Ringkasan hari ini</span>
+      </header>
+
+      {/* A. Ringkasan 4 Kartu Metrik Harian (Grid 2x2 Mobile, 4 Kolom Desktop) */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {/* 1. Omzet Hari Ini */}
+        <button
+          type="button"
+          onClick={() => navigate('/laporan')}
+          className={cn(
+            'flex flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          )}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-caption font-semibold text-muted-foreground">
+              Omzet Hari Ini
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-[20px] leading-7 font-bold text-foreground tabular-nums sm:text-metric">
+            {formatRupiah(omzetToday)}
+          </p>
+          <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
+            {transactionCountToday > 0
+              ? `Kas masuk ${formatRupiah(cashInToday)}`
+              : 'Belum ada transaksi hari ini'}
+          </p>
+        </button>
+
+        {/* 2. Transaksi Hari Ini */}
+        <button
+          type="button"
+          onClick={() => navigate('/transaksi')}
+          className={cn(
+            'flex flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          )}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-caption font-semibold text-muted-foreground">
+              Transaksi Hari Ini
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-[20px] leading-7 font-bold text-foreground tabular-nums sm:text-metric">
+            {formatNumber(transactionCountToday)} transaksi
+          </p>
+          <p className="mt-1 truncate text-caption text-muted-foreground">
+            Penjualan dan pelunasan
+          </p>
+        </button>
+
+        {/* 3. Estimasi Laba */}
+        <button
+          type="button"
+          onClick={() => navigate('/laporan')}
+          className={cn(
+            'flex flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          )}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-caption font-semibold text-muted-foreground">
+              Estimasi Laba
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-[20px] leading-7 font-bold text-foreground tabular-nums sm:text-metric">
+            {formatRupiah(profitToday)}
+          </p>
+          <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
+            {omzetToday > 0 ? `Margin ${formatPercent(marginPercent)}` : 'Margin 0%'}
+          </p>
+        </button>
+
+        {/* 4. Total Kasbon Aktif */}
+        <button
+          type="button"
+          onClick={() => navigate('/transaksi?tab=kasbon')}
+          className={cn(
+            'flex flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          )}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-caption font-semibold text-muted-foreground">
+              Total Kasbon Aktif
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-[20px] leading-7 font-bold text-foreground tabular-nums sm:text-metric">
+            {formatRupiah(totalKasbonActive)}
+          </p>
+          <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
+            {formatNumber(kasbonCustomerCount)} pelanggan belum lunas
+          </p>
+        </button>
+      </div>
+
+      {/* Baris 2: Pusat Komando Jarvis (7 kol desktop) + Peringatan Proaktif (5 kol desktop) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* B. Kartu Pusat Komando Suara Jarvis & Quick Prompt Chips */}
+        <Card className="flex flex-col justify-between gap-4 p-5 lg:col-span-7">
+          <div className="space-y-1">
+            <h2 className="text-section text-foreground">{greeting}, mau catat apa?</h2>
+            <p className="text-body-sm text-muted-foreground">
+              Catat penjualan atau cek stok lewat suara.
+            </p>
+          </div>
+
+          <Button
+            type="button"
+            variant="brand"
+            disabled={!isOnline}
+            onClick={() => openDrawer()}
+            className="w-full"
+          >
+            <Mic className="h-5 w-5" aria-hidden="true" />
+            Bicara dengan Jarvis
+          </Button>
+
+          <div className="space-y-2">
+            <p className="text-caption font-semibold text-muted-foreground">Perintah cepat</p>
+            <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">
+              {HOME_QUICK_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={!isOnline}
+                  onClick={() => simulateVoiceCommand(prompt)}
+                  className={cn(
+                    'inline-flex min-h-11 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-label text-foreground',
+                    'transition-all duration-150 ease-out hover:bg-muted active:scale-[0.98] active:bg-muted',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'disabled:pointer-events-none disabled:opacity-50',
+                  )}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Card>
+
+        {/* C. Kartu Peringatan Proaktif (Stok Menipis & Kasbon Jatuh Tempo) */}
+        <section aria-labelledby="alerts-heading" className="flex flex-col gap-3 lg:col-span-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="alerts-heading" className="text-section text-foreground">
+              Perlu Perhatian
+            </h2>
+            {alerts.length > 0 ? (
+              <Badge variant="critical" className="tabular-nums">
+                {alerts.length} peringatan
+              </Badge>
+            ) : null}
+          </div>
+
+          {displayedAlerts.length === 0 ? (
+            <Card className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-status-safe-bg text-status-safe-fg">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <Badge variant="safe">Aman</Badge>
+              <p className="text-body-sm text-foreground">
+                Semua stok aman dan tidak ada kasbon lewat jatuh tempo.
+              </p>
+            </Card>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {displayedAlerts.map((alert) => {
+                const isStock = alert.type === 'low_stock';
+                const isCritical = alert.severity === 'high';
+
+                return (
+                  <Card
+                    key={alert.id}
+                    className="flex flex-col gap-2.5 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant={isCritical ? 'critical' : 'warning'}>
+                        {isStock
+                          ? isCritical
+                            ? 'Stok Habis'
+                            : 'Stok Menipis'
+                          : 'Kasbon Jatuh Tempo'}
+                      </Badge>
+                      <span className="inline-flex items-center text-muted-foreground">
+                        {isStock ? (
+                          <Package className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Users className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-card text-foreground">
+                          {isStock
+                            ? alert.title
+                            : `${alert.title} · ${formatRupiah(alert.amount)}`}
+                        </p>
+                        <p className="mt-0.5 text-body-sm text-muted-foreground tabular-nums">
+                          {alert.subtitle}
+                        </p>
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          navigate(isStock ? '/restock' : '/transaksi?tab=kasbon')
+                        }
+                        className="shrink-0"
+                      >
+                        {isStock ? 'Restock' : 'Lihat'}
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* D. Daftar Transaksi Terakhir Hari Ini */}
+      <section aria-labelledby="recent-trx-heading" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="recent-trx-heading" className="text-section text-foreground">
+            Transaksi Terakhir
+          </h2>
+          <Link
+            to="/transaksi"
+            className="inline-flex min-h-12 items-center gap-1 px-2 text-label text-foreground hover:underline"
+          >
+            <span>Lihat Semua</span>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {recentTransactions.length === 0 ? (
+          <Card className="flex flex-col items-center justify-center gap-3 px-4 py-8 text-center">
+            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <ReceiptText className="h-7 w-7" aria-hidden="true" />
+            </span>
+            <p className="max-w-sm text-body text-foreground">
+              Belum ada transaksi hari ini. Tekan tombol mikrofon atau catat manual untuk mulai.
+            </p>
+            <Button
+              type="button"
+              variant="brand"
+              disabled={!isOnline}
+              onClick={() => openDrawer()}
+            >
+              <Mic className="h-5 w-5" aria-hidden="true" />
+              Bicara dengan Jarvis
+            </Button>
+          </Card>
+        ) : (
+          <Card className="divide-y divide-border overflow-hidden">
+            {recentTransactions.map((trx) => {
+              const badge = getPaymentBadge(trx);
+              const canCorrect =
+                trx.status !== 'cancelled' && Array.isArray(trx.items) && trx.items.length > 0;
+
+              return (
+                <div
+                  key={trx.id}
+                  className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono-code text-caption text-muted-foreground tabular-nums">
+                        {formatTimeWIB(trx.createdAt)}
+                      </span>
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                      {trx.status === 'corrected' ? (
+                        <Badge variant="neutral">Dikoreksi</Badge>
+                      ) : null}
+                    </div>
+                    <p className="truncate text-body-sm font-medium text-foreground">
+                      {summarizeTransaction(trx)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 sm:justify-end">
+                    <span className="text-card font-bold text-foreground tabular-nums">
+                      {formatRupiah(trx.totalAmount)}
+                    </span>
+
+                    {canCorrect ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={!isOnline}
+                        onClick={() =>
+                          simulateVoiceCommand(`Koreksi transaksi ${trx.code}`)
+                        }
+                        className="min-w-[84px] shrink-0"
+                      >
+                        Koreksi
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate('/transaksi')}
+                        className="min-w-[84px] shrink-0 text-muted-foreground"
+                      >
+                        Detail
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+        )}
+      </section>
+    </section>
+  );
+}
+
+export default HomePage;

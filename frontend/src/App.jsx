@@ -1,12 +1,15 @@
 import * as React from 'react';
-import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Loader2, LogOut, Mic } from 'lucide-react';
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Check, CircleAlert, Loader2, LogOut, Mic, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { AppShell } from '@/components/global/AppShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { LoginPage } from '@/pages/LoginPage';
+import { RegisterPage } from '@/pages/RegisterPage';
+import { HomePage } from '@/pages/HomePage';
 
 function AuthLoadingScreen() {
   return (
@@ -35,103 +38,49 @@ function ProtectedRoute() {
 
 function PublicAuthRoute() {
   const { isAuthenticated, isLoading } = useAuth();
+  const { toast, dismissToast } = useJarvis();
 
   if (isLoading) return <AuthLoadingScreen />;
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
   }
 
-  return <Outlet />;
-}
-
-function AuthPlaceholderPage({ mode = 'login' }) {
-  const { loginDemoMode } = useAuth();
-  const navigate = useNavigate();
-  const [isEnteringDemo, setIsEnteringDemo] = React.useState(false);
-
-  const isRegister = mode === 'register';
-
-  const handleDemoLogin = async () => {
-    setIsEnteringDemo(true);
-    try {
-      await loginDemoMode();
-      navigate('/', { replace: true });
-    } finally {
-      setIsEnteringDemo(false);
-    }
-  };
-
   return (
-    <main className="flex min-h-dvh flex-col justify-center bg-background px-4 py-8 text-foreground">
-      <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-        <header className="space-y-2">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-primary font-mono-code text-section font-semibold text-primary-foreground">
-              W
-            </span>
-            <div>
-              <h1 className="text-title text-foreground">Warung Jarvis</h1>
-              <p className="text-caption text-muted-foreground">W.A.R.V.I.S</p>
-            </div>
+    <>
+      {toast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4"
+        >
+          <div className="pointer-events-auto flex w-full max-w-[358px] items-center gap-2.5 rounded-md border border-border bg-card px-3.5 py-3 shadow-[var(--shadow-fab)] animate-toast-in">
+            {toast.tone === 'danger' ? (
+              <CircleAlert
+                className="h-5 w-5 shrink-0 text-status-critical-fg"
+                aria-hidden="true"
+              />
+            ) : (
+              <Check className="h-5 w-5 shrink-0 text-status-safe-fg" aria-hidden="true" />
+            )}
+            <p className="min-w-0 flex-1 text-body-sm text-foreground">{toast.message}</p>
+            <button
+              type="button"
+              onClick={dismissToast}
+              aria-label="Tutup notifikasi"
+              className="-mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
-          <p className="text-body-sm text-muted-foreground">
-            Catat penjualan, stok, kasbon, dan restock warung lewat suara.
-          </p>
-        </header>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <Badge variant="selected">Mode Demo</Badge>
-              <span className="font-mono-code text-caption text-muted-foreground">
-                PIN: 123456
-              </span>
-            </div>
-            <CardTitle className="mt-2">Coba langsung dengan data warung contoh</CardTitle>
-            <CardDescription>
-              Masuk tanpa daftar untuk menguji navigasi, Jarvis Voice Drawer, kartu HITL 3 tingkat,
-              dan verifikasi PIN 6 digit.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              variant="brand"
-              loading={isEnteringDemo}
-              onClick={handleDemoLogin}
-              className="w-full"
-            >
-              Masuk Mode Demo
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{isRegister ? 'Daftar Toko' : 'Masuk ke Toko'}</CardTitle>
-            <CardDescription>
-              Form {isRegister ? 'pendaftaran toko' : 'login email dan Google OAuth'} akan
-              dilengkapi pada Fase 3.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between gap-2 text-body-sm">
-            <span className="text-muted-foreground">
-              {isRegister ? 'Sudah punya akun?' : 'Belum punya akun?'}
-            </span>
-            <Link
-              to={isRegister ? '/login' : '/register'}
-              className="inline-flex min-h-12 items-center px-2 font-semibold text-foreground underline underline-offset-4"
-            >
-              {isRegister ? 'Halaman Masuk' : 'Daftar Toko'}
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
-    </main>
+        </div>
+      ) : null}
+      <Outlet />
+    </>
   );
 }
 
-function PagePlaceholder({ title, description, showVoiceTests = false, showLogout = false }) {
-  const { openDrawer, simulateVoiceCommand } = useJarvis();
+function PagePlaceholder({ title, description, showLogout = false }) {
+  const { openDrawer } = useJarvis();
   const { logout } = useAuth();
   const navigate = useNavigate();
 
@@ -145,47 +94,24 @@ function PagePlaceholder({ title, description, showVoiceTests = false, showLogou
       <header className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-title text-foreground">{title}</h1>
-          <Badge variant="neutral">Kerangka Fase 2</Badge>
+          <Badge variant="neutral">Siap Fase 3 Batch B</Badge>
         </div>
         <p className="text-body-sm text-muted-foreground">{description}</p>
       </header>
 
       <Card>
         <CardHeader>
-          <CardTitle>Uji Komponen Global Jarvis</CardTitle>
+          <CardTitle>Pusat Komando Suara Tetap Aktif</CardTitle>
           <CardDescription>
-            Buka Jarvis Voice Drawer untuk mencoba simulasi suara, kartu HITL 3 tingkat risiko,
-            dan verifikasi PIN 6 digit.
+            Halaman ini akan dilengkapi pada batch berikutnya. Sementara itu, Jarvis Drawer tetap
+            dapat dipakai untuk mencatat penjualan, kasbon, dan restock.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2">
+        <CardContent>
           <Button variant="brand" onClick={() => openDrawer()} className="w-full sm:w-auto">
             <Mic className="h-5 w-5" aria-hidden="true" />
             Buka Jarvis Drawer
           </Button>
-
-          {showVoiceTests ? (
-            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Button
-                variant="secondary"
-                onClick={() => simulateVoiceCommand('Catat Aqua 600ml laku 5')}
-              >
-                Tes Risiko Rendah
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => simulateVoiceCommand('Koreksi transaksi terakhir')}
-              >
-                Tes Risiko Sedang
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => simulateVoiceCommand('Buat pesanan restock')}
-              >
-                Tes Risiko Tinggi · PIN
-              </Button>
-            </div>
-          ) : null}
         </CardContent>
       </Card>
 
@@ -194,7 +120,7 @@ function PagePlaceholder({ title, description, showVoiceTests = false, showLogou
           <CardHeader>
             <CardTitle>Sesi Akun</CardTitle>
             <CardDescription>
-              Keluar untuk menguji pengalihan rute terproteksi ke halaman login.
+              Keluar untuk kembali ke halaman masuk atau menguji akun lain.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -212,24 +138,15 @@ function PagePlaceholder({ title, description, showVoiceTests = false, showLogou
 export function App() {
   return (
     <Routes>
-      {/* Rute Publik / Auth */}
+      {/* Rute Publik / Auth (Halaman 1) */}
       <Route element={<PublicAuthRoute />}>
-        <Route path="/login" element={<AuthPlaceholderPage mode="login" />} />
-        <Route path="/register" element={<AuthPlaceholderPage mode="register" />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
       </Route>
 
       {/* Rute Terproteksi (dibungkus AppShell) */}
       <Route element={<ProtectedRoute />}>
-        <Route
-          path="/"
-          element={
-            <PagePlaceholder
-              title="Beranda"
-              description="Ringkasan omzet harian, peringatan stok dan kasbon, serta pusat komando Jarvis."
-              showVoiceTests
-            />
-          }
-        />
+        <Route path="/" element={<HomePage />} />
         <Route
           path="/produk"
           element={
