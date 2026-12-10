@@ -70,6 +70,9 @@
 
 /* == 2. Jembatan ke Utility Tailwind v4 (@theme inline) == */
 @theme inline {
+  --color-white: #FFFFFF;
+  --color-black: #202022;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

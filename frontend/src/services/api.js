@@ -1690,6 +1690,79 @@ export const transactionService = {
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   },
 
+  async createSale({ items = [], note = '' }) {
+    if (!USE_MOCK) {
+      const { data } = await apiClient.post('/api/transactions/sale', { items, note });
+      return data;
+    }
+    await delay();
+    const db = loadMockDb();
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error('Pilih minimal satu produk.');
+    }
+
+    let totalAmount = 0;
+    let totalCost = 0;
+    const trxItems = [];
+
+    for (const reqItem of items) {
+      const product = db.products.find((p) => p.id === reqItem.productId);
+      if (!product) throw new Error('Produk tidak ditemukan.');
+      const qty = Math.max(1, Number(reqItem.qty || 1));
+      if (qty > product.stock) {
+        const err = new Error(`Stok ${product.name} tidak mencukupi (tersedia ${product.stock}).`);
+        err.status = 409;
+        throw err;
+      }
+      product.stock -= qty;
+      const subtotal = qty * product.sellPrice;
+      totalAmount += subtotal;
+      totalCost += qty * product.costPrice;
+      trxItems.push({
+        productId: product.id,
+        productName: product.name,
+        qty,
+        sellUnit: product.sellUnit,
+        costPrice: product.costPrice,
+        sellPrice: product.sellPrice,
+        subtotal,
+      });
+    }
+
+    const trx = {
+      id: uid('trx'),
+      code: `TRX-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 8999)}`,
+      createdAt: new Date().toISOString(),
+      type: 'sale_cash',
+      source: 'manual',
+      status: 'completed',
+      customerId: null,
+      customerName: null,
+      items: trxItems,
+      totalAmount,
+      totalCost,
+      totalProfit: totalAmount - totalCost,
+      note: (note || '').trim(),
+      corrections: [],
+    };
+
+    db.transactions.unshift(trx);
+    pushAuditLog(db, {
+      triggerType: 'manual',
+      riskLevel: 'low',
+      toolName: 'recordSale',
+      approvalMethod: 'screen',
+      summary: `Mencatat penjualan tunai ${trx.code} sebesar Rp ${totalAmount.toLocaleString('id-ID')}`,
+      inputTranscript: 'Aksi manual dari halaman Transaksi',
+      actionPayload: { transactionCode: trx.code, items: trxItems, totalAmount },
+      executionResult: `Transaksi ${trx.code} tersimpan dan stok dipotong.`,
+      relatedEntityType: 'transaction',
+      relatedEntityId: trx.id,
+    });
+    saveMockDb(db);
+    return trx;
+  },
+
   async correct(id, { items, amount, reason = '' }) {
     if (!USE_MOCK) {
       const { data } = await apiClient.post(`/api/transactions/${id}/correct`, {
@@ -1785,13 +1858,18 @@ export const transactionService = {
     return trx;
   },
 
-  async cancel(id, { reason = '' } = {}) {
+  async cancel(id, { reason = '', pin = '' } = {}) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post(`/api/transactions/${id}/cancel`, { reason });
+      const { data } = await apiClient.post(`/api/transactions/${id}/cancel`, { reason, pin });
       return data;
     }
     await delay();
     const db = loadMockDb();
+    if (pin && !validatePinInDb(db, pin)) {
+      const err = new Error('PIN salah.');
+      err.status = 403;
+      throw err;
+    }
     const trx = db.transactions.find((t) => t.id === id);
     if (!trx) throw new Error('Transaksi tidak ditemukan.');
     if (trx.status === 'cancelled') return trx;
@@ -1830,9 +1908,9 @@ export const transactionService = {
 
     pushAuditLog(db, {
       triggerType: 'manual',
-      riskLevel: 'medium',
+      riskLevel: pin ? 'high' : 'medium',
       toolName: 'cancelTransaction',
-      approvalMethod: 'screen',
+      approvalMethod: pin ? 'pin' : 'screen',
       summary: `Membatalkan transaksi ${trx.code}`,
       inputTranscript: 'Aksi manual dari halaman Transaksi',
       actionPayload: { transactionCode: trx.code, reason },
@@ -2108,8 +2186,9 @@ export const kasbonService = {
 
     pushAuditLog(db, {
       triggerType: 'manual',
-      riskLevel: 'low',
+      riskLevel: 'medium',
       toolName: 'recordKasbonPayment',
+      approvalMethod: 'screen',
       summary: `Mencatat pembayaran kasbon ${cust.name} Rp ${payAmount.toLocaleString('id-ID')}`,
       inputTranscript: 'Aksi manual dari Buku Kasbon',
       actionPayload: { customerName: cust.name, amount: payAmount, remaining: cust.balance },

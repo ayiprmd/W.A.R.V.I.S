@@ -1,8 +1,30 @@
 import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+
+const customTwMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      'font-size': [
+        {
+          text: [
+            'display',
+            'metric',
+            'title',
+            'section',
+            'card',
+            'body',
+            'body-sm',
+            'label',
+            'caption',
+          ],
+        },
+      ],
+    },
+  },
+});
 
 export function cn(...inputs) {
-  return twMerge(clsx(inputs));
+  return customTwMerge(clsx(inputs));
 }
 
 const rupiahFormatter = new Intl.NumberFormat('id-ID', {

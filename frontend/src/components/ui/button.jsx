@@ -9,25 +9,25 @@ const buttonVariants = cva(
     'transition-all duration-150 ease-out',
     'active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-    '[&_svg]:pointer-events-none [&_svg]:shrink-0',
+    '[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-current',
   ].join(' '),
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover',
-        brand: 'bg-brand text-brand-foreground font-bold hover:bg-brand-hover active:bg-brand-hover',
+        default: 'bg-primary text-white hover:bg-primary-hover active:bg-primary-hover',
+        brand: 'bg-brand text-white font-bold hover:bg-brand-hover active:bg-brand-hover',
         secondary:
-          'border border-border bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-hover',
+          'border border-border bg-secondary text-[#202022] hover:bg-secondary-hover active:bg-secondary-hover',
         outline:
-          'border border-border bg-card text-foreground hover:bg-muted active:bg-muted',
-        ghost: 'bg-transparent text-foreground hover:bg-muted active:bg-muted',
+          'border border-border bg-card text-[#202022] hover:bg-muted active:bg-muted',
+        ghost: 'bg-transparent text-[#202022] hover:bg-muted active:bg-muted',
         destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive-hover active:bg-destructive-hover',
+          'bg-destructive text-white hover:bg-destructive-hover active:bg-destructive-hover',
         destructiveOutline:
           'border border-border bg-card text-danger hover:bg-muted active:bg-muted',
       },
       size: {
-        default: 'min-h-12 px-4 py-3 text-body font-semibold rounded-md',
+        default: 'min-h-12 px-4 py-3 text-body rounded-md',
         sm: 'min-h-12 px-3 py-2 text-label rounded-sm',
         compact: 'min-h-10 px-3 py-2 text-label rounded-sm',
         icon: 'h-12 w-12 rounded-md p-0',

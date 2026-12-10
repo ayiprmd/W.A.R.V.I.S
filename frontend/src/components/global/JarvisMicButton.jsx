@@ -6,20 +6,20 @@ import { cn } from '@/lib/utils';
 const STATE_CONFIG = {
   idle: {
     ariaLabel: 'Bicara ke Jarvis',
-    buttonClass: 'bg-brand text-brand-foreground hover:bg-brand-hover active:bg-brand-hover',
+    buttonClass: 'bg-brand text-white hover:bg-brand-hover active:bg-brand-hover',
   },
   listening: {
     ariaLabel: 'Berhenti merekam',
-    buttonClass: 'bg-destructive text-destructive-foreground hover:bg-destructive-hover',
+    buttonClass: 'bg-destructive text-white hover:bg-destructive-hover',
   },
   processing: {
     ariaLabel: 'Jarvis sedang memproses',
-    buttonClass: 'bg-primary text-primary-foreground cursor-wait',
+    buttonClass: 'bg-primary text-white cursor-wait',
   },
   speaking: {
     ariaLabel: 'Hentikan suara Jarvis',
     buttonClass:
-      'bg-primary text-primary-foreground ring-2 ring-brand ring-offset-2 ring-offset-card hover:bg-primary-hover',
+      'bg-primary text-white ring-2 ring-brand ring-offset-2 ring-offset-card hover:bg-primary-hover',
   },
 };
 
@@ -97,7 +97,7 @@ export const JarvisMicButton = React.forwardRef(
           aria-busy={isProcessing || undefined}
           aria-disabled={!isOnline || isDisabled || undefined}
           className={cn(
-            'relative inline-flex h-14 w-14 items-center justify-center rounded-full',
+            'relative inline-flex h-14 w-14 items-center justify-center rounded-full [&_svg]:text-current',
             'shadow-[var(--shadow-fab)] transition-[background-color,transform,opacity] duration-150 ease-out',
             'active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
             elevatedRing && voiceState !== 'speaking' && 'ring-4 ring-card',

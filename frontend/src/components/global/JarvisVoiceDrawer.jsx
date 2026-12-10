@@ -318,7 +318,7 @@ export function JarvisVoiceDrawer() {
                 type="submit"
                 disabled={!isOnline || voiceState === 'processing'}
                 aria-label="Kirim perintah"
-                className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground shadow-[var(--shadow-fab)] transition-[background-color,transform] duration-150 hover:bg-brand-hover active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-45"
+                className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand text-white [&_svg]:text-current shadow-[var(--shadow-fab)] transition-all duration-150 ease-out hover:bg-brand-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 <SendHorizontal className="h-6 w-6" aria-hidden="true" />
               </button>

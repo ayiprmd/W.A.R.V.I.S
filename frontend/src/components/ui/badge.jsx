@@ -22,7 +22,7 @@ const badgeVariants = cva(
         danger: 'bg-status-critical-bg text-status-critical-fg',
         neutral: 'bg-status-neutral-bg text-status-neutral-fg',
         inactive: 'bg-status-neutral-bg text-status-neutral-fg',
-        demo: 'bg-primary text-primary-foreground uppercase',
+        demo: 'bg-primary text-white uppercase',
         selected: 'bg-brand-soft text-brand-soft-foreground',
       },
     },

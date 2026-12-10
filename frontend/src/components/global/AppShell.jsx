@@ -2,9 +2,7 @@ import * as React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChartColumn,
-  Check,
   ChevronRight,
-  CircleAlert,
   History,
   House,
   LayoutGrid,
@@ -14,7 +12,6 @@ import {
   Store,
   Truck,
   WifiOff,
-  X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
@@ -70,11 +67,11 @@ const MORE_PATHS = new Set(['/restock', '/laporan', '/riwayat-agen', '/pengatura
  * - Mobile (< 768px): Sticky Top App Bar 56px + Content (px-4 pb-24) + Fixed 5-Slot Bottom Nav
  *   dengan Elevated Mic FAB 56x56px (-mt-4) + Bottom Sheet Menu Lainnya
  * - Desktop (>= 768px): Fixed Left Sidebar 256px (7 menu sejajar) + Floating Mic FAB 56x56px
- * - Memasang Global Toast, Offline Guard Banner, dan JarvisVoiceDrawer
+ * - Memasang Offline Guard Banner dan JarvisVoiceDrawer (Global Toast dirender di root App.jsx)
  */
 export function AppShell({ children }) {
   const { store, isDemo } = useAuth();
-  const { isOnline, toast, dismissToast, openDrawer, dataVersion } = useJarvis();
+  const { isOnline, openDrawer, dataVersion } = useJarvis();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -113,7 +110,7 @@ export function AppShell({ children }) {
       <aside className="fixed inset-y-0 left-0 z-10 hidden w-64 flex-col border-r border-border bg-card md:flex">
         <div className="flex flex-col gap-2 border-b border-border px-4 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary font-mono-code text-body-sm font-semibold text-primary-foreground">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary font-mono-code text-body-sm font-semibold text-white">
               W
             </span>
             <div className="min-w-0 flex-1">
@@ -212,38 +209,6 @@ export function AppShell({ children }) {
             <Badge variant="neutral">Offline</Badge>
             <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Sedang offline. Data terakhir tetap bisa dilihat.</span>
-          </div>
-        ) : null}
-
-        {/* Global Toast Feedback (z-70) */}
-        {toast ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="pointer-events-none fixed inset-x-0 top-16 z-[70] flex justify-center px-4 md:top-4 md:pl-64"
-          >
-            <div className="pointer-events-auto flex w-full max-w-[358px] items-center gap-2.5 rounded-md border border-border bg-card px-3.5 py-3 shadow-[var(--shadow-fab)] animate-toast-in">
-              {toast.tone === 'danger' ? (
-                <CircleAlert
-                  className="h-5 w-5 shrink-0 text-status-critical-fg"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Check
-                  className="h-5 w-5 shrink-0 text-status-safe-fg"
-                  aria-hidden="true"
-                />
-              )}
-              <p className="min-w-0 flex-1 text-body-sm text-foreground">{toast.message}</p>
-              <button
-                type="button"
-                onClick={dismissToast}
-                aria-label="Tutup notifikasi"
-                className="-mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
           </div>
         ) : null}
 

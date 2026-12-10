@@ -1,15 +1,19 @@
 import * as React from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Check, CircleAlert, Loader2, LogOut, Mic, X } from 'lucide-react';
+import { Loader2, LogOut, Mic } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { AppShell } from '@/components/global/AppShell';
+import { GlobalToast } from '@/components/global/GlobalToast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoginPage } from '@/pages/LoginPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { HomePage } from '@/pages/HomePage';
+import { ProductsPage } from '@/pages/ProductsPage';
+import { TransactionsPage } from '@/pages/TransactionsPage';
+import { RestockPage } from '@/pages/RestockPage';
 
 function AuthLoadingScreen() {
   return (
@@ -38,45 +42,13 @@ function ProtectedRoute() {
 
 function PublicAuthRoute() {
   const { isAuthenticated, isLoading } = useAuth();
-  const { toast, dismissToast } = useJarvis();
 
   if (isLoading) return <AuthLoadingScreen />;
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
   }
 
-  return (
-    <>
-      {toast ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4"
-        >
-          <div className="pointer-events-auto flex w-full max-w-[358px] items-center gap-2.5 rounded-md border border-border bg-card px-3.5 py-3 shadow-[var(--shadow-fab)] animate-toast-in">
-            {toast.tone === 'danger' ? (
-              <CircleAlert
-                className="h-5 w-5 shrink-0 text-status-critical-fg"
-                aria-hidden="true"
-              />
-            ) : (
-              <Check className="h-5 w-5 shrink-0 text-status-safe-fg" aria-hidden="true" />
-            )}
-            <p className="min-w-0 flex-1 text-body-sm text-foreground">{toast.message}</p>
-            <button
-              type="button"
-              onClick={dismissToast}
-              aria-label="Tutup notifikasi"
-              className="-mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      ) : null}
-      <Outlet />
-    </>
-  );
+  return <Outlet />;
 }
 
 function PagePlaceholder({ title, description, showLogout = false }) {
@@ -94,7 +66,7 @@ function PagePlaceholder({ title, description, showLogout = false }) {
       <header className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-title text-foreground">{title}</h1>
-          <Badge variant="neutral">Siap Fase 3 Batch B</Badge>
+          <Badge variant="neutral">Siap Fase 3 Batch C</Badge>
         </div>
         <p className="text-body-sm text-muted-foreground">{description}</p>
       </header>
@@ -137,7 +109,9 @@ function PagePlaceholder({ title, description, showLogout = false }) {
 
 export function App() {
   return (
-    <Routes>
+    <>
+      <GlobalToast />
+      <Routes>
       {/* Rute Publik / Auth (Halaman 1) */}
       <Route element={<PublicAuthRoute />}>
         <Route path="/login" element={<LoginPage />} />
@@ -147,33 +121,9 @@ export function App() {
       {/* Rute Terproteksi (dibungkus AppShell) */}
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<HomePage />} />
-        <Route
-          path="/produk"
-          element={
-            <PagePlaceholder
-              title="Produk, Supplier & Stok Opname"
-              description="Kelola katalog barang, daftar supplier, dan pengecekan stok fisik warung."
-            />
-          }
-        />
-        <Route
-          path="/transaksi"
-          element={
-            <PagePlaceholder
-              title="Riwayat Transaksi & Kasbon"
-              description="Pantau penjualan tunai, koreksi transaksi, dan buku piutang pelanggan."
-            />
-          }
-        />
-        <Route
-          path="/restock"
-          element={
-            <PagePlaceholder
-              title="Restock Proaktif & Pesanan Supplier"
-              description="Rekomendasi restock otomatis, draf PO WhatsApp, dan penerimaan barang."
-            />
-          }
-        />
+        <Route path="/produk" element={<ProductsPage />} />
+        <Route path="/transaksi" element={<TransactionsPage />} />
+        <Route path="/restock" element={<RestockPage />} />
         <Route
           path="/laporan"
           element={
@@ -207,6 +157,7 @@ export function App() {
       {/* Fallback rute tidak dikenal */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }
 
