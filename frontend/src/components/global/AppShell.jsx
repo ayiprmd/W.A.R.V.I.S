@@ -73,10 +73,413 @@ const MORE_MENU_CARDS = [
 
 const MORE_PATHS = new Set(['/restock', '/laporan', '/riwayat-agen', '/pengaturan']);
 
+const DEFAULT_NAV_WIDTH = 358;
+const NAV_HEIGHT = 64;
+const INDICATOR_INSET_X = 2;
+
+function getActiveMobileSlot(pathname, moreSheetOpen) {
+  if (moreSheetOpen || MORE_PATHS.has(pathname)) return 'more';
+  if (pathname.startsWith('/transaksi')) return 'transactions';
+  if (pathname.startsWith('/produk')) return 'products';
+  return 'home';
+}
+
+/**
+ * Bangun SVG path kapsul penuh dengan cekungan kurva halus (C1-continuous S-curve notch)
+ * secara matematis dari lebar aktual wadah agar tidak pernah terdistorsi di layar mana pun.
+ * - Pusat busur notch di (cx, 12) konsentris tepat dengan Mic 56x56 (-translate-y-5)
+ * - Radius cekungan 35px memberi celah udara simetris 7px di kiri, bawah, dan kanan tombol Mic
+ * - Offset inset=1.5 menghasilkan path clip internal tepat 1px di dalam stroke 1px (#E5E2DC)
+ */
+function buildNotchPillPath(width, inset = 0.5) {
+  const safeWidth = Math.max(width, 280);
+  const cx = safeWidth / 2;
+  const top = inset;
+  const bottom = NAV_HEIGHT - inset;
+  const left = inset;
+  const right = safeWidth - inset;
+  const pillRadius = (bottom - top) / 2;
+
+  const delta = inset - 0.5;
+  const cradleCenterY = 12;
+  const notchRadius = 35 + delta;
+  const shoulderRadius = 15 - delta;
+  const shoulderCenterY = top + shoulderRadius;
+  const dy = cradleCenterY - shoulderCenterY;
+  const dx = Math.sqrt((notchRadius + shoulderRadius) ** 2 - dy ** 2);
+
+  const leftShoulderX = cx - dx;
+  const rightShoulderX = cx + dx;
+  const t = shoulderRadius / (notchRadius + shoulderRadius);
+  const tangentLeftX = leftShoulderX + (cx - leftShoulderX) * t;
+  const tangentY = shoulderCenterY + (cradleCenterY - shoulderCenterY) * t;
+  const tangentRightX = cx + (cx - tangentLeftX);
+
+  const fmt = (val) => Number(val.toFixed(2));
+
+  return [
+    `M ${fmt(left + pillRadius)} ${fmt(top)}`,
+    `L ${fmt(leftShoulderX)} ${fmt(top)}`,
+    `A ${fmt(shoulderRadius)} ${fmt(shoulderRadius)} 0 0 1 ${fmt(tangentLeftX)} ${fmt(tangentY)}`,
+    `A ${fmt(notchRadius)} ${fmt(notchRadius)} 0 0 0 ${fmt(tangentRightX)} ${fmt(tangentY)}`,
+    `A ${fmt(shoulderRadius)} ${fmt(shoulderRadius)} 0 0 1 ${fmt(rightShoulderX)} ${fmt(top)}`,
+    `L ${fmt(right - pillRadius)} ${fmt(top)}`,
+    `A ${fmt(pillRadius)} ${fmt(pillRadius)} 0 0 1 ${fmt(right - pillRadius)} ${fmt(bottom)}`,
+    `L ${fmt(left + pillRadius)} ${fmt(bottom)}`,
+    `A ${fmt(pillRadius)} ${fmt(pillRadius)} 0 0 1 ${fmt(left + pillRadius)} ${fmt(top)}`,
+    'Z',
+  ].join(' ');
+}
+
+/**
+ * Floating Pill Bottom Navbar berlekuk tengah (Curved Notch) khusus mobile (< 768px):
+ * - Wadah kapsul SVG dinamis anti-distorsi dengan lengkungan bahu halus memeluk Mic Jarvis
+ * - Indikator aktif oranye muda transparan (~75%) dengan motion Fluid Glide 2 tahap
+ * - Clipping presisi mengikuti kurva notch sehingga bebas visual bleed saat melintasi tengah
+ */
+function MobileFloatingPillNav({
+  activeSlot,
+  moreSheetOpen,
+  kasbonAlertCount,
+  restockAlertCount,
+  onOpenMore,
+  onOpenJarvis,
+}) {
+  const navRef = React.useRef(null);
+  const indicatorRef = React.useRef(null);
+  const slotRefs = React.useRef({
+    home: null,
+    transactions: null,
+    products: null,
+    more: null,
+  });
+  const activeSlotRef = React.useRef(activeSlot);
+  const prevSlotRef = React.useRef(activeSlot);
+  const posRef = React.useRef(null);
+  const hasMeasuredRef = React.useRef(false);
+  const glideTimerRef = React.useRef(null);
+
+  const [navWidth, setNavWidth] = React.useState(DEFAULT_NAV_WIDTH);
+
+  React.useLayoutEffect(() => {
+    activeSlotRef.current = activeSlot;
+  }, [activeSlot]);
+
+  const snapIndicator = React.useCallback((slotKey) => {
+    const indicatorEl = indicatorRef.current;
+    const targetEl = slotRefs.current[slotKey];
+    if (!indicatorEl || !targetEl) return;
+
+    const rawWidth = targetEl.offsetWidth;
+    if (rawWidth === 0) return;
+
+    const nextLeft = targetEl.offsetLeft + INDICATOR_INSET_X;
+    const nextWidth = Math.max(rawWidth - INDICATOR_INSET_X * 2, 40);
+
+    indicatorEl.style.transition = 'none';
+    indicatorEl.style.width = `${nextWidth}px`;
+    indicatorEl.style.transform = `translate3d(${nextLeft}px, 0, 0)`;
+    indicatorEl.style.opacity = '1';
+    void indicatorEl.offsetWidth;
+
+    hasMeasuredRef.current = true;
+    prevSlotRef.current = slotKey;
+    posRef.current = { left: nextLeft, width: nextWidth };
+  }, []);
+
+  // Ukur lebar aktual wadah pill via ResizeObserver & window.resize untuk SVG path anti-distorsi
+  React.useLayoutEffect(() => {
+    const navEl = navRef.current;
+    if (!navEl) return undefined;
+
+    const syncWidth = () => {
+      const rectWidth = navEl.getBoundingClientRect().width || navEl.offsetWidth;
+      const measured = Number(rectWidth.toFixed(2));
+      if (measured > 0) {
+        setNavWidth((prev) => (prev === measured ? prev : measured));
+        if (!hasMeasuredRef.current) {
+          snapIndicator(activeSlotRef.current);
+        }
+      }
+    };
+
+    window.addEventListener('resize', syncWidth);
+
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(syncWidth);
+      observer.observe(navEl);
+    }
+
+    return () => {
+      window.removeEventListener('resize', syncWidth);
+      if (observer) observer.disconnect();
+    };
+  }, [snapIndicator]);
+
+  // Posisikan & luncurkan Fluid Sliding Pill Indicator (2 tahap Leading-Trailing Edge)
+  React.useLayoutEffect(() => {
+    if (glideTimerRef.current) {
+      clearTimeout(glideTimerRef.current);
+      glideTimerRef.current = null;
+    }
+
+    const indicatorEl = indicatorRef.current;
+    const targetEl = slotRefs.current[activeSlot];
+    if (!indicatorEl || !targetEl) return undefined;
+
+    const rawWidth = targetEl.offsetWidth;
+    if (rawWidth === 0) return undefined;
+
+    const nextLeft = targetEl.offsetLeft + INDICATOR_INSET_X;
+    const nextWidth = Math.max(rawWidth - INDICATOR_INSET_X * 2, 40);
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const isTabSwitch =
+      hasMeasuredRef.current && prevSlotRef.current !== activeSlot && posRef.current !== null;
+
+    if (!isTabSwitch || prefersReducedMotion) {
+      snapIndicator(activeSlot);
+      return undefined;
+    }
+
+    const prev = posRef.current;
+    const movingRight = nextLeft > prev.left;
+    const dist = Math.abs(nextLeft - prev.left);
+    const extraStretch = Math.min(dist * 0.55, nextWidth * 0.72);
+
+    let stage1Left;
+    let stage1Width;
+    if (movingRight) {
+      stage1Left = prev.left + dist * 0.22;
+      stage1Width = Math.min(nextLeft + nextWidth - stage1Left, nextWidth + extraStretch);
+    } else {
+      const prevRight = prev.left + prev.width;
+      const stage1Right = prevRight - dist * 0.22;
+      stage1Width = Math.min(stage1Right - nextLeft, nextWidth + extraStretch);
+      stage1Left = stage1Right - stage1Width;
+    }
+
+    // Tahap 1 (~110ms, ease-out): sisi depan meluncur memanjang menuju tab tujuan
+    indicatorEl.style.transition = 'transform 110ms ease-out, width 110ms ease-out';
+    indicatorEl.style.width = `${stage1Width}px`;
+    indicatorEl.style.transform = `translate3d(${stage1Left}px, 0, 0)`;
+    indicatorEl.style.opacity = '1';
+
+    // Tahap 2 (~240ms, cubic-bezier(0.22, 1, 0.36, 1)): sisi belakang menyusul presisi
+    glideTimerRef.current = setTimeout(() => {
+      glideTimerRef.current = null;
+      indicatorEl.style.transition =
+        'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      indicatorEl.style.width = `${nextWidth}px`;
+      indicatorEl.style.transform = `translate3d(${nextLeft}px, 0, 0)`;
+      posRef.current = { left: nextLeft, width: nextWidth };
+    }, 110);
+
+    prevSlotRef.current = activeSlot;
+    posRef.current = { left: stage1Left, width: stage1Width };
+
+    return () => {
+      if (glideTimerRef.current) {
+        clearTimeout(glideTimerRef.current);
+        glideTimerRef.current = null;
+      }
+    };
+  }, [activeSlot, navWidth, snapIndicator]);
+
+  const outerNotchPath = React.useMemo(() => buildNotchPillPath(navWidth, 0.5), [navWidth]);
+  const innerClipPath = React.useMemo(() => buildNotchPillPath(navWidth, 1.5), [navWidth]);
+
+  const setSlotRef = (slotKey) => (node) => {
+    slotRefs.current[slotKey] = node;
+  };
+
+  const renderSlotClass = (isActive) =>
+    cn(
+      'relative z-10 flex h-[50px] min-h-12 w-full touch-manipulation flex-col items-center justify-center gap-0.5 rounded-full px-1',
+      'transition-colors duration-200 active:bg-[#FFF1EB]/75',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      isActive ? 'text-brand-hover' : 'text-muted-foreground hover:text-foreground',
+    );
+
+  return (
+    <nav
+      ref={navRef}
+      aria-label="Navigasi bawah"
+      className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-1/2 z-40 h-16 w-[calc(100%-2rem)] max-w-[392px] -translate-x-1/2 md:hidden"
+    >
+      {/* Lapisan Belakang: Wadah Kapsul SVG Dinamis dengan Curved Notch */}
+      <svg
+        aria-hidden="true"
+        width={navWidth}
+        height={NAV_HEIGHT}
+        viewBox={`0 0 ${navWidth} ${NAV_HEIGHT}`}
+        className="nav-notch-surface pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
+      >
+        <path
+          d={outerNotchPath}
+          fill="rgba(255, 255, 255, 0.96)"
+          stroke="#E5E2DC"
+          strokeWidth="1"
+        />
+      </svg>
+
+      {/* Lapisan Indikator Fluid Glide Terpotong Presisi Mengikuti Kurva Notch (Bebas Bleed) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[1]"
+        style={{
+          clipPath: `path('${innerClipPath}')`,
+          WebkitClipPath: `path('${innerClipPath}')`,
+        }}
+      >
+        <div
+          ref={indicatorRef}
+          className="nav-fluid-indicator absolute top-[7px] bottom-[7px] left-0 rounded-full border border-[#F55814]/15 bg-[#FFE2D2]/75 opacity-0"
+        />
+      </div>
+
+      {/* Grid 5 Slot Seimbang */}
+      <div className="grid h-full grid-cols-5 items-center px-2">
+        {/* Slot 1: Beranda */}
+        <NavLink
+          ref={setSlotRef('home')}
+          to="/"
+          end
+          className={renderSlotClass(activeSlot === 'home')}
+        >
+          <House
+            className={cn(
+              'h-[22px] w-[22px] shrink-0 transition-colors duration-200',
+              activeSlot === 'home' && 'text-brand',
+            )}
+            aria-hidden="true"
+          />
+          <span
+            className={cn(
+              'max-w-full truncate font-sans text-[10px] leading-3 transition-colors duration-200',
+              activeSlot === 'home' ? 'font-semibold text-brand-hover' : 'font-medium',
+            )}
+          >
+            Beranda
+          </span>
+        </NavLink>
+
+        {/* Slot 2: Transaksi */}
+        <NavLink
+          ref={setSlotRef('transactions')}
+          to="/transaksi"
+          className={renderSlotClass(activeSlot === 'transactions')}
+        >
+          <span className="relative inline-flex items-center justify-center">
+            <ReceiptText
+              className={cn(
+                'h-[22px] w-[22px] shrink-0 transition-colors duration-200',
+                activeSlot === 'transactions' && 'text-brand',
+              )}
+              aria-hidden="true"
+            />
+            {kasbonAlertCount > 0 ? (
+              <span
+                aria-label="Ada kasbon lewat jatuh tempo"
+                className={cn(
+                  'absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-destructive ring-2',
+                  activeSlot === 'transactions' ? 'ring-[#FFE9DD]' : 'ring-card',
+                )}
+              />
+            ) : null}
+          </span>
+          <span
+            className={cn(
+              'max-w-full truncate font-sans text-[10px] leading-3 transition-colors duration-200',
+              activeSlot === 'transactions' ? 'font-semibold text-brand-hover' : 'font-medium',
+            )}
+          >
+            Transaksi
+          </span>
+        </NavLink>
+
+        {/* Slot 3 (Tengah): Center Action Button Mic Jarvis di Pusat Cekungan Notch */}
+        <div className="relative z-20 flex h-full items-center justify-center">
+          <div className="-translate-y-5">
+            <JarvisMicButton
+              floatingPill
+              showPendingBadge
+              onClick={onOpenJarvis}
+            />
+          </div>
+        </div>
+
+        {/* Slot 4: Produk */}
+        <NavLink
+          ref={setSlotRef('products')}
+          to="/produk"
+          className={renderSlotClass(activeSlot === 'products')}
+        >
+          <Package
+            className={cn(
+              'h-[22px] w-[22px] shrink-0 transition-colors duration-200',
+              activeSlot === 'products' && 'text-brand',
+            )}
+            aria-hidden="true"
+          />
+          <span
+            className={cn(
+              'max-w-full truncate font-sans text-[10px] leading-3 transition-colors duration-200',
+              activeSlot === 'products' ? 'font-semibold text-brand-hover' : 'font-medium',
+            )}
+          >
+            Produk
+          </span>
+        </NavLink>
+
+        {/* Slot 5: Lainnya */}
+        <button
+          ref={setSlotRef('more')}
+          type="button"
+          onClick={onOpenMore}
+          aria-label="Buka menu lainnya"
+          aria-expanded={moreSheetOpen}
+          className={renderSlotClass(activeSlot === 'more')}
+        >
+          <span className="relative inline-flex items-center justify-center">
+            <LayoutGrid
+              className={cn(
+                'h-[22px] w-[22px] shrink-0 transition-colors duration-200',
+                activeSlot === 'more' && 'text-brand',
+              )}
+              aria-hidden="true"
+            />
+            {restockAlertCount > 0 ? (
+              <span
+                aria-label={`${restockAlertCount} peringatan restock aktif`}
+                className={cn(
+                  'absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-destructive ring-2',
+                  activeSlot === 'more' ? 'ring-[#FFE9DD]' : 'ring-card',
+                )}
+              />
+            ) : null}
+          </span>
+          <span
+            className={cn(
+              'max-w-full truncate font-sans text-[10px] leading-3 transition-colors duration-200',
+              activeSlot === 'more' ? 'font-semibold text-brand-hover' : 'font-medium',
+            )}
+          >
+            Lainnya
+          </span>
+        </button>
+      </div>
+    </nav>
+  );
+}
+
 /**
  * AppShell Global Responsif (DESIGN.md §5.1 & §5.2):
- * - Mobile (< 768px): Sticky Top App Bar 56px + Content (px-4 pb-28) + Fixed 5-Slot Bottom Nav
- *   dengan Elevated Mic FAB 56x56px (-mt-4) + Bottom Sheet Menu Lainnya + Drawer Notifikasi Proaktif
+ * - Mobile (< 768px): Sticky Top App Bar 56px + Content (px-4 pb-28) + Floating Pill Bottom Nav
+ *   dengan Center Action Button Mic Jarvis 56x56px + Bottom Sheet Menu Lainnya + Drawer Notifikasi
  * - Desktop (>= 768px): Fixed Left Sidebar 256px (7 menu sejajar) + Floating Mic FAB 56x56px
  * - Transisi rute halus animate-fade-in (150ms) dan banner offline non-intrusif
  */
@@ -94,7 +497,7 @@ export function AppShell({ children }) {
   const [snoozingId, setSnoozingId] = React.useState('');
 
   const storeName = store?.name || 'Warung Berkah Jaya';
-  const isMoreRouteActive = MORE_PATHS.has(location.pathname);
+  const activeMobileSlot = getActiveMobileSlot(location.pathname, moreSheetOpen);
 
   const restockAlertCount = React.useMemo(
     () => alerts.filter((a) => a.type === 'low_stock').length,
@@ -310,7 +713,7 @@ export function AppShell({ children }) {
           <div
             role="status"
             aria-live="polite"
-            className="sticky top-14 z-40 flex min-h-10 items-center gap-2 border-b border-border bg-card px-4 py-2 text-body-sm text-status-neutral-fg md:top-0 md:px-6"
+            className="sticky top-14 z-30 flex min-h-10 items-center gap-2 border-b border-border bg-card px-4 py-2 text-body-sm text-status-neutral-fg md:top-0 md:px-6"
           >
             <Badge variant="neutral" className="shrink-0">
               Offline
@@ -323,146 +726,22 @@ export function AppShell({ children }) {
         ) : null}
 
         {/* Area Konten Utama dengan Transisi Masuk Ringan 150ms & Padding Bawah Aman */}
-        <main className="w-full max-w-[1040px] flex-1 px-4 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 md:pb-24 lg:px-8">
+        <main className="w-full max-w-[1040px] flex-1 px-4 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 md:pb-8 lg:px-8">
           <div key={location.pathname} className="animate-fade-in">
             {children || <Outlet />}
           </div>
         </main>
       </div>
 
-      {/* Bottom Navbar 5 Slot Mobile (< 768px) */}
-      <nav
-        aria-label="Navigasi bawah"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card pb-safe shadow-[var(--shadow-nav)] md:hidden"
-      >
-        <div className="grid h-16 grid-cols-5 items-center">
-          {/* Slot 1: Beranda */}
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              cn(
-                'flex h-full flex-col items-center justify-center gap-0.5 text-caption font-semibold transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                isActive ? 'text-brand' : 'text-muted-foreground',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={cn(
-                    'inline-flex h-7 w-12 items-center justify-center rounded-full',
-                    isActive && 'bg-brand-soft',
-                  )}
-                >
-                  <House className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span>Beranda</span>
-              </>
-            )}
-          </NavLink>
-
-          {/* Slot 2: Transaksi */}
-          <NavLink
-            to="/transaksi"
-            className={({ isActive }) =>
-              cn(
-                'flex h-full flex-col items-center justify-center gap-0.5 text-caption font-semibold transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                isActive ? 'text-brand' : 'text-muted-foreground',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={cn(
-                    'relative inline-flex h-7 w-12 items-center justify-center rounded-full',
-                    isActive && 'bg-brand-soft',
-                  )}
-                >
-                  <ReceiptText className="h-5 w-5" aria-hidden="true" />
-                  {kasbonAlertCount > 0 ? (
-                    <span
-                      aria-label="Ada kasbon lewat jatuh tempo"
-                      className="absolute top-0.5 right-2.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-card"
-                    />
-                  ) : null}
-                </span>
-                <span>Transaksi</span>
-              </>
-            )}
-          </NavLink>
-
-          {/* Slot 3 (Tengah): Mic Jarvis Elevated FAB 56x56px */}
-          <div className="flex h-full flex-col items-center justify-end pb-1">
-            <div className="-mt-4">
-              <JarvisMicButton
-                elevatedRing
-                showPendingBadge
-                onClick={() => openDrawer()}
-              />
-            </div>
-            <span className="mt-0.5 text-caption font-semibold text-muted-foreground">Jarvis</span>
-          </div>
-
-          {/* Slot 4: Produk */}
-          <NavLink
-            to="/produk"
-            className={({ isActive }) =>
-              cn(
-                'flex h-full flex-col items-center justify-center gap-0.5 text-caption font-semibold transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                isActive ? 'text-brand' : 'text-muted-foreground',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={cn(
-                    'inline-flex h-7 w-12 items-center justify-center rounded-full',
-                    isActive && 'bg-brand-soft',
-                  )}
-                >
-                  <Package className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span>Produk</span>
-              </>
-            )}
-          </NavLink>
-
-          {/* Slot 5: Lainnya */}
-          <button
-            type="button"
-            onClick={() => setMoreSheetOpen(true)}
-            aria-label="Buka menu lainnya"
-            aria-expanded={moreSheetOpen}
-            className={cn(
-              'flex h-full flex-col items-center justify-center gap-0.5 text-caption font-semibold transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-              isMoreRouteActive || moreSheetOpen ? 'text-brand' : 'text-muted-foreground',
-            )}
-          >
-            <span
-              className={cn(
-                'relative inline-flex h-7 w-12 items-center justify-center rounded-full',
-                (isMoreRouteActive || moreSheetOpen) && 'bg-brand-soft',
-              )}
-            >
-              <LayoutGrid className="h-5 w-5" aria-hidden="true" />
-              {restockAlertCount > 0 ? (
-                <span
-                  aria-label={`${restockAlertCount} peringatan restock aktif`}
-                  className="absolute top-0.5 right-2.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-card"
-                />
-              ) : null}
-            </span>
-            <span>Lainnya</span>
-          </button>
-        </div>
-      </nav>
+      {/* Floating Pill Bottom Navbar 5 Slot Mobile (< 768px) */}
+      <MobileFloatingPillNav
+        activeSlot={activeMobileSlot}
+        moreSheetOpen={moreSheetOpen}
+        kasbonAlertCount={kasbonAlertCount}
+        restockAlertCount={restockAlertCount}
+        onOpenMore={() => setMoreSheetOpen(true)}
+        onOpenJarvis={() => openDrawer()}
+      />
 
       {/* Bottom Sheet Menu Lainnya (Mobile) */}
       <Sheet open={moreSheetOpen} onOpenChange={setMoreSheetOpen}>

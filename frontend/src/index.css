@@ -304,13 +304,23 @@
   animation: warvis-skeleton-pulse 1.2s ease-in-out infinite;
 }
 
+/* Permukaan SVG floating pill berlekuk & indikator fluid glide mobile */
+.nav-notch-surface {
+  filter: drop-shadow(0 10px 24px rgba(32, 32, 34, 0.10));
+}
+
+.nav-fluid-indicator {
+  will-change: transform, width;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet-in,
   .animate-sheet-right-in,
   .animate-fade-in,
   .animate-toast-in,
   .animate-flash-update,
-  .animate-skeleton {
+  .animate-skeleton,
+  .nav-fluid-indicator {
     animation: none !important;
     transition: none !important;
   }
