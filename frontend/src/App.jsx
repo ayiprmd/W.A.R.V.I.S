@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { LoginPage } from '@/pages/LoginPage';
-import { RegisterPage } from '@/pages/RegisterPage';
 import { HomePage } from '@/pages/HomePage';
 
 const ProductsPage = React.lazy(() =>
@@ -236,7 +235,7 @@ export function App() {
         {/* Rute Publik / Auth (Halaman 1) */}
         <Route element={<PublicAuthRoute />}>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/register" element={<LoginPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
 

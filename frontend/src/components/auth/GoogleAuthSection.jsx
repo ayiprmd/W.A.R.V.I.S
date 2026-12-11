@@ -5,6 +5,7 @@ import { ChevronRight, UserCheck, UserPlus } from 'lucide-react';
 import { USE_MOCK } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -52,7 +53,12 @@ function GoogleLogoSvg() {
  * - Mode Real Backend (VITE_USE_MOCK=false): memakai @react-oauth/google
  *   dan mengirim idToken ke POST /api/auth/google.
  */
-export function GoogleAuthSection({ label = 'Lanjutkan dengan Google', disabled = false }) {
+export function GoogleAuthSection({
+  label = 'Lanjutkan dengan Google',
+  disabled = false,
+  buttonClassName,
+  iconPosition = 'inline',
+}) {
   const { loginWithGoogleMock } = useAuth();
   const { showToast } = useJarvis();
   const navigate = useNavigate();
@@ -162,9 +168,19 @@ export function GoogleAuthSection({ label = 'Lanjutkan dengan Google', disabled 
           }
           setPickerOpen(true);
         }}
-        className="w-full bg-card text-foreground hover:bg-muted"
+        className={cn(
+          'w-full bg-card text-foreground hover:bg-muted',
+          iconPosition === 'left' && 'relative px-12',
+          buttonClassName,
+        )}
       >
-        <GoogleLogoSvg />
+        {iconPosition === 'left' ? (
+          <span className="absolute left-4 inline-flex items-center justify-center">
+            <GoogleLogoSvg />
+          </span>
+        ) : (
+          <GoogleLogoSvg />
+        )}
         <span>{label}</span>
       </Button>
 

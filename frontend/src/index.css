@@ -347,6 +347,66 @@
   );
 }
 
+/* == 5b. Background Hero Login: Gradasi Bersih Oranye -> Putih + Titik-Titik Kecil Halus == */
+.login-hero-gradient {
+  background: linear-gradient(
+    180deg,
+    #F55814 0%,
+    #F86927 42%,
+    #FF935C 66%,
+    #FFD9C5 85%,
+    #FFFFFF 100%
+  );
+}
+
+.login-micro-dots {
+  background-image: radial-gradient(circle, rgba(217, 72, 10, 0.22) 1.15px, transparent 1.25px);
+  background-size: 12px 12px;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.75) 0%,
+    rgba(0, 0, 0, 0.65) 48%,
+    rgba(0, 0, 0, 0.18) 78%,
+    transparent 94%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.75) 0%,
+    rgba(0, 0, 0, 0.65) 48%,
+    rgba(0, 0, 0, 0.18) 78%,
+    transparent 94%
+  );
+}
+
+.login-micro-dots-light {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.28) 1.1px, transparent 1.2px);
+  background-size: 12px 12px;
+  background-position: 6px 6px;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.35) 42%,
+    transparent 70%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.35) 42%,
+    transparent 70%
+  );
+}
+
+/* Latar card Login/Register mengadaptasi background Kartu Komando Jarvis (gambar ke-3) */
+.auth-card-gradient {
+  background: linear-gradient(
+    180deg,
+    #FEE8DE 0%,
+    #FFF5F1 32%,
+    #FFFFFF 72%,
+    #FFFFFF 100%
+  );
+}
+
 /* == 6. Animasi Ringan Maskot Bebek W.A.R.V.I.S (JarvisMascot) == */
 @keyframes mascot-float {
   0%,
