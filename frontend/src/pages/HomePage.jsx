@@ -11,14 +11,13 @@ import {
 } from 'lucide-react';
 import { dashboardService } from '@/services/api';
 import { useJarvis } from '@/context/JarvisContext';
+import { AnimatedCounter } from '@/components/ui/AnimatedCounter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { JarvisMascot } from '@/components/global/JarvisMascot';
 import {
   cn,
-  formatNumber,
-  formatPercent,
   formatRupiah,
   formatTimeWIB,
   getTimeGreeting,
@@ -63,15 +62,15 @@ function HomeSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Memuat data beranda">
       {/* 4 Metric Card Skeletons */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
-            className="rounded-xl border border-border bg-card p-4"
+            className="min-w-0 rounded-xl border border-border bg-card p-4"
           >
-            <div className="h-3 w-20 rounded-xs bg-muted animate-skeleton" />
-            <div className="mt-3 h-6 w-28 rounded-xs bg-muted animate-skeleton" />
-            <div className="mt-2 h-3 w-24 rounded-xs bg-muted animate-skeleton" />
+            <div className="h-3 w-20 max-w-full rounded-xs bg-muted animate-skeleton" />
+            <div className="mt-3 h-6 w-28 max-w-full rounded-xs bg-muted animate-skeleton" />
+            <div className="mt-2 h-3 w-24 max-w-full rounded-xs bg-muted animate-skeleton" />
           </div>
         ))}
       </div>
@@ -221,31 +220,36 @@ export function HomePage() {
         <span className="text-caption text-muted-foreground">Ringkasan hari ini</span>
       </header>
 
-      {/* A. Ringkasan 4 Kartu Metrik Harian (Grid 2x2 Mobile, 4 Kolom Desktop, PRD §6.1A) */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {/* 1. Omzet Hari Ini */}
+      {/* A. Ringkasan 4 Kartu Metrik Harian (Opsi C Hybrid, Grid 2x2 Mobile, 4 Kolom Desktop) */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {/* 1. Omzet Hari Ini (Kartu Utama Matte Charcoal) */}
         <button
           type="button"
           onClick={() => navigate('/laporan')}
           className={cn(
-            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
-            'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-[#202022] bg-[#202022] p-4 text-left text-white',
+            'transition-all duration-150 ease-out hover:bg-primary-hover active:scale-[0.98] active:bg-primary-hover',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-caption font-semibold text-muted-foreground">
+            <span className="truncate text-caption font-semibold text-[#B8B5AE]">
               Omzet Hari Ini
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#F55814]" aria-hidden="true" />
           </div>
-          <p className="mt-2 whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-            {formatRupiah(omzetToday)}
+          <p className="mt-2 whitespace-nowrap text-[16px] leading-6 font-bold text-white sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+            <AnimatedCounter value={omzetToday} formatCurrency className="text-white" />
           </p>
-          <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
-            {transactionCountToday > 0
-              ? `${formatNumber(transactionCountToday)} transaksi · Kas ${formatRupiah(cashInToday)}`
-              : 'Belum ada transaksi hari ini'}
+          <p className="mt-1 truncate text-caption text-[#A8A59E] tabular-nums">
+            {transactionCountToday > 0 ? (
+              <>
+                <AnimatedCounter value={transactionCountToday} className="text-[#A8A59E]" /> transaksi · Kas{' '}
+                <AnimatedCounter value={cashInToday} formatCurrency className="text-[#A8A59E]" />
+              </>
+            ) : (
+              'Belum ada transaksi hari ini'
+            )}
           </p>
         </button>
 
@@ -254,22 +258,27 @@ export function HomePage() {
           type="button"
           onClick={() => navigate('/laporan')}
           className={cn(
-            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] p-4 text-left',
             'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-caption font-semibold text-muted-foreground">
+            <span className="truncate text-caption font-semibold text-[#66645E]">
               Untung Bersih
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#66645E]" aria-hidden="true" />
           </div>
-          <p className="mt-2 whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-            {formatRupiah(profitToday)}
+          <p className="mt-2 whitespace-nowrap text-[16px] leading-6 font-bold text-[#202022] sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+            <AnimatedCounter value={profitToday} formatCurrency />
           </p>
-          <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
-            {omzetToday > 0 ? `Margin ${formatPercent(marginPercent)}` : 'Margin 0%'}
+          <p className="mt-1 truncate text-caption text-[#66645E] tabular-nums">
+            Margin{' '}
+            <AnimatedCounter
+              value={omzetToday > 0 ? marginPercent : 0}
+              formatPercentage
+              decimals={1}
+            />
           </p>
         </button>
 
@@ -278,22 +287,22 @@ export function HomePage() {
           type="button"
           onClick={() => navigate('/transaksi?tab=kasbon')}
           className={cn(
-            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] p-4 text-left',
             'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-caption font-semibold text-muted-foreground">
+            <span className="truncate text-caption font-semibold text-[#66645E]">
               Kasbon Aktif
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#66645E]" aria-hidden="true" />
           </div>
-          <p className="mt-2 whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-            {formatRupiah(totalKasbonActive)}
+          <p className="mt-2 whitespace-nowrap text-[16px] leading-6 font-bold text-[#202022] sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+            <AnimatedCounter value={totalKasbonActive} formatCurrency />
           </p>
-          <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
-            {formatNumber(kasbonCustomerCount)} pelanggan belum lunas
+          <p className="mt-1 truncate text-caption text-[#66645E] tabular-nums">
+            <AnimatedCounter value={kasbonCustomerCount} /> pelanggan belum lunas
           </p>
         </button>
 
@@ -302,20 +311,20 @@ export function HomePage() {
           type="button"
           onClick={() => navigate('/restock')}
           className={cn(
-            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] p-4 text-left',
             'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-caption font-semibold text-muted-foreground">
+            <span className="truncate text-caption font-semibold text-[#66645E]">
               Peringatan Stok
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#66645E]" aria-hidden="true" />
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <p className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-              {formatNumber(lowStockCount)} produk
+            <p className="whitespace-nowrap text-[16px] leading-6 font-bold text-[#202022] sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+              <AnimatedCounter value={lowStockCount} suffix=" produk" />
             </p>
           </div>
           <div className="mt-1">

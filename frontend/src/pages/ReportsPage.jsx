@@ -12,10 +12,11 @@ import {
 import { ChartColumn, ChevronRight, Mic, PackageX } from 'lucide-react';
 import { reportService } from '@/services/api';
 import { useJarvis } from '@/context/JarvisContext';
+import { AnimatedCounter } from '@/components/ui/AnimatedCounter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { cn, formatNumber, formatPercent, formatRupiah } from '@/lib/utils';
+import { cn, formatNumber, formatRupiah } from '@/lib/utils';
 
 const PERIOD_OPTIONS = [
   { value: 'today', label: 'Hari Ini', chartSubtitle: 'Perbandingan omzet dan estimasi laba per jam hari ini' },
@@ -196,11 +197,11 @@ export function ReportsPage() {
             <Card>
               <CardContent className="flex min-w-0 flex-col gap-1 p-4">
                 <span className="truncate text-caption font-medium text-muted-foreground">Total Omzet</span>
-                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-                  {formatRupiah(summary?.omzet ?? 0)}
+                <span className="whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+                  <AnimatedCounter value={summary?.omzet ?? 0} formatCurrency />
                 </span>
                 <span className="truncate text-caption text-muted-foreground tabular-nums">
-                  Modal HPP {formatRupiah(summary?.hpp ?? 0)}
+                  Modal HPP <AnimatedCounter value={summary?.hpp ?? 0} formatCurrency />
                 </span>
               </CardContent>
             </Card>
@@ -210,12 +211,17 @@ export function ReportsPage() {
                 <span className="truncate text-caption font-medium text-muted-foreground">
                   Estimasi Laba Bersih
                 </span>
-                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-                  {formatRupiah(summary?.profit ?? 0)}
+                <span className="whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+                  <AnimatedCounter value={summary?.profit ?? 0} formatCurrency />
                 </span>
                 <div className="pt-0.5">
                   <Badge variant="safe" className="tabular-nums">
-                    Margin {formatPercent(summary?.marginPercent ?? 0)}
+                    Margin{' '}
+                    <AnimatedCounter
+                      value={summary?.marginPercent ?? 0}
+                      formatPercentage
+                      decimals={1}
+                    />
                   </Badge>
                 </div>
               </CardContent>
@@ -226,8 +232,8 @@ export function ReportsPage() {
                 <span className="truncate text-caption font-medium text-muted-foreground">
                   Total Transaksi
                 </span>
-                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-                  {formatNumber(summary?.transactionCount ?? 0)}
+                <span className="whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+                  <AnimatedCounter value={summary?.transactionCount ?? 0} />
                 </span>
                 <span className="truncate text-caption text-muted-foreground">
                   Penjualan lunas &amp; kasbon
@@ -250,11 +256,11 @@ export function ReportsPage() {
                       aria-hidden="true"
                     />
                   </div>
-                  <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-                    {formatRupiah(summary?.kasbonPaid ?? 0)}
+                  <span className="whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+                    <AnimatedCounter value={summary?.kasbonPaid ?? 0} formatCurrency />
                   </span>
                   <span className="truncate text-caption text-muted-foreground tabular-nums">
-                    Sisa piutang {formatRupiah(summary?.totalKasbonUnpaid ?? 0)}
+                    Sisa piutang <AnimatedCounter value={summary?.totalKasbonUnpaid ?? 0} formatCurrency />
                   </span>
                 </CardContent>
               </Card>

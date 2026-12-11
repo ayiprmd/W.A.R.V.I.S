@@ -23,6 +23,7 @@ import {
 } from '@/services/api';
 import { useJarvis } from '@/context/JarvisContext';
 import { HITLCard } from '@/components/global/HITLCard';
+import { AnimatedCounter } from '@/components/ui/AnimatedCounter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -675,11 +676,11 @@ export function TransactionsPage() {
                 <span className="truncate text-caption font-medium text-muted-foreground">
                   Omzet Hari Ini
                 </span>
-                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-                  {formatRupiah(totalToday)}
+                <span className="whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-metric">
+                  <AnimatedCounter value={totalToday} formatCurrency />
                 </span>
                 <span className="truncate text-caption text-muted-foreground tabular-nums">
-                  Kas masuk {formatRupiah(cashInToday)}
+                  Kas masuk <AnimatedCounter value={cashInToday} formatCurrency />
                 </span>
               </CardContent>
             </Card>
@@ -689,8 +690,8 @@ export function TransactionsPage() {
                 <span className="truncate text-caption font-medium text-muted-foreground">
                   Transaksi Hari Ini
                 </span>
-                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-                  {formatNumber(trxCountToday)}
+                <span className="whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-metric">
+                  <AnimatedCounter value={trxCountToday} />
                 </span>
                 <span className="truncate text-caption text-muted-foreground">
                   Total nota aktif hari ini
@@ -895,11 +896,11 @@ export function TransactionsPage() {
                 <span className="truncate text-caption font-medium text-muted-foreground">
                   Total Piutang Aktif
                 </span>
-                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-                  {formatRupiah(kasbonData.summary.totalReceivable)}
+                <span className="whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-metric">
+                  <AnimatedCounter value={kasbonData.summary.totalReceivable} formatCurrency />
                 </span>
                 <span className="truncate text-caption text-muted-foreground tabular-nums">
-                  {kasbonData.summary.overdueCount} lewat 7 hari
+                  <AnimatedCounter value={kasbonData.summary.overdueCount} /> lewat 7 hari
                 </span>
               </CardContent>
             </Card>
@@ -909,8 +910,8 @@ export function TransactionsPage() {
                 <span className="truncate text-caption font-medium text-muted-foreground">
                   Pelanggan Berkasbon
                 </span>
-                <span className="whitespace-nowrap text-[18px] leading-6 font-bold text-foreground tabular-nums sm:text-metric">
-                  {formatNumber(kasbonData.summary.activeCustomerCount)}
+                <span className="whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-metric">
+                  <AnimatedCounter value={kasbonData.summary.activeCustomerCount} />
                 </span>
                 <span className="truncate text-caption text-muted-foreground">
                   Memiliki saldo belum lunas

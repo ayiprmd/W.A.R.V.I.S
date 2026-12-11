@@ -234,7 +234,7 @@
 
 @keyframes warvis-sheet-right-in {
   from {
-    transform: translateX(100%);
+    transform: translateX(calc(100% + 1rem));
   }
   to {
     transform: translateX(0);
@@ -280,12 +280,18 @@
   }
 }
 
-.animate-sheet-in {
+@utility animate-sheet-in {
   animation: warvis-sheet-in 280ms var(--ease-sheet) forwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
-.animate-sheet-right-in {
+@utility animate-sheet-right-in {
   animation: warvis-sheet-right-in 280ms var(--ease-sheet) forwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 .animate-fade-in {

@@ -141,10 +141,11 @@ export function JarvisVoiceDrawer() {
         side="responsive"
         desktopWidth="md:w-[420px]"
         ariaLabel="Panel suara Jarvis"
-        className="h-[85dvh] md:h-full"
+        className="h-[85dvh] overflow-hidden md:inset-y-3 md:right-3 md:h-[calc(100dvh-1.5rem)] md:rounded-[20px] md:border md:border-[#E5E2DC] md:shadow-[0_16px_40px_rgba(32,32,34,0.14)]"
       >
-        {/* Header 56px */}
-        <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:h-full md:rounded-[19px]">
+          {/* Header 56px */}
+          <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 py-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <JarvisMascot variant={mascotVariant} size="xs" />
             <div className="flex min-w-0 items-center gap-2">
@@ -188,7 +189,7 @@ export function JarvisVoiceDrawer() {
         {/* Area Konten Percakapan + Kartu HITL */}
         <div
           ref={scrollAreaRef}
-          className="flex flex-1 flex-col gap-3 overflow-y-auto bg-background px-4 py-4"
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-background px-4 py-4"
         >
           {messages.length === 0 && !activeCard && !interimTranscript ? (
             <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
@@ -299,7 +300,7 @@ export function JarvisVoiceDrawer() {
         </div>
 
         {/* Footer Sticky: Input Teks Cadangan + Mic 56x56px */}
-        <div className="shrink-0 border-t border-border bg-card px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <div className="shrink-0 border-t border-border bg-card px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
           {!isOnline ? (
             <p className="mb-2 text-body-sm text-muted-foreground">
               Sedang offline. Jarvis bisa dipakai lagi setelah tersambung.
@@ -334,6 +335,7 @@ export function JarvisVoiceDrawer() {
               <JarvisMicButton onClick={handleMicPress} />
             )}
           </form>
+        </div>
         </div>
       </SheetContent>
     </Sheet>
