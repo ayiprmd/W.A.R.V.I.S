@@ -313,6 +313,168 @@
   will-change: transform, width;
 }
 
+/* Lapisan background Kartu Komando Jarvis di Beranda (gradasi oranye lembut + dot grid) */
+.jarvis-command-gradient {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 88, 20, 0.14) 0%,
+    rgba(255, 241, 235, 0.72) 32%,
+    #FFFFFF 72%,
+    #FFFFFF 100%
+  );
+}
+
+.jarvis-command-dots {
+  background-image: radial-gradient(rgba(32, 32, 34, 0.11) 1.15px, transparent 1.15px);
+  background-size: 16px 16px;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.55) 65%,
+    rgba(0, 0, 0, 0.15) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.55) 65%,
+    rgba(0, 0, 0, 0.15) 100%
+  );
+}
+
+/* == 6. Animasi Ringan Maskot Bebek W.A.R.V.I.S (JarvisMascot) == */
+@keyframes mascot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes mascot-blink {
+  0%,
+  44%,
+  48%,
+  100% {
+    transform: scaleY(1);
+  }
+  46% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes mascot-head-nod {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-5deg);
+  }
+  70% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes mascot-dot-pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0) scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.08);
+  }
+}
+
+@keyframes mascot-wave-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(1.5px);
+  }
+}
+
+@keyframes mascot-bill-talk {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(11deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+
+.mascot-float {
+  animation: mascot-float 3.2s ease-in-out infinite;
+}
+
+.mascot-float-happy {
+  animation: mascot-float 2.4s ease-in-out infinite;
+}
+
+.mascot-eye-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-blink 4.2s ease-in-out infinite;
+}
+
+.mascot-head-loading {
+  transform-origin: 56px 66px;
+  animation: mascot-head-nod 2.2s ease-in-out infinite;
+}
+
+.mascot-dot-1 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-dot-pulse 1.2s ease-in-out infinite;
+}
+
+.mascot-dot-2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-dot-pulse 1.2s ease-in-out 0.2s infinite;
+}
+
+.mascot-dot-3 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-dot-pulse 1.2s ease-in-out 0.4s infinite;
+}
+
+.mascot-wave-listen-1 {
+  animation: mascot-wave-pulse 1.2s ease-in-out infinite;
+}
+
+.mascot-wave-listen-2 {
+  animation: mascot-wave-pulse 1.2s ease-in-out 0.25s infinite;
+}
+
+.mascot-wave-speak-1 {
+  animation: mascot-wave-pulse 0.65s ease-in-out infinite;
+}
+
+.mascot-wave-speak-2 {
+  animation: mascot-wave-pulse 0.65s ease-in-out 0.16s infinite;
+}
+
+.mascot-bill-speak {
+  transform-origin: 76px 52px;
+  animation: mascot-bill-talk 0.55s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet-in,
   .animate-sheet-right-in,
@@ -320,7 +482,19 @@
   .animate-toast-in,
   .animate-flash-update,
   .animate-skeleton,
-  .nav-fluid-indicator {
+  .nav-fluid-indicator,
+  .mascot-float,
+  .mascot-float-happy,
+  .mascot-eye-blink,
+  .mascot-head-loading,
+  .mascot-dot-1,
+  .mascot-dot-2,
+  .mascot-dot-3,
+  .mascot-wave-listen-1,
+  .mascot-wave-listen-2,
+  .mascot-wave-speak-1,
+  .mascot-wave-speak-2,
+  .mascot-bill-speak {
     animation: none !important;
     transition: none !important;
   }

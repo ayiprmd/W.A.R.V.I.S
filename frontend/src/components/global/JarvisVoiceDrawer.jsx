@@ -10,6 +10,7 @@ import {
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { JarvisMicButton } from '@/components/global/JarvisMicButton';
+import { JarvisMascot } from '@/components/global/JarvisMascot';
 import { HITLCard } from '@/components/global/HITLCard';
 import { useJarvis } from '@/context/JarvisContext';
 import { cn } from '@/lib/utils';
@@ -84,6 +85,7 @@ export function JarvisVoiceDrawer() {
   const textInputRef = React.useRef(null);
 
   const statusMeta = VOICE_STATUS_UI[voiceState] || VOICE_STATUS_UI.idle;
+  const mascotVariant = voiceState === 'processing' ? 'loading' : voiceState || 'idle';
   const activeCard =
     pendingApprovals.length > 0
       ? pendingApprovals[Math.min(activeApprovalIndex, pendingApprovals.length - 1)]
@@ -144,16 +146,19 @@ export function JarvisVoiceDrawer() {
         {/* Header 56px */}
         <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              className={cn('h-2.5 w-2.5 shrink-0 rounded-full', statusMeta.dotClass)}
-              aria-hidden="true"
-            />
-            <span className="truncate text-label text-foreground">{statusMeta.label}</span>
-            {voiceState === 'listening' && listeningSeconds > 0 ? (
-              <span className="font-mono-code text-caption text-muted-foreground tabular-nums">
-                {formatTimer(listeningSeconds)}
-              </span>
-            ) : null}
+            <JarvisMascot variant={mascotVariant} size="xs" />
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className={cn('h-2 w-2 shrink-0 rounded-full', statusMeta.dotClass)}
+                aria-hidden="true"
+              />
+              <span className="truncate text-label text-foreground">{statusMeta.label}</span>
+              {voiceState === 'listening' && listeningSeconds > 0 ? (
+                <span className="font-mono-code text-caption text-muted-foreground tabular-nums">
+                  {formatTimer(listeningSeconds)}
+                </span>
+              ) : null}
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
@@ -186,12 +191,15 @@ export function JarvisVoiceDrawer() {
           className="flex flex-1 flex-col gap-3 overflow-y-auto bg-background px-4 py-4"
         >
           {messages.length === 0 && !activeCard && !interimTranscript ? (
-            <div className="rounded-xl border border-border bg-card p-4">
-              <p className="text-card text-foreground">Mau catat apa sekarang?</p>
-              <p className="mt-1 text-body-sm text-muted-foreground">
-                {listeningHint ||
-                  'Tekan tombol mikrofon lalu bicara, atau pilih perintah cepat di bawah untuk simulasi.'}
-              </p>
+            <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+              <JarvisMascot variant={mascotVariant} size="sm" showBackdrop className="mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <p className="text-card text-foreground">Mau catat apa sekarang?</p>
+                <p className="mt-1 text-body-sm text-muted-foreground">
+                  {listeningHint ||
+                    'Tekan tombol mikrofon lalu bicara, atau pilih perintah cepat di bawah untuk simulasi.'}
+                </p>
+              </div>
             </div>
           ) : null}
 

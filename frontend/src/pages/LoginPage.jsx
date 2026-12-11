@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Download, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Download, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/sheet';
 import { GoogleAuthSection } from '@/components/auth/GoogleAuthSection';
 import { OnboardingModal } from '@/components/auth/OnboardingModal';
+import { JarvisLoader, JarvisMascot } from '@/components/global/JarvisMascot';
 
 export function LoginPage() {
   const { loginManual, loginDemoMode, needsOnboarding } = useAuth();
@@ -34,6 +35,7 @@ export function LoginPage() {
   const [submitError, setSubmitError] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isEnteringDemo, setIsEnteringDemo] = React.useState(false);
+  const [loginSuccess, setLoginSuccess] = React.useState(false);
 
   // Lupa kata sandi sheet state
   const [forgotOpen, setForgotOpen] = React.useState(false);
@@ -76,6 +78,7 @@ export function LoginPage() {
     try {
       const result = await loginManual({ email: cleanId, password });
       if (!result?.user?.needsOnboarding) {
+        setLoginSuccess(true);
         showToast('Berhasil masuk ke toko.', 'success');
         navigate('/', { replace: true });
       }
@@ -110,20 +113,24 @@ export function LoginPage() {
     <>
       <main className="min-h-dvh bg-background px-4 py-8 text-foreground">
         <div className="mx-auto flex w-full max-w-[420px] flex-col gap-5">
-          {/* Header Identitas Lugas */}
-          <header className="space-y-1.5">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary font-mono-code text-section font-semibold text-white">
-                W
-              </span>
-              <div>
+          {/* Header Identitas Lugas dengan Maskot Bebek W.A.R.V.I.S */}
+          <header className="flex flex-col items-center gap-3 text-center">
+            <JarvisMascot
+              variant={needsOnboarding || loginSuccess ? 'happy' : 'idle'}
+              size="lg"
+              showBackdrop
+            />
+            <div className="space-y-1">
+              <div className="flex items-center justify-center gap-2">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-primary font-mono-code text-body-sm font-semibold text-white">
+                  W
+                </span>
                 <h1 className="text-title font-bold text-foreground">W.A.R.V.I.S</h1>
-                <p className="text-caption text-muted-foreground">Warung Jarvis</p>
               </div>
+              <p className="text-body-sm text-muted-foreground">
+                Warung Jarvis · Asisten suara pencatatan dan stok warung.
+              </p>
             </div>
-            <p className="text-body-sm text-muted-foreground">
-              Asisten suara pencatatan dan stok warung.
-            </p>
           </header>
 
           {/* Kartu Akses Cepat Mode Demo (Paling Menonjol) */}
@@ -343,13 +350,8 @@ export function LoginPage() {
 
       {/* Overlay Loading saat Menyiapkan Mode Demo */}
       {isEnteringDemo ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background px-4 text-foreground"
-        >
-          <Loader2 className="h-6 w-6 animate-spin text-foreground" aria-hidden="true" />
-          <p className="text-body-sm text-muted-foreground">Menyiapkan data contoh warung...</p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
+          <JarvisLoader label="Menyiapkan data contoh warung..." size="md" />
         </div>
       ) : null}
 

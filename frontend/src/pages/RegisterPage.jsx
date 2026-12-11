@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input, Label } from '@/components/ui/input';
 import { GoogleAuthSection } from '@/components/auth/GoogleAuthSection';
 import { OnboardingModal } from '@/components/auth/OnboardingModal';
+import { JarvisMascot } from '@/components/global/JarvisMascot';
 
 export function RegisterPage() {
   const { registerManual, needsOnboarding } = useAuth();
@@ -84,20 +85,24 @@ export function RegisterPage() {
     <>
       <main className="min-h-dvh bg-background px-4 py-8 text-foreground">
         <div className="mx-auto flex w-full max-w-[420px] flex-col gap-5">
-          {/* Header Identitas Lugas */}
-          <header className="space-y-1.5">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary font-mono-code text-section font-semibold text-white">
-                W
-              </span>
-              <div>
+          {/* Header Identitas Lugas dengan Maskot Bebek W.A.R.V.I.S */}
+          <header className="flex flex-col items-center gap-3 text-center">
+            <JarvisMascot
+              variant={needsOnboarding ? 'happy' : 'idle'}
+              size="lg"
+              showBackdrop
+            />
+            <div className="space-y-1">
+              <div className="flex items-center justify-center gap-2">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-primary font-mono-code text-body-sm font-semibold text-white">
+                  W
+                </span>
                 <h1 className="text-title font-bold text-foreground">W.A.R.V.I.S</h1>
-                <p className="text-caption text-muted-foreground">Warung Jarvis</p>
               </div>
+              <p className="text-body-sm text-muted-foreground">
+                Warung Jarvis · Asisten suara pencatatan dan stok warung.
+              </p>
             </div>
-            <p className="text-body-sm text-muted-foreground">
-              Asisten suara pencatatan dan stok warung.
-            </p>
           </header>
 
           {/* Tab Switcher Autentikasi (Masuk / Daftar Toko) */}

@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { CircleAlert, Loader2 } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { authService } from '@/services/api';
 import { AppShell } from '@/components/global/AppShell';
 import { GlobalToast } from '@/components/global/GlobalToast';
+import { JarvisLoader } from '@/components/global/JarvisMascot';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
@@ -186,9 +187,8 @@ function ResetPasswordPage() {
 
 function AuthLoadingScreen() {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background px-4 text-foreground">
-      <Loader2 className="h-6 w-6 animate-spin text-foreground" aria-hidden="true" />
-      <p className="text-body-sm text-muted-foreground">Memuat sesi warung...</p>
+    <div className="flex min-h-dvh items-center justify-center bg-background">
+      <JarvisLoader label="Memuat sesi warung..." size="md" />
     </div>
   );
 }
@@ -206,8 +206,8 @@ function ProtectedRoute() {
     <AppShell>
       <React.Suspense
         fallback={
-          <div className="flex min-h-[40vh] items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-foreground" aria-hidden="true" />
+          <div className="flex min-h-[45vh] items-center justify-center">
+            <JarvisLoader label="Memuat data warung..." size="md" />
           </div>
         }
       >

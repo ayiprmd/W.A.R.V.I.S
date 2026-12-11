@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Badan Membulat Ringkas + Ekor Geometris -->
+  <path
+    d="M 41 64 C 36 72 27 72 21 68 C 17 70 17 78 22 88 C 28 98 40 103 55 103 C 71 103 82 96 84 84 C 85 75 80 67 71 64 Z"
+    fill="#FFFFFF"
+    stroke="#202022"
+    stroke-width="3.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Sayap Geometris Minimalis -->
+  <path
+    d="M 41 78 H 58 C 65 78 69 83 67 89 C 65 94 57 96 47 95 C 39 94 36 88 38 82 C 38.8 79.6 39.8 78 41 78 Z"
+    fill="#F2EFE9"
+    stroke="#202022"
+    stroke-width="3.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Kepala Bulat Presisi + Jambul 2 Lekukan -->
+  <path
+    d="M 46 25.3 C 46 16 54 13 56 20 C 59 15 65 17 64.5 24.6 A 23 23 0 1 1 46 25.3 Z"
+    fill="#FFFFFF"
+    stroke="#202022"
+    stroke-width="3.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Paruh Bebek Signal Orange -->
+  <path
+    d="M 74 44 C 82 42 95 43 99 48 C 101 51 99 56 94 58 C 87 60 79 59 74 56 C 72 52 72 47 74 44 Z"
+    fill="#F55814"
+  />
+  <path
+    d="M 74 51.5 C 82 53.5 90 53 98.5 50.5 C 99.5 53.5 97.5 56.5 94 58 C 87 60 79 59 74 56 Z"
+    fill="#D9480A"
+  />
+  <path
+    d="M 75 51.5 C 82 53.5 90 53 97 51"
+    stroke="#202022"
+    stroke-width="2.8"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 74 44 C 82 42 95 43 99 48 C 101 51 99 56 94 58 C 87 60 79 59 74 56 C 72 52 72 47 74 44 Z"
+    stroke="#202022"
+    stroke-width="3.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Mata Titik Tegas -->
+  <circle cx="64.5" cy="40" r="3.8" fill="#202022" />
+
+  <!-- Earpiece Mic Identitas Asisten Suara Warung Jarvis -->
+  <circle cx="44" cy="48" r="6" fill="#202022" />
+  <circle cx="44" cy="48" r="2" fill="#FFFFFF" />
+  <path
+    d="M 46.5 53 C 50 58 56 59.5 62 58.5"
+    stroke="#202022"
+    stroke-width="2.8"
+    stroke-linecap="round"
+  />
+  <circle cx="64" cy="58" r="3.2" fill="#F55814" stroke="#202022" stroke-width="2" />
+</svg>

@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Store } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
+import { JarvisMascot } from '@/components/global/JarvisMascot';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import {
@@ -89,10 +89,8 @@ export function OnboardingModal({ open }) {
         ariaLabel="Lengkapi data toko"
       >
         <SheetHeader showClose={false} dismissible={false}>
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
-              <Store className="h-5 w-5" aria-hidden="true" />
-            </span>
+          <div className="flex items-center gap-3">
+            <JarvisMascot variant="happy" size="sm" showBackdrop />
             <div className="min-w-0">
               <SheetTitle>Lengkapi Data Toko</SheetTitle>
               <SheetDescription>

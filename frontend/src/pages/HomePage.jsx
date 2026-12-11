@@ -14,6 +14,7 @@ import { useJarvis } from '@/context/JarvisContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { JarvisMascot } from '@/components/global/JarvisMascot';
 import {
   cn,
   formatNumber,
@@ -52,7 +53,10 @@ function getPaymentBadge(trx) {
   if (trx.type === 'sale_kasbon' || trx.type === 'kasbon_money') {
     return { variant: 'warning', label: 'Kasbon' };
   }
-  return { variant: 'safe', label: 'Lunas' };
+  if (trx.type === 'kasbon_payment') {
+    return { variant: 'safe', label: 'Lunas' };
+  }
+  return { variant: 'safe', label: 'Tunai' };
 }
 
 function HomeSkeleton() {
@@ -72,33 +76,40 @@ function HomeSkeleton() {
         ))}
       </div>
 
-      {/* Hero + Alerts Skeleton */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-xl border border-border bg-card p-5 lg:col-span-7">
-          <div className="h-5 w-48 rounded-xs bg-muted animate-skeleton" />
-          <div className="mt-2 h-4 w-64 rounded-xs bg-muted animate-skeleton" />
+      {/* 3 Blok Utama: Kartu Komando Jarvis + Perlu Perhatian + Transaksi Terakhir Skeleton */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:gap-6 lg:items-start">
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-7 lg:col-start-1 lg:row-start-1">
+          <div className="h-5 w-48 max-w-full rounded-xs bg-muted animate-skeleton" />
+          <div className="mt-2 h-4 w-64 max-w-full rounded-xs bg-muted animate-skeleton" />
           <div className="mt-4 h-12 w-full rounded-md bg-muted animate-skeleton" />
         </div>
-        <div className="rounded-xl border border-border bg-card p-4 lg:col-span-5">
-          <div className="h-5 w-36 rounded-xs bg-muted animate-skeleton" />
+
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2">
+          <div className="h-5 w-36 max-w-full rounded-xs bg-muted animate-skeleton" />
           <div className="mt-3 space-y-3">
-            <div className="h-14 w-full rounded-md bg-muted animate-skeleton" />
-            <div className="h-14 w-full rounded-md bg-muted animate-skeleton" />
+            <div className="h-16 w-full rounded-md bg-muted animate-skeleton" />
+            <div className="h-16 w-full rounded-md bg-muted animate-skeleton" />
+            <div className="h-16 w-full rounded-md bg-muted animate-skeleton" />
           </div>
         </div>
-      </div>
 
-      {/* Recent Transactions Skeleton */}
-      <div className="rounded-xl border border-border bg-card divide-y divide-border">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="flex items-center justify-between gap-3 px-4 py-3.5">
-            <div className="space-y-2">
-              <div className="h-4 w-44 rounded-xs bg-muted animate-skeleton" />
-              <div className="h-3 w-24 rounded-xs bg-muted animate-skeleton" />
-            </div>
-            <div className="h-5 w-20 rounded-xs bg-muted animate-skeleton" />
+        <div className="flex min-w-0 flex-col gap-3 self-start lg:col-span-7 lg:col-start-1 lg:row-start-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="h-5 w-36 rounded-xs bg-muted animate-skeleton" />
+            <div className="h-4 w-20 rounded-xs bg-muted animate-skeleton" />
           </div>
-        ))}
+          <div className="divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-card">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-4 w-44 max-w-full rounded-xs bg-muted animate-skeleton" />
+                  <div className="h-3 w-24 max-w-full rounded-xs bg-muted animate-skeleton" />
+                </div>
+                <div className="h-5 w-20 shrink-0 rounded-xs bg-muted animate-skeleton" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -106,8 +117,15 @@ function HomeSkeleton() {
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { openDrawer, simulateVoiceCommand, triggerProactiveCommand, isOnline, dataVersion } =
-    useJarvis();
+  const {
+    voiceState,
+    openDrawer,
+    simulateVoiceCommand,
+    triggerProactiveCommand,
+    isOnline,
+    dataVersion,
+  } = useJarvis();
+  const mascotVariant = voiceState === 'processing' ? 'loading' : voiceState || 'idle';
 
   const [metrics, setMetrics] = React.useState(null);
   const [recentTransactions, setRecentTransactions] = React.useState([]);
@@ -308,53 +326,79 @@ export function HomePage() {
         </button>
       </div>
 
-      {/* Baris 2: Pusat Komando Jarvis (7 kol desktop) + Peringatan Proaktif (5 kol desktop) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* B. Kartu Pusat Komando Suara Jarvis & Quick Prompt Chips */}
-        <Card className="flex flex-col justify-between gap-4 p-5 lg:col-span-7">
-          <div className="space-y-1">
-            <h2 className="text-section text-foreground">{greeting}, mau catat apa?</h2>
-            <p className="text-body-sm text-muted-foreground">
-              Catat penjualan atau cek stok lewat suara.
-            </p>
-          </div>
+      {/* Grid Utama 3 Blok: Kartu Komando Jarvis, Perlu Perhatian, dan Transaksi Terakhir */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:gap-6 lg:items-start">
+        {/* Blok 1: Kartu Pusat Komando Suara Jarvis & Quick Prompt Chips */}
+        <Card className="relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-7 lg:col-start-1 lg:row-start-1">
+          {/* Layer Belakang: Gradasi Oranye Lembut ke Putih */}
+          <div
+            aria-hidden="true"
+            className="jarvis-command-gradient pointer-events-none absolute inset-0 z-0"
+          />
 
-          <Button
-            type="button"
-            variant="brand"
-            disabled={!isOnline}
-            onClick={() => openDrawer()}
-            className="w-full"
-          >
-            <Mic className="h-5 w-5" aria-hidden="true" />
-            Bicara dengan Jarvis
-          </Button>
+          {/* Layer Tengah: Pola Dot Grid Minimalis dengan Masking Vertikal Halus */}
+          <div
+            aria-hidden="true"
+            className="jarvis-command-dots pointer-events-none absolute inset-0 z-[1]"
+          />
 
-          <div className="space-y-2">
-            <p className="text-caption font-semibold text-muted-foreground">Perintah cepat</p>
-            <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">
-              {HOME_QUICK_PROMPTS.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  disabled={!isOnline}
-                  onClick={() => simulateVoiceCommand(prompt)}
-                  className={cn(
-                    'inline-flex min-h-12 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-label text-foreground',
-                    'transition-all duration-150 ease-out hover:bg-muted active:scale-[0.98] active:bg-muted',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    'disabled:pointer-events-none disabled:opacity-50',
-                  )}
-                >
-                  {prompt}
-                </button>
-              ))}
+          {/* Konten Interaktif Kartu */}
+          <div className="relative z-10 flex flex-col gap-5">
+            <div className="flex items-start gap-3">
+              <JarvisMascot
+                variant={mascotVariant}
+                size="sm"
+                showBackdrop
+                className="mt-0.5 rounded-full border-border bg-card"
+              />
+              <div className="min-w-0 flex-1 space-y-1">
+                <h2 className="text-section text-foreground">{greeting}, mau catat apa?</h2>
+                <p className="text-body-sm text-muted-foreground">
+                  Catat penjualan atau cek stok lewat suara.
+                </p>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              variant="brand"
+              disabled={!isOnline}
+              onClick={() => openDrawer()}
+              className="w-full"
+            >
+              <Mic className="h-5 w-5" aria-hidden="true" />
+              Bicara dengan Jarvis
+            </Button>
+
+            <div className="space-y-2.5">
+              <p className="text-caption font-semibold text-muted-foreground">Perintah cepat</p>
+              <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 md:flex-wrap md:overflow-visible">
+                {HOME_QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={!isOnline}
+                    onClick={() => simulateVoiceCommand(prompt)}
+                    className={cn(
+                      'inline-flex min-h-12 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-label text-foreground',
+                      'transition-all duration-150 ease-out hover:bg-muted active:scale-[0.98] active:bg-muted',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'disabled:pointer-events-none disabled:opacity-50',
+                    )}
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </Card>
 
-        {/* C. Kartu Peringatan Proaktif (Stok Menipis & Kasbon Jatuh Tempo) */}
-        <section aria-labelledby="alerts-heading" className="flex flex-col gap-3 lg:col-span-5">
+        {/* Blok 2: Kartu Peringatan Proaktif (Stok Menipis & Kasbon Jatuh Tempo) */}
+        <section
+          aria-labelledby="alerts-heading"
+          className="flex min-w-0 flex-col gap-3 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2"
+        >
           <div className="flex items-center justify-between gap-2">
             <h2 id="alerts-heading" className="text-section text-foreground">
               Perlu Perhatian
@@ -443,104 +487,111 @@ export function HomePage() {
             </div>
           )}
         </section>
-      </div>
 
-      {/* D. Daftar Transaksi Terakhir Hari Ini */}
-      <section aria-labelledby="recent-trx-heading" className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="recent-trx-heading" className="text-section text-foreground">
-            Transaksi Terakhir
-          </h2>
-          <Link
-            to="/transaksi"
-            className="inline-flex min-h-12 items-center gap-1 px-2 text-label text-foreground hover:underline"
-          >
-            <span>Lihat Semua</span>
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-
-        {recentTransactions.length === 0 ? (
-          <Card className="flex flex-col items-center justify-center gap-3 px-4 py-8 text-center">
-            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <ReceiptText className="h-7 w-7" aria-hidden="true" />
-            </span>
-            <p className="max-w-sm text-body text-foreground">
-              Belum ada transaksi hari ini. Tekan tombol mikrofon atau catat manual untuk mulai.
-            </p>
-            <Button
-              type="button"
-              variant="brand"
-              disabled={!isOnline}
-              onClick={() => openDrawer()}
+        {/* Blok 3: Daftar Transaksi Terakhir Hari Ini */}
+        <section
+          aria-labelledby="recent-trx-heading"
+          className="flex min-w-0 flex-col gap-3 self-start lg:col-span-7 lg:col-start-1 lg:row-start-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="recent-trx-heading" className="text-section text-foreground">
+              Transaksi Terakhir
+            </h2>
+            <Link
+              to="/transaksi"
+              className="inline-flex min-h-12 -my-2 -mr-2 shrink-0 items-center gap-1 rounded-md px-2 text-label text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Mic className="h-5 w-5" aria-hidden="true" />
-              Bicara dengan Jarvis
-            </Button>
-          </Card>
-        ) : (
-          <Card className="divide-y divide-border overflow-hidden">
-            {recentTransactions.map((trx) => {
-              const badge = getPaymentBadge(trx);
-              const canCorrect =
-                trx.status !== 'cancelled' && Array.isArray(trx.items) && trx.items.length > 0;
+              <span>Lihat Semua</span>
+              <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </Link>
+          </div>
 
-              return (
-                <div
-                  key={trx.id}
-                  className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono-code text-caption text-muted-foreground tabular-nums">
-                        {formatTimeWIB(trx.createdAt)}
-                      </span>
-                      <Badge variant={badge.variant}>{badge.label}</Badge>
-                      {trx.status === 'corrected' ? (
-                        <Badge variant="neutral">Dikoreksi</Badge>
-                      ) : null}
+          {recentTransactions.length === 0 ? (
+            <Card className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[#E5E2DC] bg-card px-4 py-8 text-center">
+              <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <ReceiptText className="h-7 w-7" aria-hidden="true" />
+              </span>
+              <p className="max-w-sm text-body text-foreground">
+                Belum ada transaksi hari ini. Tekan tombol mikrofon atau catat manual untuk mulai.
+              </p>
+              <Button
+                type="button"
+                variant="brand"
+                disabled={!isOnline}
+                onClick={() => openDrawer()}
+              >
+                <Mic className="h-5 w-5" aria-hidden="true" />
+                Bicara dengan Jarvis
+              </Button>
+            </Card>
+          ) : (
+            <Card className="divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-card">
+              {recentTransactions.slice(0, 5).map((trx) => {
+                const badge = getPaymentBadge(trx);
+                const canCorrect =
+                  trx.status !== 'cancelled' && Array.isArray(trx.items) && trx.items.length > 0;
+
+                return (
+                  <div
+                    key={trx.id}
+                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-caption text-muted-foreground tabular-nums">
+                          {formatTimeWIB(trx.createdAt)}
+                        </span>
+                        <Badge variant={badge.variant} className="shrink-0">
+                          {badge.label}
+                        </Badge>
+                        {trx.status === 'corrected' ? (
+                          <Badge variant="neutral" className="shrink-0">
+                            Dikoreksi
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="break-words text-body-sm font-medium text-foreground">
+                        {summarizeTransaction(trx)}
+                      </p>
                     </div>
-                    <p className="truncate text-body-sm font-medium text-foreground">
-                      {summarizeTransaction(trx)}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <span className="text-card font-bold text-foreground tabular-nums">
-                      {formatRupiah(trx.totalAmount)}
-                    </span>
+                    <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                      <span className="whitespace-nowrap text-right font-mono text-body-sm font-semibold text-foreground tabular-nums xl:text-card">
+                        {formatRupiah(trx.totalAmount)}
+                      </span>
 
-                    {canCorrect ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={!isOnline}
-                        onClick={() =>
-                          simulateVoiceCommand(`Koreksi transaksi ${trx.code}`)
-                        }
-                        className="min-w-[84px] shrink-0"
-                      >
-                        Koreksi
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => navigate('/transaksi')}
-                        className="min-w-[84px] shrink-0 text-muted-foreground"
-                      >
-                        Detail
-                      </Button>
-                    )}
+                      {canCorrect ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={!isOnline}
+                          onClick={() =>
+                            simulateVoiceCommand(`Koreksi transaksi ${trx.code}`)
+                          }
+                          className="min-w-[84px] shrink-0"
+                        >
+                          Koreksi
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => navigate('/transaksi')}
+                          className="min-w-[84px] shrink-0 text-muted-foreground"
+                        >
+                          Detail
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </Card>
-        )}
-      </section>
+                );
+              })}
+            </Card>
+          )}
+        </section>
+      </div>
     </section>
   );
 }
