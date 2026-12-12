@@ -74,8 +74,17 @@ const DEFAULT_NAV_WIDTH = 358;
 const NAV_HEIGHT = 64;
 const INDICATOR_INSET_X = 2;
 
-function getActiveMobileSlot(pathname, isMoreMenuOpen) {
-  if (isMoreMenuOpen || MORE_PATHS.has(pathname)) return 'more';
+function isMoreRoute(pathname) {
+  for (const path of MORE_PATHS) {
+    if (pathname === path || pathname.startsWith(`${path}/`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function getActiveMobileSlot(pathname, isMoreActive) {
+  if (isMoreActive || isMoreRoute(pathname)) return 'more';
   if (pathname.startsWith('/transaksi')) return 'transactions';
   if (pathname.startsWith('/produk')) return 'products';
   return 'home';
@@ -355,7 +364,10 @@ function MobileFloatingPillNav({
                     badgeCount > 0 ? `${item.label}, ${badgeCount} stok menipis` : item.label
                   }
                   aria-current={isActive ? 'page' : undefined}
-                  onClick={() => onSelectMoreItem(item.to)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onSelectMoreItem(item.to);
+                  }}
                   style={
                     isMoreMenuOpen ? { animationDelay: `${reverseIndex * 35}ms` } : undefined
                   }
@@ -601,6 +613,7 @@ export function AppShell({ children }) {
   const navigate = useNavigate();
 
   const [moreMenuState, setMoreMenuState] = React.useState({ phase: 'closed', pathname: '' });
+  const [pendingMoreNav, setPendingMoreNav] = React.useState(null);
   const moreCloseTimerRef = React.useRef(null);
   const [notifSheetOpen, setNotifSheetOpen] = React.useState(false);
   const [alerts, setAlerts] = React.useState([]);
@@ -610,9 +623,14 @@ export function AppShell({ children }) {
   const moreMenuPhase =
     moreMenuState.pathname === location.pathname ? moreMenuState.phase : 'closed';
   const isMoreMenuOpen = moreMenuPhase === 'open';
+  const hasPendingMoreNav =
+    pendingMoreNav !== null &&
+    location.pathname === pendingMoreNav.from &&
+    pendingMoreNav.target !== location.pathname;
+  const isMoreActive = isMoreMenuOpen || isMoreRoute(location.pathname) || hasPendingMoreNav;
 
   const storeName = store?.name || 'Warung Berkah Jaya';
-  const activeMobileSlot = getActiveMobileSlot(location.pathname, isMoreMenuOpen);
+  const activeMobileSlot = getActiveMobileSlot(location.pathname, isMoreActive);
 
   const clearMoreCloseTimer = React.useCallback(() => {
     if (moreCloseTimerRef.current) {
@@ -622,8 +640,11 @@ export function AppShell({ children }) {
   }, []);
 
   const closeMoreMenu = React.useCallback(
-    ({ immediate = false } = {}) => {
+    ({ immediate = false, preservePending = false } = {}) => {
       clearMoreCloseTimer();
+      if (!preservePending) {
+        setPendingMoreNav(null);
+      }
 
       if (!isMoreMenuOpen && moreMenuPhase === 'closed') {
         return;
@@ -658,11 +679,22 @@ export function AppShell({ children }) {
       closeMoreMenu();
     } else {
       clearMoreCloseTimer();
+      setPendingMoreNav(null);
       setMoreMenuState({ phase: 'open', pathname: location.pathname });
     }
   }, [clearMoreCloseTimer, closeMoreMenu, isMoreMenuOpen, location.pathname]);
 
   React.useEffect(() => () => clearMoreCloseTimer(), [clearMoreCloseTimer]);
+
+  React.useEffect(() => {
+    if (!pendingMoreNav || location.pathname === pendingMoreNav.from) {
+      return undefined;
+    }
+    const timerId = setTimeout(() => {
+      setPendingMoreNav(null);
+    }, 0);
+    return () => clearTimeout(timerId);
+  }, [location.pathname, pendingMoreNav]);
 
   React.useEffect(() => {
     if (!isMoreMenuOpen) return undefined;
@@ -704,7 +736,12 @@ export function AppShell({ children }) {
   }, [dataVersion]);
 
   const handleNavigateFromMore = (targetPath) => {
-    closeMoreMenu({ immediate: true });
+    if (location.pathname === targetPath) {
+      closeMoreMenu();
+      return;
+    }
+    setPendingMoreNav({ target: targetPath, from: location.pathname });
+    closeMoreMenu({ immediate: true, preservePending: true });
     navigate(targetPath);
   };
 
