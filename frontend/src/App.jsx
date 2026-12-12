@@ -10,6 +10,7 @@ import { AppShellSkeleton, PageContentSkeleton } from '@/components/ui/PageSkele
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { HomePage } from '@/pages/HomePage';
 
@@ -194,6 +195,9 @@ function ProtectedRoute() {
 
   if (isLoading) return <AuthLoadingScreen />;
   if (!isAuthenticated) {
+    if (location.pathname === '/') {
+      return <LandingPage />;
+    }
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
@@ -224,6 +228,9 @@ export function App() {
     <AppErrorBoundary>
       <GlobalToast />
       <Routes>
+        {/* Rute Landing Publik (selalu dapat diakses saat guest maupun sudah login) */}
+        <Route path="/landing" element={<LandingPage />} />
+
         {/* Rute Publik / Auth (Halaman 1) */}
         <Route element={<PublicAuthRoute />}>
           <Route path="/login" element={<LoginPage />} />
