@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Download, Eye, EyeOff, Mail } from 'lucide-react';
+import { ArrowLeft, Download, Eye, EyeOff, Mail } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
@@ -45,7 +45,7 @@ const PROMO_SLIDES = [
   {
     titleLine1: 'Jarvis Membantu,',
     titleLine2: 'Kendali Tetap di Anda.',
-    subtitle: 'Aksi penting selalu butuh persetujuan Anda—terlindungi pratinjau & PIN 6 digit.',
+    subtitle: 'Aksi penting selalu butuh persetujuan Anda, terlindungi pratinjau & PIN 6 digit.',
   },
 ];
 
@@ -399,8 +399,8 @@ export function LoginPage({ initialMode }) {
     </form>
   );
 
-  const renderRegisterForm = (prefix = 'reg', compact = false) => (
-    <form onSubmit={handleRegisterSubmit} className={compact ? 'space-y-2.5' : 'space-y-3'} noValidate>
+  const renderRegisterForm = (prefix = 'reg') => (
+    <form onSubmit={handleRegisterSubmit} className="space-y-3" noValidate>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor={`${prefix}-owner`} className="text-caption text-[#66645E]">
@@ -605,7 +605,7 @@ export function LoginPage({ initialMode }) {
         >
           {/* =====================================================================
               PANEL KIRI (Desktop Full 50%) / HERO ATAS (Mobile):
-              - Gradasi bersih Oranye -> Putih + titik-titik kecil memudar ke bawah
+              - Gradasi bersih Oranye -> Putih
               - Desktop: slider slogan otomatis looping
               - Mobile: header minimalis + headline singkat + maskot bebek polos
              ===================================================================== */}
@@ -619,14 +619,6 @@ export function LoginPage({ initialMode }) {
             <div
               aria-hidden="true"
               className="login-hero-gradient pointer-events-none absolute inset-0 z-0"
-            />
-            <div
-              aria-hidden="true"
-              className="login-micro-dots pointer-events-none absolute inset-0 z-[1]"
-            />
-            <div
-              aria-hidden="true"
-              className="login-micro-dots-light pointer-events-none absolute inset-0 z-[1]"
             />
 
             {/* Pemisah Gelombang Organik Oranye -> Putih (Desktop) agar tidak patah lurus */}
@@ -647,8 +639,10 @@ export function LoginPage({ initialMode }) {
             </svg>
 
             {/* Top Bar Minimalis */}
-            <header className="relative z-10 flex items-center justify-between">
-              <span className="text-body-sm font-semibold text-white/95 lg:hidden">ID</span>
+            <header className="relative z-10 grid grid-cols-3 items-center lg:flex lg:items-center lg:justify-between">
+              <span className="justify-self-start text-body-sm font-semibold text-white/95 lg:hidden">
+                ID
+              </span>
 
               <div className="hidden items-center gap-2.5 lg:flex">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 font-mono-code text-body-sm font-bold text-white backdrop-blur-2xs">
@@ -659,20 +653,11 @@ export function LoginPage({ initialMode }) {
                 </span>
               </div>
 
-              <span className="text-[20px] font-bold tracking-tight text-white lg:hidden">
+              <span className="text-center text-[20px] font-bold tracking-tight text-white lg:hidden">
                 W.A.R.V.I.S
               </span>
 
-              <button
-                type="button"
-                disabled={anyBusy}
-                onClick={handleDemoLogin}
-                className="text-body-sm font-semibold text-white/95 transition-opacity hover:opacity-80 disabled:opacity-50 lg:inline-flex lg:items-center lg:gap-1.5 lg:rounded-full lg:bg-white/20 lg:px-4 lg:py-1.5 lg:text-caption lg:text-white lg:hover:bg-white/30 lg:hover:opacity-100"
-              >
-                <span className="lg:hidden">Demo</span>
-                <span className="hidden lg:inline">Mode Demo</span>
-                <ArrowRight className="hidden h-3.5 w-3.5 lg:inline" aria-hidden="true" />
-              </button>
+              <div aria-hidden="true" className="lg:hidden" />
             </header>
 
             {/* Konten Tengah Mobile: Bebek di Kiri + Teks Otomatis Polos di Kanan (Tanpa Bubble, ala Desktop) */}
@@ -750,7 +735,7 @@ export function LoginPage({ initialMode }) {
               </div>
             </div>
 
-            {/* Carousel Slogan Otomatis Looping Desktop — Posisi Kiri Tengah Tanpa Bar Indikator */}
+            {/* Carousel Slogan Otomatis Looping Desktop - Posisi Kiri Tengah Tanpa Bar Indikator */}
             <div
               onMouseEnter={() => setIsSliderPaused(true)}
               onMouseLeave={() => setIsSliderPaused(false)}
@@ -813,20 +798,6 @@ export function LoginPage({ initialMode }) {
                       Masuk
                     </button>
                     <span className="text-body-sm font-bold text-[#202022]">Daftar Toko</span>
-                  </div>
-
-                  <div className="mb-3">
-                    <GoogleAuthSection
-                      label="Daftar dengan Google"
-                      disabled={anyBusy}
-                      iconPosition="left"
-                      buttonClassName="h-12 rounded-2xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                    />
-                    <div className="relative my-3 flex items-center">
-                      <div className="flex-1 border-t border-[#E5E2DC]" />
-                      <span className="px-3 text-caption text-[#66645E]">atau</span>
-                      <div className="flex-1 border-t border-[#E5E2DC]" />
-                    </div>
                   </div>
 
                   {renderRegisterForm('reg-mobile')}
@@ -984,7 +955,7 @@ export function LoginPage({ initialMode }) {
                   </button>
                 </div>
 
-                {/* Badan Kartu Utama: Warna Background & Dot Grid Gambar ke-3 + Shadow Halus */}
+                {/* Badan Kartu Utama: Gradasi Oranye Lembut ke Putih + Shadow Halus */}
                 <div
                   className={cn(
                     'relative z-20 overflow-hidden border border-[#E5E2DC] bg-white shadow-[0_8px_22px_-6px_rgba(32,32,34,0.08),0_2px_6px_-2px_rgba(32,32,34,0.04)] transition-[border-radius] duration-300',
@@ -993,14 +964,10 @@ export function LoginPage({ initialMode }) {
                       : 'rounded-tl-[20px] rounded-tr-[20px] rounded-b-[20px]',
                   )}
                 >
-                  {/* Layer Background Gambar ke-3 (Gradasi Oranye Lembut + Dot Grid) */}
+                  {/* Layer Background Gradasi Oranye Lembut */}
                   <div
                     aria-hidden="true"
                     className="auth-card-gradient pointer-events-none absolute inset-0 z-0"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="jarvis-command-dots pointer-events-none absolute inset-0 z-[1]"
                   />
 
                   {/* Track Horizontal Halus untuk Transisi Login <-> Register tanpa Lompatan Ukuran */}
@@ -1038,13 +1005,13 @@ export function LoginPage({ initialMode }) {
                       <div>
                         <div className="relative flex items-center">
                           <div className="flex-1 border-t border-[#E5E2DC]" />
-                          <span className="px-3 text-caption text-[#66645E]">Atau masuk dengan</span>
+                          <span className="px-3 text-caption text-[#66645E]">Atau lanjutkan dengan</span>
                           <div className="flex-1 border-t border-[#E5E2DC]" />
                         </div>
 
-                        <div className="mt-4 grid grid-cols-2 gap-3">
+                        <div className="mt-3.5 space-y-2.5">
                           <GoogleAuthSection
-                            label="Google"
+                            label="Lanjutkan dengan Google"
                             disabled={anyBusy}
                             buttonClassName="h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
                           />
@@ -1055,7 +1022,7 @@ export function LoginPage({ initialMode }) {
                             loading={isEnteringDemo}
                             disabled={isSubmitting || isRegSubmitting}
                             onClick={handleDemoLogin}
-                            className="h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                            className="h-11 w-full rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
                           >
                             {!isEnteringDemo ? <MiniDuckIcon className="text-[#202022]" /> : null}
                             <span>Mode Demo</span>
@@ -1089,21 +1056,20 @@ export function LoginPage({ initialMode }) {
                         <JarvisMascot variant={mascotVariant} size="sm" />
                       </div>
 
-                      <div className="mt-3">
-                        <GoogleAuthSection
-                          label="Daftar dengan Google"
-                          disabled={anyBusy}
-                          buttonClassName="h-10 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                        />
-
-                        <div className="relative my-2.5 flex items-center">
-                          <div className="flex-1 border-t border-[#E5E2DC]" />
-                          <span className="px-3 text-caption text-[#66645E]">atau isi data</span>
-                          <div className="flex-1 border-t border-[#E5E2DC]" />
-                        </div>
+                      <div className="my-auto py-4">
+                        {renderRegisterForm('reg-desktop')}
                       </div>
 
-                      {renderRegisterForm('reg-desktop', true)}
+                      <p className="text-center text-body-sm text-[#66645E]">
+                        Sudah punya akun?{' '}
+                        <button
+                          type="button"
+                          onClick={() => switchAuthMode('login')}
+                          className="font-semibold text-[#F55814] hover:underline"
+                        >
+                          Masuk di sini
+                        </button>
+                      </p>
                     </div>
                   </div>
                 </div>

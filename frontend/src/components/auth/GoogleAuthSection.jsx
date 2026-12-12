@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { ChevronRight, UserCheck, UserPlus } from 'lucide-react';
 import { USE_MOCK } from '@/services/api';
@@ -62,7 +62,6 @@ export function GoogleAuthSection({
   const { loginWithGoogleMock } = useAuth();
   const { showToast } = useJarvis();
   const navigate = useNavigate();
-  const location = useLocation();
 
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [loadingScenario, setLoadingScenario] = React.useState('');
@@ -72,17 +71,10 @@ export function GoogleAuthSection({
       if (result?.needsOnboarding) {
         return;
       }
-      if (
-        location.pathname === '/register' &&
-        (result?.authStatus === 'existing_google' || result?.authStatus === 'linked')
-      ) {
-        showToast('Akun Google sudah terdaftar, langsung masuk ke toko Anda.', 'neutral');
-      } else {
-        showToast('Berhasil masuk dengan akun Google.', 'success');
-      }
+      showToast('Berhasil masuk dengan akun Google.', 'success');
       navigate('/', { replace: true });
     },
-    [location.pathname, navigate, showToast],
+    [navigate, showToast],
   );
 
   const handleSelectScenario = async (scenario) => {
@@ -144,7 +136,7 @@ export function GoogleAuthSection({
             theme="outline"
             size="large"
             width="360"
-            text={location.pathname === '/register' ? 'signup_with' : 'signin_with'}
+            text="continue_with"
             locale="id"
           />
         </div>
@@ -192,8 +184,7 @@ export function GoogleAuthSection({
           <DialogHeader>
             <DialogTitle>Pilih Simulasi Akun Google</DialogTitle>
             <DialogDescription>
-              Mode lokal aktif. Pilih salah satu akun contoh untuk menguji alur login langsung atau
-              onboarding toko baru.
+              Mode lokal aktif. Pilih akun untuk masuk langsung atau lanjut membuat profil warung baru.
             </DialogDescription>
           </DialogHeader>
 
