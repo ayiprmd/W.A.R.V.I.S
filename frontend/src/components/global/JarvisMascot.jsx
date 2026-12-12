@@ -250,28 +250,4 @@ export function JarvisMascot({
   );
 }
 
-/**
- * Komponen Loader Pendamping dengan Maskot Bebek W.A.R.V.I.S state loading.
- * Menggantikan spinner polos pada inisialisasi sesi, muat halaman, dan persiapan mode demo.
- */
-export function JarvisLoader({
-  label = 'Memuat data warung...',
-  size = 'md',
-  className,
-}) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={cn(
-        'flex flex-col items-center justify-center gap-3 px-4 text-center text-foreground',
-        className,
-      )}
-    >
-      <JarvisMascot variant="loading" size={size} showBackdrop />
-      {label ? <p className="text-body-sm font-medium text-muted-foreground">{label}</p> : null}
-    </div>
-  );
-}
-
 export default JarvisMascot;

@@ -19,7 +19,8 @@ import {
 } from '@/components/ui/sheet';
 import { GoogleAuthSection } from '@/components/auth/GoogleAuthSection';
 import { OnboardingModal } from '@/components/auth/OnboardingModal';
-import { JarvisLoader, JarvisMascot } from '@/components/global/JarvisMascot';
+import { JarvisMascot } from '@/components/global/JarvisMascot';
+import { AppShellSkeleton } from '@/components/ui/PageSkeleton';
 
 const PROMO_SLIDES = [
   {
@@ -1101,11 +1102,9 @@ export function LoginPage({ initialMode }) {
         </div>
       </main>
 
-      {/* Overlay Loading saat Menyiapkan Mode Demo */}
+      {/* Overlay Loading Skeleton saat Menyiapkan Mode Demo */}
       {isEnteringDemo ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
-          <JarvisLoader label="Menyiapkan data contoh warung..." size="md" />
-        </div>
+        <AppShellSkeleton overlay label="Menyiapkan data contoh warung" />
       ) : null}
 
       {/* Sheet Lupa Kata Sandi */}

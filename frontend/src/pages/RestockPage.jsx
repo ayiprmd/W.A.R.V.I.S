@@ -564,9 +564,9 @@ export function RestockPage() {
               {[1, 2].map((i) => (
                 <Card key={i}>
                   <CardContent className="space-y-2.5 p-4">
-                    <div className="h-5 w-48 animate-pulse rounded bg-muted" />
-                    <div className="h-4 w-64 animate-pulse rounded bg-muted" />
-                    <div className="h-12 w-full animate-pulse rounded bg-muted" />
+                    <div className="h-5 w-48 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-4 w-64 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-12 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
                   </CardContent>
                 </Card>
               ))}
@@ -939,9 +939,9 @@ export function RestockPage() {
               {[1, 2].map((i) => (
                 <Card key={i}>
                   <CardContent className="space-y-2.5 p-4">
-                    <div className="h-4 w-36 animate-pulse rounded bg-muted" />
-                    <div className="h-5 w-56 animate-pulse rounded bg-muted" />
-                    <div className="h-12 w-full animate-pulse rounded bg-muted" />
+                    <div className="h-4 w-36 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-5 w-56 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-12 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
                   </CardContent>
                 </Card>
               ))}

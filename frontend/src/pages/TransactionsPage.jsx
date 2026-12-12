@@ -780,9 +780,9 @@ export function TransactionsPage() {
               {[1, 2, 3].map((item) => (
                 <Card key={item}>
                   <CardContent className="space-y-2.5 p-4">
-                    <div className="h-4 w-36 animate-pulse rounded bg-muted" />
-                    <div className="h-5 w-3/4 animate-pulse rounded bg-muted" />
-                    <div className="h-4 w-28 animate-pulse rounded bg-muted" />
+                    <div className="h-4 w-36 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-5 w-3/4 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-4 w-28 animate-pulse rounded bg-muted motion-reduce:animate-none" />
                   </CardContent>
                 </Card>
               ))}
@@ -991,9 +991,9 @@ export function TransactionsPage() {
               {[1, 2].map((item) => (
                 <Card key={item}>
                   <CardContent className="space-y-2.5 p-4">
-                    <div className="h-5 w-40 animate-pulse rounded bg-muted" />
-                    <div className="h-6 w-32 animate-pulse rounded bg-muted" />
-                    <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+                    <div className="h-5 w-40 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-6 w-32 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <div className="h-4 w-3/4 animate-pulse rounded bg-muted motion-reduce:animate-none" />
                   </CardContent>
                 </Card>
               ))}

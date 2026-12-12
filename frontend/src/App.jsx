@@ -6,7 +6,7 @@ import { useJarvis } from '@/context/JarvisContext';
 import { authService } from '@/services/api';
 import { AppShell } from '@/components/global/AppShell';
 import { GlobalToast } from '@/components/global/GlobalToast';
-import { JarvisLoader } from '@/components/global/JarvisMascot';
+import { AppShellSkeleton, PageContentSkeleton } from '@/components/ui/PageSkeleton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
@@ -185,11 +185,7 @@ function ResetPasswordPage() {
 }
 
 function AuthLoadingScreen() {
-  return (
-    <div className="flex min-h-dvh items-center justify-center bg-background">
-      <JarvisLoader label="Memuat sesi warung..." size="md" />
-    </div>
-  );
+  return <AppShellSkeleton label="Memuat sesi warung" />;
 }
 
 function ProtectedRoute() {
@@ -204,11 +200,7 @@ function ProtectedRoute() {
   return (
     <AppShell>
       <React.Suspense
-        fallback={
-          <div className="flex min-h-[45vh] items-center justify-center">
-            <JarvisLoader label="Memuat data warung..." size="md" />
-          </div>
-        }
+        fallback={<PageContentSkeleton label="Memuat halaman warung" />}
       >
         <Outlet />
       </React.Suspense>
