@@ -10,9 +10,10 @@ import { AppShellSkeleton, PageContentSkeleton } from '@/components/ui/PageSkele
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
-import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { HomePage } from '@/pages/HomePage';
+
+const LandingPage = React.lazy(() => import('@/pages/LandingPage'));
 
 const ProductsPage = React.lazy(() =>
   import('@/pages/ProductsPage').then((mod) => ({ default: mod.ProductsPage })),
@@ -189,6 +190,17 @@ function AuthLoadingScreen() {
   return <AppShellSkeleton label="Memuat sesi warung" />;
 }
 
+function LandingLoadingScreen() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat halaman utama"
+      className="min-h-dvh bg-[#FBFAF6]"
+    />
+  );
+}
+
 function ProtectedRoute() {
   const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
@@ -196,7 +208,11 @@ function ProtectedRoute() {
   if (isLoading) return <AuthLoadingScreen />;
   if (!isAuthenticated) {
     if (location.pathname === '/') {
-      return <LandingPage />;
+      return (
+        <React.Suspense fallback={<LandingLoadingScreen />}>
+          <LandingPage />
+        </React.Suspense>
+      );
     }
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
@@ -229,7 +245,14 @@ export function App() {
       <GlobalToast />
       <Routes>
         {/* Rute Landing Publik (selalu dapat diakses saat guest maupun sudah login) */}
-        <Route path="/landing" element={<LandingPage />} />
+        <Route
+          path="/landing"
+          element={
+            <React.Suspense fallback={<LandingLoadingScreen />}>
+              <LandingPage />
+            </React.Suspense>
+          }
+        />
 
         {/* Rute Publik / Auth (Halaman 1) */}
         <Route element={<PublicAuthRoute />}>

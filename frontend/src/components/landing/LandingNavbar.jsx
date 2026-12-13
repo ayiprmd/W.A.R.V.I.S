@@ -9,7 +9,14 @@ const NAV_LINKS = [
   { href: '#faq', label: 'FAQ' },
 ];
 
-export function LandingNavbar() {
+export function LandingNavbar({ onNavigateAnchor }) {
+  const handleAnchorClick = (event, href) => {
+    if (typeof onNavigateAnchor === 'function') {
+      event.preventDefault();
+      onNavigateAnchor(href);
+    }
+  };
+
   return (
     <header className="sticky top-3 z-40 px-4 sm:top-4">
       <nav
@@ -18,6 +25,7 @@ export function LandingNavbar() {
       >
         <a
           href="#top"
+          onClick={(event) => handleAnchorClick(event, '#top')}
           className="flex min-w-0 items-center gap-2 rounded-full pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
         >
           <JarvisMascot variant="idle" size="xs" />
@@ -36,6 +44,7 @@ export function LandingNavbar() {
             <a
               key={link.href}
               href={link.href}
+              onClick={(event) => handleAnchorClick(event, link.href)}
               className="rounded-full px-1 py-1 text-sm font-medium text-[#66645E] transition-colors duration-150 hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
             >
               {link.label}

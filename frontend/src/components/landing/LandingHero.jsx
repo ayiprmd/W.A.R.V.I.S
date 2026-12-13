@@ -1,9 +1,15 @@
 import * as React from 'react';
 import { HeroMockupTilt } from '@/components/landing/HeroMockupTilt';
 import { RoughUnderline } from '@/components/landing/RoughUnderline';
+import { SplitWords } from '@/components/landing/SplitWords';
 
-export function LandingHero({ onStartDemo, isEnteringDemo = false }) {
+export function LandingHero({ onStartDemo, isEnteringDemo = false, onNavigateAnchor }) {
   const handleScrollToHowItWorks = (event) => {
+    if (typeof onNavigateAnchor === 'function') {
+      event.preventDefault();
+      onNavigateAnchor('#cara-kerja');
+      return;
+    }
     const target = document.getElementById('cara-kerja');
     if (!target) return;
     event.preventDefault();
@@ -26,7 +32,11 @@ export function LandingHero({ onStartDemo, isEnteringDemo = false }) {
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Kolom Kiri: Judul, Deskripsi & 2 Tombol Sejajar */}
           <div className="text-left lg:col-span-6">
-            <h1 className="font-editorial text-[36px] leading-[1.12] font-normal tracking-[-0.02em] text-[#202022] sm:text-5xl lg:text-[52px] xl:text-[56px]">
+            <SplitWords
+              as="h1"
+              data-hero-title
+              className="font-editorial text-[36px] leading-[1.12] font-normal tracking-[-0.02em] text-[#202022] sm:text-5xl lg:text-[52px] xl:text-[56px]"
+            >
               Catat penjualan &amp; cek stok, cukup ngomong ke{' '}
               <RoughUnderline
                 variant="underline"
@@ -34,20 +44,26 @@ export function LandingHero({ onStartDemo, isEnteringDemo = false }) {
               >
                 W.A.R.V.I.S.
               </RoughUnderline>
-            </h1>
+            </SplitWords>
 
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-[#66645E] sm:text-lg">
+            <p
+              data-hero-reveal
+              className="mt-6 max-w-xl text-base leading-relaxed text-[#66645E] sm:text-lg"
+            >
               Kelola kasir, kasbon, dan stok barang warung lewat perintah suara.{' '}
               <strong className="font-semibold text-[#202022]">
                 Tanpa ribet mengetik, catatan langsung tersusun otomatis.
               </strong>
             </p>
 
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#66645E]">
+            <p
+              data-hero-reveal
+              className="mt-3 max-w-xl text-sm leading-relaxed text-[#66645E]"
+            >
               Dirancang untuk warung kelontong, toko sembako, dan usaha harian di Indonesia.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div data-hero-reveal className="mt-8 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={onStartDemo}
@@ -69,7 +85,9 @@ export function LandingHero({ onStartDemo, isEnteringDemo = false }) {
 
           {/* Kolom Kanan: Mockup iPhone 3D Tilt (Khusus Desktop >= 1024px) */}
           <div className="hidden items-center justify-center lg:col-span-6 lg:flex">
-            <HeroMockupTilt />
+            <div data-hero-mockup className="flex w-full items-center justify-center">
+              <HeroMockupTilt />
+            </div>
           </div>
         </div>
       </div>

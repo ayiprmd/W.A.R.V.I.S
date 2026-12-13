@@ -13,14 +13,27 @@ import {
   Store,
   Truck,
 } from 'lucide-react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { LandingHero } from '@/components/landing/LandingHero';
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
+import { HowItWorksRoadmap } from '@/components/landing/HowItWorksRoadmap';
 import { RoughUnderline } from '@/components/landing/RoughUnderline';
+import { SplitWords } from '@/components/landing/SplitWords';
+import { useLandingLenis } from '@/components/landing/useLandingLenis';
 import { Badge } from '@/components/ui/badge';
 import { AppShellSkeleton } from '@/components/ui/PageSkeleton';
 import { cn } from '@/lib/utils';
+
+gsap.registerPlugin(ScrollTrigger);
+
+const LIGHT_CARD_HOVER_CLASS =
+  'transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-[#D5D0C7] hover:shadow-[0_12px_28px_rgba(32,32,34,0.07)] motion-reduce:transition-none motion-reduce:hover:translate-y-0';
+
+const DARK_CARD_HOVER_CLASS =
+  'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(32,32,34,0.22)] motion-reduce:transition-none motion-reduce:hover:translate-y-0';
 
 const BUSINESS_TYPES = [
   { label: 'Warung Kelontong', icon: Store },
@@ -149,8 +162,126 @@ export function LandingPage() {
   const { loginDemoMode } = useAuth();
   const { bumpDataVersion, showToast } = useJarvis();
 
+  const pageRef = React.useRef(null);
+  const { scrollToAnchor } = useLandingLenis();
+
   const [isEnteringDemo, setIsEnteringDemo] = React.useState(false);
   const [openFaqId, setOpenFaqId] = React.useState(null);
+
+  React.useLayoutEffect(() => {
+    const ctx = gsap.context(() => {
+      const mm = gsap.matchMedia();
+
+      mm.add(
+        '(prefers-reduced-motion: no-preference)',
+        () => {
+          // 1. Hero entrance (jalan langsung saat mount tanpa menunggu scroll)
+          const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
+          heroTl.from('[data-hero-title] .reveal-word', {
+            yPercent: 105,
+            opacity: 0,
+            duration: 0.65,
+            stagger: 0.045,
+            ease: 'power3.out',
+            clearProps: 'transform,willChange',
+          });
+
+          heroTl.from(
+            '[data-hero-reveal]',
+            {
+              y: 16,
+              opacity: 0,
+              duration: 0.55,
+              stagger: 0.08,
+              ease: 'power3.out',
+              clearProps: 'transform',
+            },
+            '-=0.35',
+          );
+
+          heroTl.from(
+            '[data-hero-mockup]',
+            {
+              y: 20,
+              opacity: 0,
+              duration: 0.7,
+              ease: 'power3.out',
+              clearProps: 'transform',
+            },
+            '-=0.45',
+          );
+
+          // 2. Judul seksi di bawah Hero (reveal per kata saat di-scroll)
+          gsap.utils.toArray('[data-scroll-heading]').forEach((heading) => {
+            const words = heading.querySelectorAll('.reveal-word');
+            if (!words.length) return;
+            gsap.from(words, {
+              yPercent: 105,
+              opacity: 0,
+              duration: 0.65,
+              stagger: 0.05,
+              ease: 'power3.out',
+              clearProps: 'transform,willChange',
+              scrollTrigger: {
+                trigger: heading,
+                start: 'top 85%',
+                once: true,
+              },
+            });
+          });
+
+          // 3. Stagger reveal kelompok kartu (matikan CSS transition selama tween agar tidak bentrok dengan Tailwind hover)
+          gsap.utils.toArray('[data-reveal-group]').forEach((group) => {
+            const items = group.querySelectorAll('[data-reveal-item]');
+            if (!items.length) return;
+            gsap.set(items, { transition: 'none' });
+            gsap.from(items, {
+              y: 24,
+              opacity: 0,
+              duration: 0.6,
+              stagger: 0.08,
+              ease: 'power2.out',
+              clearProps: 'transform,transition',
+              scrollTrigger: {
+                trigger: group,
+                start: 'top 82%',
+                once: true,
+              },
+            });
+          });
+
+          // 4. Reveal kontainer tunggal (kartu Keamanan, wadah FAQ Accordion, dan CTA Penutup)
+          gsap.utils.toArray('[data-reveal-single]').forEach((el) => {
+            gsap.from(el, {
+              y: 24,
+              opacity: 0,
+              duration: 0.6,
+              ease: 'power2.out',
+              clearProps: 'transform',
+              scrollTrigger: {
+                trigger: el,
+                start: 'top 82%',
+                once: true,
+              },
+            });
+          });
+        },
+        pageRef,
+      );
+    }, pageRef);
+
+    return () => {
+      ctx.revert();
+    };
+  }, []);
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      ScrollTrigger.refresh();
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [openFaqId]);
 
   const handleStartDemo = async () => {
     if (isEnteringDemo) return;
@@ -171,13 +302,17 @@ export function LandingPage() {
   };
 
   return (
-    <div className="min-h-dvh overflow-x-clip bg-[#FBFAF6] text-[#202022]">
+    <div ref={pageRef} className="min-h-dvh overflow-x-clip bg-[#FBFAF6] text-[#202022]">
       {/* Bagian 1: Floating Pill Top Navbar */}
-      <LandingNavbar />
+      <LandingNavbar onNavigateAnchor={scrollToAnchor} />
 
       <main>
         {/* Bagian 2: Hero Section */}
-        <LandingHero onStartDemo={handleStartDemo} isEnteringDemo={isEnteringDemo} />
+        <LandingHero
+          onStartDemo={handleStartDemo}
+          isEnteringDemo={isEnteringDemo}
+          onNavigateAnchor={scrollToAnchor}
+        />
 
         {/* Bagian 3: Strip Jenis Usaha */}
         <section
@@ -188,13 +323,20 @@ export function LandingPage() {
             <p className="text-center text-xs font-medium text-[#66645E] sm:text-sm">
               Dirancang khusus untuk operasional harian usaha mikro di Indonesia
             </p>
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div
+              data-reveal-group
+              className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
+            >
               {BUSINESS_TYPES.map((item) => {
                 const Icon = item.icon;
                 return (
                   <div
                     key={item.label}
-                    className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E5E2DC]/80 bg-[#FFFFFF] px-3 py-2.5 text-center"
+                    data-reveal-item
+                    className={cn(
+                      'flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E5E2DC]/80 bg-[#FFFFFF] px-3 py-2.5 text-center',
+                      LIGHT_CARD_HOVER_CLASS,
+                    )}
                   >
                     <Icon className="h-4 w-4 shrink-0 text-[#66645E]" aria-hidden="true" />
                     <span className="truncate text-xs font-medium text-[#202022]">
@@ -211,7 +353,11 @@ export function LandingPage() {
         <section id="fitur" className="scroll-mt-24 py-14 sm:py-20">
           <div className="mx-auto max-w-5xl px-4">
             <div className="mx-auto max-w-2xl text-center">
-              <h2 className="font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl">
+              <SplitWords
+                as="h2"
+                data-scroll-heading
+                className="font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl"
+              >
                 Semua catatan warung beres dalam{' '}
                 <RoughUnderline
                   variant="highlight"
@@ -219,16 +365,22 @@ export function LandingPage() {
                 >
                   satu suara
                 </RoughUnderline>
-              </h2>
+              </SplitWords>
               <p className="mt-3 text-sm leading-relaxed text-[#66645E] sm:text-base">
                 Dari penjualan tunai, buku kasbon, sampai pantau stok menipis tersusun rapi di
                 satu tempat.
               </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div data-reveal-group className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
               {/* Kartu 1: Hero Gelap Matte Charcoal */}
-              <div className="flex flex-col justify-between gap-5 rounded-2xl border border-[#202022] bg-[#202022] p-6 text-white">
+              <div
+                data-reveal-item
+                className={cn(
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#202022] bg-[#202022] p-6 text-white',
+                  DARK_CARD_HOVER_CLASS,
+                )}
+              >
                 <div className="space-y-2">
                   <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-[#FFE2D2]">
                     Ringkasan Otomatis
@@ -258,7 +410,13 @@ export function LandingPage() {
               </div>
 
               {/* Kartu 2: Kasbon Tercatat Rapi */}
-              <div className="flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6">
+              <div
+                data-reveal-item
+                className={cn(
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6',
+                  LIGHT_CARD_HOVER_CLASS,
+                )}
+              >
                 <div className="space-y-2">
                   <h3 className="text-lg font-semibold text-[#202022]">Kasbon Tercatat Rapi</h3>
                   <p className="text-sm leading-relaxed text-[#66645E]">
@@ -280,7 +438,13 @@ export function LandingPage() {
               </div>
 
               {/* Kartu 3: Peringatan Stok Menipis */}
-              <div className="flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6">
+              <div
+                data-reveal-item
+                className={cn(
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6',
+                  LIGHT_CARD_HOVER_CLASS,
+                )}
+              >
                 <div className="space-y-2">
                   <h3 className="text-lg font-semibold text-[#202022]">
                     Peringatan Stok Menipis
@@ -305,7 +469,13 @@ export function LandingPage() {
               </div>
 
               {/* Kartu 4: Draf Pesanan Supplier via WA */}
-              <div className="flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6">
+              <div
+                data-reveal-item
+                className={cn(
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6',
+                  LIGHT_CARD_HOVER_CLASS,
+                )}
+              >
                 <div className="space-y-2">
                   <h3 className="text-lg font-semibold text-[#202022]">
                     Draf Pesanan Supplier via WA
@@ -337,33 +507,25 @@ export function LandingPage() {
         <section id="cara-kerja" className="scroll-mt-24 py-14 sm:py-20">
           <div className="mx-auto max-w-5xl px-4">
             <div className="mx-auto max-w-2xl text-center">
-              <h2 className="font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl">
+              <SplitWords
+                as="h2"
+                data-scroll-heading
+                className="font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl"
+              >
                 Tiga langkah ringan dari suara jadi laporan
-              </h2>
+              </SplitWords>
               <p className="mt-3 text-sm leading-relaxed text-[#66645E] sm:text-base">
                 Tetap cepat saat melayani pembeli, tetap aman karena kontrol akhir ada di tangan
                 pemilik warung.
               </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
-              {WORKFLOW_STEPS.map((step) => (
-                <div
-                  key={step.number}
-                  className="flex flex-col gap-3 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6"
-                >
-                  <span className="font-mono text-sm font-semibold text-[#F55814] tabular-nums">
-                    {step.number}
-                  </span>
-                  <h3 className="text-base font-semibold text-[#202022]">{step.title}</h3>
-                  <p className="text-sm leading-relaxed text-[#66645E]">{step.description}</p>
-                </div>
-              ))}
-            </div>
+            <HowItWorksRoadmap steps={WORKFLOW_STEPS} />
 
             <div
               id="keamanan"
-              className="mt-6 scroll-mt-24 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-5 sm:p-6"
+              data-reveal-single
+              className="mt-12 scroll-mt-24 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-5 sm:mt-16 sm:p-6"
             >
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {GUARDRAIL_ITEMS.map((item) => {
@@ -391,15 +553,22 @@ export function LandingPage() {
         <section id="faq" className="scroll-mt-24 py-14 sm:py-20">
           <div className="mx-auto max-w-3xl px-4">
             <div className="text-center">
-              <h2 className="font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl">
+              <SplitWords
+                as="h2"
+                data-scroll-heading
+                className="font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl"
+              >
                 Pertanyaan yang sering ditanyakan
-              </h2>
+              </SplitWords>
               <p className="mt-3 text-sm text-[#66645E] sm:text-base">
                 Ringkas dan jelas sebelum mencoba langsung di warung Anda.
               </p>
             </div>
 
-            <div className="mt-8 divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF]">
+            <div
+              data-reveal-single
+              className="mt-8 divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF]"
+            >
               {FAQ_ITEMS.map((item) => (
                 <FaqAccordionItem
                   key={item.id}
@@ -412,10 +581,17 @@ export function LandingPage() {
           </div>
 
           <div className="mx-auto mt-14 max-w-5xl px-4 sm:mt-20">
-            <div className="landing-cta-atmosphere rounded-3xl border border-[#E5E2DC] px-6 py-12 text-center sm:px-10 sm:py-16">
-              <h2 className="mx-auto max-w-2xl font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl">
+            <div
+              data-reveal-single
+              className="landing-cta-atmosphere rounded-3xl border border-[#E5E2DC] px-6 py-12 text-center sm:px-10 sm:py-16"
+            >
+              <SplitWords
+                as="h2"
+                data-scroll-heading
+                className="mx-auto max-w-2xl font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl"
+              >
                 Siap bereskan catatan warung hari ini?
-              </h2>
+              </SplitWords>
               <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#66645E] sm:text-base">
                 Buka akun toko baru dalam hitungan menit, atau masuk ke warung Anda sekarang.
               </p>
@@ -451,10 +627,24 @@ export function LandingPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-[#66645E]">
-            <a href="#fitur" className="hover:text-[#202022]">
+            <a
+              href="#fitur"
+              onClick={(event) => {
+                event.preventDefault();
+                scrollToAnchor('#fitur');
+              }}
+              className="hover:text-[#202022]"
+            >
               Fitur
             </a>
-            <a href="#cara-kerja" className="hover:text-[#202022]">
+            <a
+              href="#cara-kerja"
+              onClick={(event) => {
+                event.preventDefault();
+                scrollToAnchor('#cara-kerja');
+              }}
+              className="hover:text-[#202022]"
+            >
               Cara Kerja
             </a>
             <Link to="/login" className="hover:text-[#202022]">
