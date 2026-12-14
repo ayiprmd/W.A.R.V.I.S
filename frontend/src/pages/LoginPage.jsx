@@ -52,6 +52,143 @@ const PROMO_SLIDES = [
 
 const EXTENDED_SLIDES = [...PROMO_SLIDES, PROMO_SLIDES[0]];
 
+// == Helper Matematika Kurva Organic Morphing Blob (Normalized objectBoundingBox 0..1) ==
+const BLOB_MORPH_DURATION_MS = 940;
+
+// Titik kontrol kurva organik saat blob berada di sisi KIRI (mode Login: tepi kanan bergelombang)
+const LEFT_FLUSH_EDGE = {
+  xTop: -0.04,
+  c1x: -0.04,
+  c2x: -0.04,
+  xMid: -0.04,
+  c4x: -0.04,
+  xBot: -0.04,
+};
+
+const LOGIN_RIGHT_WAVE = {
+  xTop: 0.43,
+  c1x: 0.47,
+  c2x: 0.585,
+  xMid: 0.515,
+  c4x: 0.445,
+  xBot: 0.495,
+};
+
+// Titik kontrol kurva organik saat blob berada di sisi KANAN (mode Register: cermin horizontal)
+const REGISTER_LEFT_WAVE = {
+  xTop: 1 - LOGIN_RIGHT_WAVE.xTop,
+  c1x: 1 - LOGIN_RIGHT_WAVE.c1x,
+  c2x: 1 - LOGIN_RIGHT_WAVE.c2x,
+  xMid: 1 - LOGIN_RIGHT_WAVE.xMid,
+  c4x: 1 - LOGIN_RIGHT_WAVE.c4x,
+  xBot: 1 - LOGIN_RIGHT_WAVE.xBot,
+};
+
+const RIGHT_FLUSH_EDGE = {
+  xTop: 1.04,
+  c1x: 1.04,
+  c2x: 1.04,
+  xMid: 1.04,
+  c4x: 1.04,
+  xBot: 1.04,
+};
+
+function clamp01(v) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function easeInOutQuart(t) {
+  return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+}
+
+function interpolateEdge(edgeA, edgeB, t, bellyOffset = 0, rimOffset = 0) {
+  const xTop = lerp(edgeA.xTop, edgeB.xTop, t) + rimOffset + bellyOffset * 0.22;
+  const c1x = lerp(edgeA.c1x, edgeB.c1x, t) + rimOffset + bellyOffset * 0.65;
+  const c2x = lerp(edgeA.c2x, edgeB.c2x, t) + rimOffset + bellyOffset * 1.05;
+  const xMid = lerp(edgeA.xMid, edgeB.xMid, t) + rimOffset + bellyOffset * 0.92;
+  // Jaga kontinuitas tangen C1 pada titik belok tengah (y = 0.52) agar lekukan selalu organik halus
+  const c3x = 2 * xMid - c2x;
+  const c4x = lerp(edgeA.c4x, edgeB.c4x, t) + rimOffset + bellyOffset * 0.55;
+  const xBot = lerp(edgeA.xBot, edgeB.xBot, t) + rimOffset + bellyOffset * 0.25;
+
+  return { xTop, c1x, c2x, xMid, c3x, c4x, xBot };
+}
+
+function formatEdgeToClosedBlobPath(L, R) {
+  const f = (n) => n.toFixed(4);
+  return [
+    `M ${f(L.xTop)} -0.02`,
+    `C ${f(L.c1x)} 0.16, ${f(L.c2x)} 0.34, ${f(L.xMid)} 0.52`,
+    `C ${f(L.c3x)} 0.70, ${f(L.c4x)} 0.86, ${f(L.xBot)} 1.02`,
+    `L ${f(R.xBot)} 1.02`,
+    `C ${f(R.c4x)} 0.86, ${f(R.c3x)} 0.70, ${f(R.xMid)} 0.52`,
+    `C ${f(R.c2x)} 0.34, ${f(R.c1x)} 0.16, ${f(R.xTop)} -0.02`,
+    'Z',
+  ].join(' ');
+}
+
+/**
+ * Menghasilkan path SVG tertutup untuk efek liquid/organic blob morphing antara sisi Kiri (u=0)
+ * dan sisi Kanan (u=1). Saat bergerak, tepi depan meluncur lebih dulu sementara tepi belakang
+ * meregang kental (efek melt) sebelum menyatu halus di sisi seberang.
+ */
+function buildMorphingBlobPath(fromU, toU, rawProgress, isTrail = false) {
+  const p = isTrail ? clamp01((rawProgress - 0.075) / 0.925) : clamp01(rawProgress);
+
+  // Kondisi diam (awal atau selesai transisi)
+  if (p >= 0.999 || Math.abs(toU - fromU) < 0.001) {
+    const settledRight = toU >= 0.5;
+    if (!settledRight) {
+      const L = interpolateEdge(LEFT_FLUSH_EDGE, LEFT_FLUSH_EDGE, 1);
+      const R = interpolateEdge(LOGIN_RIGHT_WAVE, LOGIN_RIGHT_WAVE, 1, 0, isTrail ? 0.016 : 0);
+      return formatEdgeToClosedBlobPath(L, R);
+    }
+    const L = interpolateEdge(REGISTER_LEFT_WAVE, REGISTER_LEFT_WAVE, 1, 0, isTrail ? -0.016 : 0);
+    const R = interpolateEdge(RIGHT_FLUSH_EDGE, RIGHT_FLUSH_EDGE, 1);
+    return formatEdgeToClosedBlobPath(L, R);
+  }
+
+  const movingRight = toU > fromU;
+
+  if (movingRight) {
+    // Login (Kiri) -> Register (Kanan): kedua tepi berakselerasi lembut dari kecepatan 0 (tanpa hentakan awal)
+    const pLead = easeInOutCubic(clamp01(p / 0.84));
+    const pTrail = easeInOutQuart(clamp01((p - 0.14) / 0.86));
+    const tLead = lerp(fromU, toU, pLead);
+    const tTrail = lerp(fromU, toU, pTrail);
+    const leadSurge = Math.sin(Math.PI * pLead) * 0.115;
+    const trailViscous = -Math.sin(Math.PI * pTrail) * 0.085;
+    const rimL = isTrail ? lerp(0, -0.016, tTrail) : 0;
+    const rimR = isTrail ? lerp(0.016, 0, tLead) : 0;
+
+    const L = interpolateEdge(LEFT_FLUSH_EDGE, REGISTER_LEFT_WAVE, tTrail, trailViscous, rimL);
+    const R = interpolateEdge(LOGIN_RIGHT_WAVE, RIGHT_FLUSH_EDGE, tLead, leadSurge, rimR);
+    return formatEdgeToClosedBlobPath(L, R);
+  }
+
+  // Register (Kanan) -> Login (Kiri): cermin simetris dengan akselerasi & deselerasi lembut
+  const pLead = easeInOutCubic(clamp01(p / 0.84));
+  const pTrail = easeInOutQuart(clamp01((p - 0.14) / 0.86));
+  const tLead = lerp(1 - fromU, 1 - toU, pLead);
+  const tTrail = lerp(1 - fromU, 1 - toU, pTrail);
+  const leadSurge = -Math.sin(Math.PI * pLead) * 0.115;
+  const trailViscous = Math.sin(Math.PI * pTrail) * 0.085;
+  const rimL = isTrail ? lerp(-0.016, 0, tLead) : 0;
+  const rimR = isTrail ? lerp(0, 0.016, tTrail) : 0;
+
+  const L = interpolateEdge(REGISTER_LEFT_WAVE, LEFT_FLUSH_EDGE, tLead, leadSurge, rimL);
+  const R = interpolateEdge(RIGHT_FLUSH_EDGE, LOGIN_RIGHT_WAVE, tTrail, trailViscous, rimR);
+  return formatEdgeToClosedBlobPath(L, R);
+}
+
 function MiniDuckIcon({ className }) {
   return (
     <svg
@@ -89,6 +226,11 @@ export function LoginPage({ initialMode }) {
   const authMode = initialMode || routeMode;
   const isRegister = authMode === 'register';
 
+  // Refs animasi SVG clipPath Organic Blob Morphing (60fps tanpa re-render React)
+  const mainBlobPathRef = React.useRef(null);
+  const trailBlobPathRef = React.useRef(null);
+  const blobPosRef = React.useRef(isRegister ? 1 : 0);
+
   // State Login
   const [identifier, setIdentifier] = React.useState('');
   const [password, setPassword] = React.useState('');
@@ -125,6 +267,63 @@ export function LoginPage({ initialMode }) {
   const [forgotEmail, setForgotEmail] = React.useState('');
   const [forgotStatus, setForgotStatus] = React.useState('');
   const [forgotLoading, setForgotLoading] = React.useState(false);
+
+  // Animasi morphing liquid blob saat berpindah antara Login (0) dan Register (1) di Desktop
+  React.useEffect(() => {
+    const targetU = isRegister ? 1 : 0;
+    const startU = blobPosRef.current;
+
+    const applyPaths = (fromVal, toVal, progress) => {
+      if (mainBlobPathRef.current) {
+        mainBlobPathRef.current.setAttribute(
+          'd',
+          buildMorphingBlobPath(fromVal, toVal, progress, false),
+        );
+      }
+      if (trailBlobPathRef.current) {
+        trailBlobPathRef.current.setAttribute(
+          'd',
+          buildMorphingBlobPath(fromVal, toVal, progress, true),
+        );
+      }
+    };
+
+    if (Math.abs(targetU - startU) < 0.001) {
+      applyPaths(targetU, targetU, 1);
+      return undefined;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      blobPosRef.current = targetU;
+      applyPaths(targetU, targetU, 1);
+      return undefined;
+    }
+
+    let rafId = null;
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const rawT = clamp01(elapsed / BLOB_MORPH_DURATION_MS);
+      blobPosRef.current = lerp(startU, targetU, easeInOutCubic(rawT));
+      applyPaths(startU, targetU, rawT);
+
+      if (rawT < 1) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        blobPosRef.current = targetU;
+      }
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [isRegister]);
 
   React.useEffect(() => {
     if (isSliderPaused) return undefined;
@@ -287,10 +486,17 @@ export function LoginPage({ initialMode }) {
     needsOnboarding || loginSuccess ? 'happy' : isDuckTalking ? 'speaking' : 'idle';
   const anyBusy = isSubmitting || isRegSubmitting || isEnteringDemo;
 
+  const initialTargetU = isRegister ? 1 : 0;
+  const initialMainPath = buildMorphingBlobPath(initialTargetU, initialTargetU, 1, false);
+  const initialTrailPath = buildMorphingBlobPath(initialTargetU, initialTargetU, 1, true);
+
   const renderLoginForm = (isDesktopView = false) => (
     <form onSubmit={handleManualLogin} className="space-y-3.5" noValidate>
       <div className="space-y-1.5">
-        <Label htmlFor={isDesktopView ? 'login-identifier-desktop' : 'login-identifier-mobile'} className="lg:sr-only">
+        <Label
+          htmlFor={isDesktopView ? 'login-identifier-desktop' : 'login-identifier-mobile'}
+          className="lg:sr-only"
+        >
           Email atau Nomor HP
         </Label>
         <Input
@@ -306,7 +512,7 @@ export function LoginPage({ initialMode }) {
           error={Boolean(fieldErrors.identifier)}
           autoComplete="username"
           disabled={anyBusy}
-          className="h-12 rounded-xl"
+          className="h-12 rounded-xl bg-white"
         />
         {fieldErrors.identifier ? (
           <p role="alert" className="text-body-sm text-destructive">
@@ -316,7 +522,10 @@ export function LoginPage({ initialMode }) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={isDesktopView ? 'login-password-desktop' : 'login-password-mobile'} className="lg:sr-only">
+        <Label
+          htmlFor={isDesktopView ? 'login-password-desktop' : 'login-password-mobile'}
+          className="lg:sr-only"
+        >
           Kata Sandi
         </Label>
         <div className="relative">
@@ -333,7 +542,7 @@ export function LoginPage({ initialMode }) {
             error={Boolean(fieldErrors.password)}
             autoComplete="current-password"
             disabled={anyBusy}
-            className="h-12 rounded-xl pr-12"
+            className="h-12 rounded-xl bg-white pr-12"
           />
           <button
             type="button"
@@ -401,7 +610,7 @@ export function LoginPage({ initialMode }) {
   );
 
   const renderRegisterForm = (prefix = 'reg') => (
-    <form onSubmit={handleRegisterSubmit} className="space-y-3" noValidate>
+    <form onSubmit={handleRegisterSubmit} className="space-y-2.5" noValidate>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor={`${prefix}-owner`} className="text-caption text-[#66645E]">
@@ -594,81 +803,65 @@ export function LoginPage({ initialMode }) {
     </form>
   );
 
+  const pwaInstallBanner = canInstall ? (
+    <div className="mt-4 flex w-full max-w-[430px] items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-3.5 py-2.5">
+      <p className="truncate text-caption font-medium text-[#202022]">
+        Pasang aplikasi di layar utama
+      </p>
+      <Button
+        type="button"
+        variant="secondary"
+        size="compact"
+        onClick={async () => {
+          const accepted = await promptInstall();
+          if (accepted) showToast('Aplikasi dipasang ke layar utama.', 'success');
+        }}
+        className="shrink-0 rounded-lg"
+      >
+        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+        Pasang
+      </Button>
+    </div>
+  ) : null;
+
   return (
     <>
       <main className="min-h-dvh w-full bg-white text-foreground sm:flex sm:items-center sm:justify-center sm:bg-[#FBFAF6] sm:p-6 lg:block lg:bg-white lg:p-0">
+        {/* =====================================================================
+            1. TAMPILAN MOBILE & TABLET (< lg): Tetap Utuh & Bersih
+           ===================================================================== */}
         <div
           className={cn(
-            'flex min-h-dvh w-full flex-col justify-between bg-white',
+            'flex min-h-dvh w-full flex-col justify-between bg-white lg:hidden',
             'sm:min-h-[680px] sm:max-w-[420px] sm:overflow-hidden sm:rounded-[32px] sm:border sm:border-[#E5E2DC]',
-            'lg:grid lg:min-h-dvh lg:max-w-none lg:grid-cols-12 lg:rounded-none lg:border-0 lg:p-0',
           )}
         >
-          {/* =====================================================================
-              PANEL KIRI (Desktop Full 50%) / HERO ATAS (Mobile):
-              - Gradasi bersih Oranye -> Putih
-              - Desktop: slider slogan otomatis looping
-              - Mobile: header minimalis + headline singkat + maskot bebek polos
-             ===================================================================== */}
+          {/* Hero Atas Mobile */}
           <section
             aria-label="Visual W.A.R.V.I.S"
-            className={cn(
-              'relative flex flex-1 flex-col justify-between overflow-hidden px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-12',
-              'lg:col-span-6 lg:min-h-dvh lg:rounded-none lg:py-9 lg:pr-24 lg:pl-11 xl:pr-28 xl:pl-14',
-            )}
+            className="relative flex flex-1 flex-col justify-between overflow-hidden px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-12"
           >
             <div
               aria-hidden="true"
               className="login-hero-gradient pointer-events-none absolute inset-0 z-0"
             />
 
-            {/* Pemisah Gelombang Organik Oranye -> Putih (Desktop) agar tidak patah lurus */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 120 1000"
-              preserveAspectRatio="none"
-              className="pointer-events-none absolute inset-y-0 right-0 z-[5] hidden h-full w-24 lg:block xl:w-28"
-            >
-              <path
-                d="M 52 0 C 8 220, 88 440, 36 680 C 8 830, 50 935, 24 1000 L 120 1000 L 120 0 Z"
-                fill="rgba(255, 241, 235, 0.55)"
-              />
-              <path
-                d="M 76 0 C 32 230, 106 450, 54 700 C 26 845, 68 940, 44 1000 L 120 1000 L 120 0 Z"
-                fill="#FDFBF8"
-              />
-            </svg>
-
-            {/* Top Bar Minimalis */}
-            <header className="relative z-10 grid grid-cols-3 items-center lg:flex lg:items-center lg:justify-between">
-              <span className="justify-self-start text-body-sm font-semibold text-white/95 lg:hidden">
+            <header className="relative z-10 grid grid-cols-3 items-center">
+              <span className="justify-self-start text-body-sm font-semibold text-white/95">
                 ID
               </span>
-
-              <div className="hidden items-center gap-2.5 lg:flex">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 font-mono-code text-body-sm font-bold text-white backdrop-blur-2xs">
-                  W
-                </span>
-                <span className="text-[20px] font-bold tracking-tight text-white">
-                  W.A.R.V.I.S
-                </span>
-              </div>
-
-              <span className="text-center text-[20px] font-bold tracking-tight text-white lg:hidden">
+              <span className="text-center text-[20px] font-bold tracking-tight text-white">
                 W.A.R.V.I.S
               </span>
-
-              <div aria-hidden="true" className="lg:hidden" />
+              <div aria-hidden="true" />
             </header>
 
-            {/* Konten Tengah Mobile: Bebek di Kiri + Teks Otomatis Polos di Kanan (Tanpa Bubble, ala Desktop) */}
             <div
               className={cn(
-                'relative z-10 my-auto flex items-center gap-4 lg:hidden',
+                'relative z-10 my-auto flex items-center gap-4',
                 isRegister ? 'py-4' : 'py-8',
               )}
             >
-              {/* Maskot Bebek di Kiri menghadap teks di kanan */}
               <div className="relative shrink-0 translate-y-1.5">
                 <JarvisMascot
                   variant={mobileMascotVariant}
@@ -678,7 +871,6 @@ export function LoginPage({ initialMode }) {
                     isRegister ? 'h-20 w-20' : 'h-24 w-24 sm:h-[104px] sm:w-[104px]',
                   )}
                 />
-                {/* Lengkungan Gelombang Suara Putih sejajar tepat di depan paruh bebek */}
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 18 32"
@@ -705,7 +897,6 @@ export function LoginPage({ initialMode }) {
                 </svg>
               </div>
 
-              {/* Teks Slogan Otomatis Polos di Pinggir Kanan (Tanpa Bubble, Gaya Desktop) */}
               <div className="min-w-0 flex-1 overflow-hidden">
                 <div
                   onTransitionEnd={handleSlideTransitionEnd}
@@ -735,370 +926,435 @@ export function LoginPage({ initialMode }) {
                 </div>
               </div>
             </div>
-
-            {/* Carousel Slogan Otomatis Looping Desktop - Posisi Kiri Tengah Tanpa Bar Indikator */}
-            <div
-              onMouseEnter={() => setIsSliderPaused(true)}
-              onMouseLeave={() => setIsSliderPaused(false)}
-              className="relative z-10 my-auto hidden w-full max-w-[460px] pb-16 text-left lg:block"
-            >
-              <div className="w-full overflow-hidden">
-                <div
-                  onTransitionEnd={handleSlideTransitionEnd}
-                  style={{ transform: `translate3d(-${trackIndex * 100}%, 0, 0)` }}
-                  className={cn(
-                    'flex w-full',
-                    enableSlideTransition &&
-                      'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                  )}
-                >
-                  {EXTENDED_SLIDES.map((slide, idx) => (
-                    <div
-                      key={`${slide.titleLine1}-${idx}`}
-                      aria-hidden={idx !== trackIndex}
-                      className="w-full shrink-0 pr-3 select-none"
-                    >
-                      <p className="text-[34px] leading-[1.15] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] xl:text-[42px]">
-                        {slide.titleLine1}
-                        <br />
-                        {slide.titleLine2}
-                      </p>
-                      <p className="mt-3.5 max-w-[380px] text-[15px] leading-relaxed font-medium text-white/90 xl:text-[16px]">
-                        {slide.subtitle}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
           </section>
 
-          {/* =====================================================================
-              PANEL KANAN (Desktop) / SHEET PUTIH BAWAH (Mobile)
-             ===================================================================== */}
+          {/* Sheet Putih Bawah Mobile */}
           <section
-            aria-label="Autentikasi akun warung"
-            className={cn(
-              'relative z-20 -mt-6 flex flex-col rounded-t-[28px] bg-white px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(32,32,34,0.06)]',
-              'lg:col-span-6 lg:mt-0 lg:items-center lg:justify-center lg:rounded-none lg:bg-[#FDFBF8] lg:px-10 lg:py-8 lg:shadow-none',
-            )}
+            aria-label="Autentikasi akun warung mobile"
+            className="relative z-20 -mt-6 flex flex-col rounded-t-[28px] bg-white px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(32,32,34,0.06)]"
           >
-            {/* =========================================================
-                1. MOBILE (< lg): Tetap bersih, mendukung Login & Register
-               ========================================================= */}
-            <div className="w-full lg:hidden">
-              {isRegister ? (
-                <div className="animate-fade-in">
-                  <div className="mb-4 flex items-center justify-between">
+            {isRegister ? (
+              <div className="animate-fade-in">
+                <div className="mb-4 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => switchAuthMode('login')}
+                    className="inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Masuk
+                  </button>
+                  <span className="text-body-sm font-bold text-[#202022]">Daftar Toko</span>
+                </div>
+
+                {renderRegisterForm('reg-mobile')}
+
+                <p className="mt-4 text-center text-body-sm text-[#66645E]">
+                  Sudah punya akun?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchAuthMode('login')}
+                    className="font-semibold text-[#F55814] hover:underline"
+                  >
+                    Masuk di sini
+                  </button>
+                </p>
+              </div>
+            ) : !mobileEmailOpen ? (
+              <div className="flex flex-col gap-3">
+                <Button
+                  type="button"
+                  variant="default"
+                  loading={isEnteringDemo}
+                  disabled={isSubmitting || isRegSubmitting}
+                  onClick={handleDemoLogin}
+                  className="relative min-h-[52px] w-full rounded-2xl bg-[#202022] px-12 text-body font-semibold text-white hover:bg-[#363639]"
+                >
+                  {!isEnteringDemo ? (
+                    <span className="absolute left-4 inline-flex items-center justify-center text-white">
+                      <MiniDuckIcon />
+                    </span>
+                  ) : null}
+                  <span>Masuk Mode Demo</span>
+                </Button>
+
+                <GoogleAuthSection
+                  label="Lanjutkan dengan Google"
+                  disabled={anyBusy}
+                  iconPosition="left"
+                  buttonClassName="min-h-[52px] rounded-2xl border-[#E5E2DC] bg-white text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                />
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={anyBusy}
+                  onClick={() => setMobileEmailOpen(true)}
+                  className="relative min-h-[52px] w-full rounded-2xl border-[#E5E2DC] bg-white px-12 text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                >
+                  <span className="absolute left-4 inline-flex items-center justify-center text-[#202022]">
+                    <Mail className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span>Lanjutkan dengan Email</span>
+                </Button>
+
+                {submitError ? (
+                  <p role="alert" className="pt-1 text-center text-body-sm text-destructive">
+                    {submitError}
+                  </p>
+                ) : null}
+
+                <div className="mt-3 space-y-1.5 text-center">
+                  <p className="text-body-sm text-[#66645E]">
+                    Belum punya akun?{' '}
                     <button
                       type="button"
-                      onClick={() => switchAuthMode('login')}
-                      className="inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
-                    >
-                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                      Masuk
-                    </button>
-                    <span className="text-body-sm font-bold text-[#202022]">Daftar Toko</span>
-                  </div>
-
-                  {renderRegisterForm('reg-mobile')}
-
-                  <p className="mt-4 text-center text-body-sm text-[#66645E]">
-                    Sudah punya akun?{' '}
-                    <button
-                      type="button"
-                      onClick={() => switchAuthMode('login')}
+                      onClick={() => switchAuthMode('register')}
                       className="font-semibold text-[#F55814] hover:underline"
                     >
-                      Masuk di sini
+                      Daftar Toko
+                    </button>
+                  </p>
+                  <p className="text-caption text-[#66645E]/80">
+                    PIN Mode Demo: <span className="font-mono-code">123456</span>
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="animate-fade-in">
+                <div className="mb-4 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileEmailOpen(false);
+                      setSubmitError('');
+                    }}
+                    className="inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Kembali
+                  </button>
+                  <span className="text-body-sm font-semibold text-[#202022]">
+                    Masuk dengan Email
+                  </span>
+                </div>
+
+                {renderLoginForm(false)}
+              </div>
+            )}
+
+            {pwaInstallBanner}
+          </section>
+        </div>
+
+        {/* =====================================================================
+            2. TAMPILAN DESKTOP (>= lg): Organic Morphing Blob Reveal Transition
+               - Tanpa container card pembatas: form Login & Register langsung di atas putih bersih
+               - Seluruh teks, maskot, & logo W.A.R.V.I.S meluncur halus via GPU translate3d
+           ===================================================================== */}
+        <div className="relative hidden min-h-dvh w-full overflow-hidden bg-white lg:block">
+          {/* Definisi SVG clipPath objectBoundingBox (0..1) untuk Shape Morphing / Mask Transition */}
+          <svg
+            aria-hidden="true"
+            width="0"
+            height="0"
+            className="pointer-events-none absolute"
+          >
+            <defs>
+              <clipPath id="warvis-desktop-blob-clip" clipPathUnits="objectBoundingBox">
+                <path ref={mainBlobPathRef} d={initialMainPath} />
+              </clipPath>
+              <clipPath id="warvis-desktop-blob-trail-clip" clipPathUnits="objectBoundingBox">
+                <path ref={trailBlobPathRef} d={initialTrailPath} />
+              </clipPath>
+            </defs>
+          </svg>
+
+          {/* LAYER DASAR PUTIH BERSIH (z-10): Form Register & Login Langsung Tanpa Container Card */}
+          <div className="relative z-10 grid min-h-dvh w-full grid-cols-2 bg-white">
+            {/* KOLOM KIRI: Form Register langsung di atas background putih */}
+            <section
+              aria-label="Daftar toko baru"
+              aria-hidden={!isRegister}
+              inert={!isRegister ? true : undefined}
+              className="flex min-h-dvh flex-col items-center justify-center py-8 pr-14 pl-10 xl:pr-20 xl:pl-14"
+            >
+              <div
+                className={cn(
+                  'w-full max-w-[410px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)]',
+                  isRegister
+                    ? 'translate-x-0 opacity-100 duration-700 delay-[220ms]'
+                    : 'pointer-events-none -translate-x-12 opacity-0 duration-300',
+                )}
+              >
+                <div
+                  className={cn(
+                    'mb-5 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                    isRegister ? 'translate-x-0 delay-[250ms]' : '-translate-x-6',
+                  )}
+                >
+                  <div>
+                    <h1 className="text-[30px] leading-tight font-bold tracking-tight text-[#202022]">
+                      Daftar toko baru
+                    </h1>
+                    <p className="mt-1 text-body-sm text-[#66645E]">
+                      Siapkan nama warung &amp; PIN 6 digit.
+                    </p>
+                  </div>
+                  <div
+                    className={cn(
+                      'transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      isRegister ? 'translate-x-0 scale-100 delay-300' : '-translate-x-5 scale-90',
+                    )}
+                  >
+                    <JarvisMascot variant={mascotVariant} size="sm" />
+                  </div>
+                </div>
+
+                <GoogleAuthSection
+                  label="Daftar dengan Google"
+                  disabled={anyBusy}
+                  buttonClassName="h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                />
+
+                <div className="relative my-3.5 flex items-center">
+                  <div className="flex-1 border-t border-[#E5E2DC]" />
+                  <span className="px-3 text-caption text-[#66645E]">atau isi data toko</span>
+                  <div className="flex-1 border-t border-[#E5E2DC]" />
+                </div>
+
+                {renderRegisterForm('reg-desktop')}
+
+                <p className="mt-5 text-center text-body-sm text-[#66645E]">
+                  Sudah punya akun warung?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchAuthMode('login')}
+                    className="font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
+                  >
+                    Masuk ke Toko
+                  </button>
+                </p>
+
+                {isRegister ? pwaInstallBanner : null}
+              </div>
+            </section>
+
+            {/* KOLOM KANAN: Form Login langsung di atas background putih */}
+            <section
+              aria-label="Masuk ke akun warung"
+              aria-hidden={isRegister}
+              inert={isRegister ? true : undefined}
+              className="flex min-h-dvh flex-col items-center justify-center py-8 pr-10 pl-14 xl:pr-14 xl:pl-20"
+            >
+              <div
+                className={cn(
+                  'w-full max-w-[400px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)]',
+                  !isRegister
+                    ? 'translate-x-0 opacity-100 duration-700 delay-[220ms]'
+                    : 'pointer-events-none translate-x-12 opacity-0 duration-300',
+                )}
+              >
+                <div
+                  className={cn(
+                    'mb-6 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                    !isRegister ? 'translate-x-0 delay-[250ms]' : 'translate-x-6',
+                  )}
+                >
+                  <div>
+                    <h1 className="text-[30px] leading-tight font-bold tracking-tight text-[#202022]">
+                      Masuk ke toko
+                    </h1>
+                    <p className="mt-1 text-body-sm text-[#66645E]">
+                      Kelola transaksi &amp; stok warung Anda.
+                    </p>
+                  </div>
+                  <div
+                    className={cn(
+                      'transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      !isRegister ? 'translate-x-0 scale-100 delay-300' : 'translate-x-5 scale-90',
+                    )}
+                  >
+                    <JarvisMascot variant={mascotVariant} size="sm" />
+                  </div>
+                </div>
+
+                {renderLoginForm(true)}
+
+                <div className="mt-5">
+                  <div className="relative flex items-center">
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                    <span className="px-3 text-caption text-[#66645E]">
+                      Atau lanjutkan dengan
+                    </span>
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                  </div>
+
+                  <div className="mt-4 space-y-2.5">
+                    <GoogleAuthSection
+                      label="Lanjutkan dengan Google"
+                      disabled={anyBusy}
+                      buttonClassName="h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                    />
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      loading={isEnteringDemo}
+                      disabled={isSubmitting || isRegSubmitting}
+                      onClick={handleDemoLogin}
+                      className="h-11 w-full rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                    >
+                      {!isEnteringDemo ? <MiniDuckIcon className="text-[#202022]" /> : null}
+                      <span>Mode Demo</span>
+                    </Button>
+                  </div>
+
+                  <p className="mt-3.5 text-center text-caption text-[#66645E]/80">
+                    PIN Mode Demo: <span className="font-mono-code">123456</span>
+                  </p>
+
+                  <p className="mt-4 text-center text-body-sm text-[#66645E]">
+                    Belum punya akun warung?{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchAuthMode('register')}
+                      className="font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
+                    >
+                      Daftar Toko
                     </button>
                   </p>
                 </div>
-              ) : !mobileEmailOpen ? (
-                <div className="flex flex-col gap-3">
-                  <Button
-                    type="button"
-                    variant="default"
-                    loading={isEnteringDemo}
-                    disabled={isSubmitting || isRegSubmitting}
-                    onClick={handleDemoLogin}
-                    className="relative min-h-[52px] w-full rounded-2xl bg-[#202022] px-12 text-body font-semibold text-white hover:bg-[#363639]"
-                  >
-                    {!isEnteringDemo ? (
-                      <span className="absolute left-4 inline-flex items-center justify-center text-white">
-                        <MiniDuckIcon />
-                      </span>
-                    ) : null}
-                    <span>Masuk Mode Demo</span>
-                  </Button>
 
-                  <GoogleAuthSection
-                    label="Lanjutkan dengan Google"
-                    disabled={anyBusy}
-                    iconPosition="left"
-                    buttonClassName="min-h-[52px] rounded-2xl border-[#E5E2DC] bg-white text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                  />
+                {!isRegister ? pwaInstallBanner : null}
+              </div>
+            </section>
+          </div>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={anyBusy}
-                    onClick={() => setMobileEmailOpen(true)}
-                    className="relative min-h-[52px] w-full rounded-2xl border-[#E5E2DC] bg-white px-12 text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                  >
-                    <span className="absolute left-4 inline-flex items-center justify-center text-[#202022]">
-                      <Mail className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span>Lanjutkan dengan Email</span>
-                  </Button>
+          {/* LAYER JEJAK LIQUID / TRAIL BLOB (z-20): Memberi tepi pastel lembut & jejak lelehan */}
+          <div
+            aria-hidden="true"
+            style={{
+              clipPath: 'url(#warvis-desktop-blob-trail-clip)',
+              WebkitClipPath: 'url(#warvis-desktop-blob-trail-clip)',
+            }}
+            className="pointer-events-none absolute inset-0 z-20 bg-[#F55814]/16 will-change-[clip-path]"
+          />
 
-                  {submitError ? (
-                    <p role="alert" className="pt-1 text-center text-body-sm text-destructive">
-                      {submitError}
-                    </p>
-                  ) : null}
+          {/* LAYER UTAMA ORGANIC MORPHING BLOB (z-30):
+              Logo & Slogan meluncur mulus 100% GPU translate3d (tanpa lompatan justify-content) */}
+          <div
+            style={{
+              clipPath: 'url(#warvis-desktop-blob-clip)',
+              WebkitClipPath: 'url(#warvis-desktop-blob-clip)',
+            }}
+            className="pointer-events-none absolute inset-0 z-30 overflow-hidden will-change-[clip-path]"
+          >
+            <div aria-hidden="true" className="login-blob-gradient absolute inset-0" />
 
-                  <div className="mt-3 space-y-1.5 text-center">
-                    <p className="text-body-sm text-[#66645E]">
-                      Belum punya akun?{' '}
-                      <button
-                        type="button"
-                        onClick={() => switchAuthMode('register')}
-                        className="font-semibold text-[#F55814] hover:underline"
-                      >
-                        Daftar Toko
-                      </button>
-                    </p>
-                    <p className="text-caption text-[#66645E]/80">
-                      PIN Mode Demo: <span className="font-mono-code">123456</span>
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="animate-fade-in">
-                  <div className="mb-4 flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileEmailOpen(false);
-                        setSubmitError('');
-                      }}
-                      className="inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
-                    >
-                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                      Kembali
-                    </button>
-                    <span className="text-body-sm font-semibold text-[#202022]">
-                      Masuk dengan Email
-                    </span>
-                  </div>
-
-                  {renderLoginForm(false)}
-                </div>
-              )}
-            </div>
-
-            {/* =========================================================
-                2. DESKTOP (>= lg): Folder-Tab Card Saling Tumpang Tindih
-                   - Sudut tab & card menyatu rapi tanpa celah
-                   - Shadow halus & ringan (tanpa lapisan abu-abu tebal)
-               ========================================================= */}
-            <div className="hidden w-full max-w-[440px] lg:block">
-              <div className="relative w-full">
-                {/* Strip Tab Folder di Atas Kartu (L = Masuk, R = Daftar Toko) */}
+            <div className="relative flex h-full min-h-dvh w-full flex-col justify-between px-11 py-9 xl:px-14">
+              {/* Brand W.A.R.V.I.S: Teknik dual-translate3d agar ikon & teks meluncur mulus dari Kiri Atas ke Kanan Atas */}
+              <header className="w-full overflow-visible">
                 <div
-                  role="tablist"
-                  aria-label="Pilih mode autentikasi"
-                  className="relative flex items-end"
+                  style={{
+                    transform: isRegister ? 'translate3d(100%, 0, 0)' : 'translate3d(0%, 0, 0)',
+                  }}
+                  className="w-full will-change-transform transition-transform duration-[920ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
                 >
-                  {/* Tab Kiri (L): Masuk */}
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={!isRegister}
-                    onClick={() => switchAuthMode('login')}
-                    className={cn(
-                      'relative flex items-center justify-center border border-b-0 border-[#E5E2DC] transition-all duration-200 focus-visible:outline-none',
-                      !isRegister
-                        ? 'z-30 h-11 min-w-[144px] rounded-t-[18px] bg-[#FEE8DE] px-7 text-body-sm font-bold text-[#202022]'
-                        : 'z-10 -mb-5 h-[58px] min-w-[132px] rounded-tl-[18px] rounded-tr-[14px] bg-[#F2EFE9] pr-9 pb-5 pl-6 text-body-sm font-semibold text-[#66645E] hover:bg-[#EAE6DF] hover:text-[#202022]',
-                    )}
-                  >
-                    <span className="relative z-10">Masuk</span>
-                    {!isRegister ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute right-0 -bottom-[2px] left-0 z-10 h-[3px] bg-[#FEE8DE]"
-                      />
-                    ) : null}
-                  </button>
-
-                  {/* Tab Kanan (R): Daftar Toko (overlap -ml-3 dengan Tab Kiri) */}
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={isRegister}
-                    onClick={() => switchAuthMode('register')}
-                    className={cn(
-                      'relative -ml-3 flex items-center justify-center border border-b-0 border-[#E5E2DC] transition-all duration-200 focus-visible:outline-none',
-                      isRegister
-                        ? 'z-30 h-11 min-w-[162px] rounded-t-[18px] bg-[#FEE8DE] px-7 text-body-sm font-bold text-[#202022]'
-                        : 'z-10 -mb-5 h-[58px] min-w-[152px] rounded-tl-[14px] rounded-tr-[18px] bg-[#F2EFE9] pr-6 pb-5 pl-8 text-body-sm font-semibold text-[#66645E] hover:bg-[#EAE6DF] hover:text-[#202022]',
-                    )}
-                  >
-                    <span className="relative z-10">Daftar Toko</span>
-                    {isRegister ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute right-0 -bottom-[2px] left-0 z-10 h-[3px] bg-[#FEE8DE]"
-                      />
-                    ) : null}
-                  </button>
-                </div>
-
-                {/* Badan Kartu Utama: Gradasi Oranye Lembut ke Putih + Shadow Halus */}
-                <div
-                  className={cn(
-                    'relative z-20 overflow-hidden border border-[#E5E2DC] bg-white shadow-[0_8px_22px_-6px_rgba(32,32,34,0.08),0_2px_6px_-2px_rgba(32,32,34,0.04)] transition-[border-radius] duration-300',
-                    !isRegister
-                      ? 'rounded-tl-none rounded-tr-[20px] rounded-b-[20px]'
-                      : 'rounded-tl-[20px] rounded-tr-[20px] rounded-b-[20px]',
-                  )}
-                >
-                  {/* Layer Background Gradasi Oranye Lembut */}
-                  <div
-                    aria-hidden="true"
-                    className="auth-card-gradient pointer-events-none absolute inset-0 z-0"
-                  />
-
-                  {/* Track Horizontal Halus untuk Transisi Login <-> Register tanpa Lompatan Ukuran */}
                   <div
                     style={{
-                      transform: isRegister ? 'translate3d(-50%, 0, 0)' : 'translate3d(0, 0, 0)',
+                      transform: isRegister ? 'translate3d(-100%, 0, 0)' : 'translate3d(0%, 0, 0)',
                     }}
-                    className="relative z-10 flex w-[200%] items-stretch transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    className="inline-flex items-center gap-2.5 will-change-transform transition-transform duration-[920ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
                   >
-                    {/* Panel 1: Login (Masuk ke toko) */}
-                    <div
-                      aria-hidden={isRegister}
-                      inert={isRegister ? true : undefined}
+                    <span
                       className={cn(
-                        'flex min-h-[528px] w-1/2 shrink-0 flex-col justify-between p-7 transition-opacity duration-200',
-                        isRegister ? 'pointer-events-none opacity-0' : 'opacity-100',
+                        'inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 font-mono-code text-body-sm font-bold text-white backdrop-blur-2xs transition-transform duration-[920ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
+                        isRegister ? 'rotate-[360deg]' : 'rotate-0',
                       )}
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <h1 className="text-[26px] leading-tight font-bold tracking-tight text-[#202022]">
-                            Masuk ke toko
-                          </h1>
-                          <p className="mt-1 text-body-sm text-[#66645E]">
-                            Kelola transaksi &amp; stok warung Anda.
-                          </p>
-                        </div>
-                        <JarvisMascot variant={mascotVariant} size="sm" />
-                      </div>
+                      W
+                    </span>
+                    <span className="text-[20px] font-bold tracking-tight text-white">
+                      W.A.R.V.I.S
+                    </span>
+                  </div>
+                </div>
+              </header>
 
-                      <div className="my-auto py-4">
-                        {renderLoginForm(true)}
-                      </div>
-
-                      <div>
-                        <div className="relative flex items-center">
-                          <div className="flex-1 border-t border-[#E5E2DC]" />
-                          <span className="px-3 text-caption text-[#66645E]">Atau lanjutkan dengan</span>
-                          <div className="flex-1 border-t border-[#E5E2DC]" />
-                        </div>
-
-                        <div className="mt-3.5 space-y-2.5">
-                          <GoogleAuthSection
-                            label="Lanjutkan dengan Google"
-                            disabled={anyBusy}
-                            buttonClassName="h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                          />
-
-                          <Button
-                            type="button"
-                            variant="outline"
-                            loading={isEnteringDemo}
-                            disabled={isSubmitting || isRegSubmitting}
-                            onClick={handleDemoLogin}
-                            className="h-11 w-full rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                          >
-                            {!isEnteringDemo ? <MiniDuckIcon className="text-[#202022]" /> : null}
-                            <span>Mode Demo</span>
-                          </Button>
-                        </div>
-
-                        <p className="mt-3 text-center text-caption text-[#66645E]/80">
-                          PIN Mode Demo: <span className="font-mono-code">123456</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Panel 2: Register (Daftar toko baru) */}
+              {/* Display Kata-Kata Slogan Otomatis: Staggered GPU Slide Kiri <-> Kanan (Judul mendahului Subjudul) */}
+              <div
+                onMouseEnter={() => setIsSliderPaused(true)}
+                onMouseLeave={() => setIsSliderPaused(false)}
+                className="pointer-events-auto my-auto w-full space-y-3.5 pb-14"
+              >
+                {/* Track Judul Slogan */}
+                <div
+                  style={{
+                    transform: isRegister ? 'translate3d(55%, 0, 0)' : 'translate3d(0%, 0, 0)',
+                  }}
+                  className="w-full will-change-transform transition-transform duration-[900ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
+                >
+                  <div className="w-full max-w-[440px] overflow-hidden text-left">
                     <div
-                      aria-hidden={!isRegister}
-                      inert={!isRegister ? true : undefined}
+                      onTransitionEnd={handleSlideTransitionEnd}
+                      style={{ transform: `translate3d(-${trackIndex * 100}%, 0, 0)` }}
                       className={cn(
-                        'flex min-h-[528px] w-1/2 shrink-0 flex-col justify-between p-7 transition-opacity duration-200',
-                        !isRegister ? 'pointer-events-none opacity-0' : 'opacity-100',
+                        'flex w-full',
+                        enableSlideTransition &&
+                          'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
                       )}
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <h1 className="text-[26px] leading-tight font-bold tracking-tight text-[#202022]">
-                            Daftar toko baru
-                          </h1>
-                          <p className="mt-1 text-body-sm text-[#66645E]">
-                            Siapkan nama warung &amp; PIN 6 digit.
-                          </p>
-                        </div>
-                        <JarvisMascot variant={mascotVariant} size="sm" />
-                      </div>
-
-                      <div className="my-auto py-4">
-                        {renderRegisterForm('reg-desktop')}
-                      </div>
-
-                      <p className="text-center text-body-sm text-[#66645E]">
-                        Sudah punya akun?{' '}
-                        <button
-                          type="button"
-                          onClick={() => switchAuthMode('login')}
-                          className="font-semibold text-[#F55814] hover:underline"
+                      {EXTENDED_SLIDES.map((slide, idx) => (
+                        <div
+                          key={`desktop-title-${slide.titleLine1}-${idx}`}
+                          aria-hidden={idx !== trackIndex}
+                          className="w-full shrink-0 pr-3 select-none"
                         >
-                          Masuk di sini
-                        </button>
-                      </p>
+                          <p className="text-[34px] leading-[1.15] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] xl:text-[42px]">
+                            {slide.titleLine1}
+                            <br />
+                            {slide.titleLine2}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Track Subjudul Slogan (Meluncur menyusul dengan delay halus 75ms agar terasa organik) */}
+                <div
+                  style={{
+                    transform: isRegister ? 'translate3d(55%, 0, 0)' : 'translate3d(0%, 0, 0)',
+                  }}
+                  className="w-full will-change-transform transition-transform delay-75 duration-[950ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
+                >
+                  <div className="w-full max-w-[400px] overflow-hidden text-left">
+                    <div
+                      style={{ transform: `translate3d(-${trackIndex * 100}%, 0, 0)` }}
+                      className={cn(
+                        'flex w-full',
+                        enableSlideTransition &&
+                          'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      )}
+                    >
+                      {EXTENDED_SLIDES.map((slide, idx) => (
+                        <div
+                          key={`desktop-sub-${slide.titleLine1}-${idx}`}
+                          aria-hidden={idx !== trackIndex}
+                          className="w-full shrink-0 pr-3 select-none"
+                        >
+                          <p className="max-w-[380px] text-[15px] leading-relaxed font-medium text-white/90 xl:text-[16px]">
+                            {slide.subtitle}
+                          </p>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-
-            {/* Banner Install PWA Kondisional */}
-            {canInstall ? (
-              <div className="mt-4 flex w-full max-w-[440px] items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-3.5 py-2.5">
-                <p className="truncate text-caption font-medium text-[#202022]">
-                  Pasang aplikasi di layar utama
-                </p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="compact"
-                  onClick={async () => {
-                    const accepted = await promptInstall();
-                    if (accepted) showToast('Aplikasi dipasang ke layar utama.', 'success');
-                  }}
-                  className="shrink-0 rounded-lg"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  Pasang
-                </Button>
-              </div>
-            ) : null}
-          </section>
+          </div>
         </div>
       </main>
 
