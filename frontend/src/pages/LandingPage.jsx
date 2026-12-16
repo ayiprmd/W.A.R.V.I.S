@@ -17,6 +17,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
+import { BackToTopButton } from '@/components/landing/BackToTopButton';
 import { LandingHero } from '@/components/landing/LandingHero';
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
 import { HowItWorksRoadmap } from '@/components/landing/HowItWorksRoadmap';
@@ -163,7 +164,10 @@ export function LandingPage() {
   const { bumpDataVersion, showToast } = useJarvis();
 
   const pageRef = React.useRef(null);
-  const { scrollToAnchor } = useLandingLenis();
+  const ctaSectionRef = React.useRef(null);
+  const footerRef = React.useRef(null);
+  const bottomTriggerRefs = React.useMemo(() => [ctaSectionRef, footerRef], []);
+  const { scrollToAnchor, scrollToTop } = useLandingLenis();
 
   const [isEnteringDemo, setIsEnteringDemo] = React.useState(false);
   const [openFaqId, setOpenFaqId] = React.useState(null);
@@ -582,6 +586,7 @@ export function LandingPage() {
 
           <div className="mx-auto mt-14 max-w-5xl px-4 sm:mt-20">
             <div
+              ref={ctaSectionRef}
               data-reveal-single
               className="landing-cta-atmosphere rounded-3xl border border-[#E5E2DC] px-6 py-12 text-center sm:px-10 sm:py-16"
             >
@@ -617,7 +622,7 @@ export function LandingPage() {
       </main>
 
       {/* Footer Minimalis */}
-      <footer className="border-t border-[#E5E2DC] bg-[#FBFAF6] py-8">
+      <footer ref={footerRef} className="border-t border-[#E5E2DC] bg-[#FBFAF6] py-8">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:text-left">
           <div>
             <p className="text-sm font-bold text-[#202022]">W.A.R.V.I.S · Warung Jarvis</p>
@@ -658,6 +663,8 @@ export function LandingPage() {
           <p className="text-xs text-[#66645E]">2026 Warung Jarvis</p>
         </div>
       </footer>
+
+      <BackToTopButton targetRefs={bottomTriggerRefs} onScrollToTop={scrollToTop} />
 
       {isEnteringDemo ? (
         <AppShellSkeleton overlay label="Menyiapkan data contoh warung" />

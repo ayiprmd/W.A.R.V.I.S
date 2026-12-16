@@ -15,6 +15,27 @@ const PIN_LOCK_DURATION_MS = 5 * 60 * 1000; // 5 menit sesuai PRD v2.1 §4.2 Alu
 
 const AuthContext = React.createContext(null);
 
+function resolveNeedsStoreSetup(payload) {
+  const rawUser = payload?.user;
+  const isDemoAccount = Boolean(
+    payload?.isDemo ||
+      payload?.role === 'demo' ||
+      rawUser?.isDemo ||
+      rawUser?.role === 'demo' ||
+      payload?.store?.isDemo,
+  );
+  if (isDemoAccount) return false;
+  if (payload?.needsStoreSetup !== undefined) return Boolean(payload.needsStoreSetup);
+  if (payload?.needsOnboarding !== undefined) return Boolean(payload.needsOnboarding);
+  if (rawUser?.needsStoreSetup !== undefined) return Boolean(rawUser.needsStoreSetup);
+  if (rawUser?.needsOnboarding !== undefined) return Boolean(rawUser.needsOnboarding);
+  if (!rawUser) return false;
+  const storeName = String(
+    payload?.store?.name ?? payload?.storeName ?? rawUser?.storeName ?? '',
+  ).trim();
+  return storeName.length === 0;
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = React.useState(() => getStoredSession()?.user || null);
   const [store, setStore] = React.useState(() => getStoredSession()?.store || null);
@@ -24,8 +45,16 @@ export function AuthProvider({ children }) {
   const [pinLockUntil, setPinLockUntil] = React.useState(null);
 
   const isDemo = Boolean(user?.isDemo || user?.role === 'demo' || store?.isDemo);
-  const needsOnboarding = Boolean(user?.needsOnboarding);
-  const isAuthenticated = Boolean(token && user && !needsOnboarding);
+  const needsStoreSetup = Boolean(
+    user &&
+      !isDemo &&
+      (user.needsStoreSetup ||
+        user.needsOnboarding ||
+        !(store?.name || user.storeName || '').trim()),
+  );
+  const needsOnboarding = needsStoreSetup;
+  const hasPendingStoreSetup = Boolean(token && user && needsStoreSetup);
+  const isAuthenticated = Boolean(token && user && !needsStoreSetup);
   const isPinLocked = Boolean(!isDemo && pinLockUntil);
   const pinRemainingAttempts = Math.max(0, MAX_PIN_ATTEMPTS - pinFailedAttempts);
 
@@ -42,13 +71,15 @@ export function AuthProvider({ children }) {
 
   const applySession = React.useCallback((payload) => {
     const nextToken = payload?.token || getStoredToken() || '';
-    const nextNeedsOnboarding = Boolean(
-      payload?.needsOnboarding ?? payload?.user?.needsOnboarding,
-    );
+    const nextNeedsStoreSetup = resolveNeedsStoreSetup(payload);
     const nextUser = payload?.user
-      ? { ...payload.user, needsOnboarding: nextNeedsOnboarding }
+      ? {
+          ...payload.user,
+          needsStoreSetup: nextNeedsStoreSetup,
+          needsOnboarding: nextNeedsStoreSetup,
+        }
       : null;
-    const nextStore = nextNeedsOnboarding ? null : payload?.store || null;
+    const nextStore = nextNeedsStoreSetup ? null : payload?.store || null;
 
     setToken(nextToken);
     setUser(nextUser);
@@ -94,11 +125,18 @@ export function AuthProvider({ children }) {
 
     try {
       const data = await authService.getMe();
-      const nextNeedsOnboarding = Boolean(data?.needsOnboarding ?? data?.user?.needsOnboarding);
-      const nextUser = data?.user ? { ...data.user, needsOnboarding: nextNeedsOnboarding } : null;
+      const nextNeedsStoreSetup = resolveNeedsStoreSetup(data);
+      const nextUser = data?.user
+        ? {
+            ...data.user,
+            needsStoreSetup: nextNeedsStoreSetup,
+            needsOnboarding: nextNeedsStoreSetup,
+          }
+        : null;
+      const nextStore = nextNeedsStoreSetup ? null : data?.store || null;
       setToken(existingToken);
       setUser(nextUser);
-      setStore(nextNeedsOnboarding ? null : data?.store || null);
+      setStore(nextStore);
       return data;
     } catch {
       setToken('');
@@ -120,11 +158,17 @@ export function AuthProvider({ children }) {
       .getMe()
       .then((data) => {
         if (!active) return;
-        const nextNeedsOnboarding = Boolean(data?.needsOnboarding ?? data?.user?.needsOnboarding);
-        const nextUser = data?.user ? { ...data.user, needsOnboarding: nextNeedsOnboarding } : null;
+        const nextNeedsStoreSetup = resolveNeedsStoreSetup(data);
+        const nextUser = data?.user
+          ? {
+              ...data.user,
+              needsStoreSetup: nextNeedsStoreSetup,
+              needsOnboarding: nextNeedsStoreSetup,
+            }
+          : null;
         setToken(existingToken);
         setUser(nextUser);
-        setStore(nextNeedsOnboarding ? null : data?.store || null);
+        setStore(nextNeedsStoreSetup ? null : data?.store || null);
       })
       .catch(() => {
         if (!active) return;
@@ -166,7 +210,7 @@ export function AuthProvider({ children }) {
     [applySession],
   );
 
-  const loginWithGoogleMock = React.useCallback(
+  const loginWithGoogle = React.useCallback(
     async (options = {}) => {
       const result = await authService.loginWithGoogle(options);
       applySession(result);
@@ -175,9 +219,9 @@ export function AuthProvider({ children }) {
     [applySession],
   );
 
-  const completeOnboarding = React.useCallback(
+  const completeStoreSetup = React.useCallback(
     async ({ storeName, pin }) => {
-      const result = await authService.completeOnboarding({ storeName, pin });
+      const result = await authService.completeStoreSetup({ storeName, pin });
       applySession(result);
       return result;
     },
@@ -321,14 +365,18 @@ export function AuthProvider({ children }) {
       isDemo,
       isLoading,
       isAuthenticated,
+      needsStoreSetup,
       needsOnboarding,
+      hasPendingStoreSetup,
       isPinLocked,
       pinLockUntil,
       pinRemainingAttempts,
       loginManual,
       registerManual,
-      loginWithGoogleMock,
-      completeOnboarding,
+      loginWithGoogle,
+      loginWithGoogleMock: loginWithGoogle,
+      completeStoreSetup,
+      completeOnboarding: completeStoreSetup,
       loginDemoMode,
       verifyPin,
       resetPinLock,
@@ -344,14 +392,16 @@ export function AuthProvider({ children }) {
       isDemo,
       isLoading,
       isAuthenticated,
+      needsStoreSetup,
       needsOnboarding,
+      hasPendingStoreSetup,
       isPinLocked,
       pinLockUntil,
       pinRemainingAttempts,
       loginManual,
       registerManual,
-      loginWithGoogleMock,
-      completeOnboarding,
+      loginWithGoogle,
+      completeStoreSetup,
       loginDemoMode,
       verifyPin,
       resetPinLock,

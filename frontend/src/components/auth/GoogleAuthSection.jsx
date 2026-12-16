@@ -47,9 +47,9 @@ function GoogleLogoSvg() {
 }
 
 /**
- * Tombol Google OAuth 2.0:
+ * Tombol Google OAuth 2.0 (Single Entry di halaman Masuk):
  * - Mode Mock (VITE_USE_MOCK=true): membuka modal simulasi 2 skenario
- *   (Akun Terdaftar -> / atau Akun Baru -> needsOnboarding: true -> OnboardingModal)
+ *   (Akun Terdaftar -> / atau Akun Baru -> needsStoreSetup: true -> /lengkapi-toko)
  * - Mode Real Backend (VITE_USE_MOCK=false): memakai @react-oauth/google
  *   dan mengirim idToken ke POST /api/auth/google.
  */
@@ -59,7 +59,7 @@ export function GoogleAuthSection({
   buttonClassName,
   iconPosition = 'inline',
 }) {
-  const { loginWithGoogleMock } = useAuth();
+  const { loginWithGoogle } = useAuth();
   const { showToast } = useJarvis();
   const navigate = useNavigate();
 
@@ -68,7 +68,12 @@ export function GoogleAuthSection({
 
   const handleAuthResult = React.useCallback(
     (result) => {
-      if (result?.needsOnboarding) {
+      const storeName = String(result?.store?.name || result?.user?.storeName || '').trim();
+      const shouldSetupStore = Boolean(
+        result?.needsStoreSetup ?? result?.needsOnboarding ?? !storeName,
+      );
+      if (shouldSetupStore) {
+        navigate('/lengkapi-toko', { replace: true });
         return;
       }
       showToast('Berhasil masuk dengan akun Google.', 'success');
@@ -93,7 +98,7 @@ export function GoogleAuthSection({
               email: 'budi@warungberkah.id',
             };
 
-      const result = await loginWithGoogleMock(options);
+      const result = await loginWithGoogle(options);
       setPickerOpen(false);
       handleAuthResult(result);
     } catch (err) {
@@ -111,7 +116,7 @@ export function GoogleAuthSection({
     }
     setLoadingScenario('real');
     try {
-      const result = await loginWithGoogleMock({ idToken });
+      const result = await loginWithGoogle({ idToken });
       handleAuthResult(result);
     } catch (err) {
       showToast(err?.message || 'Gagal memproses akun Google. Silakan coba lagi.', 'danger');
@@ -222,7 +227,7 @@ export function GoogleAuthSection({
                 <div className="min-w-0">
                   <p className="text-card text-foreground">Akun Google Baru</p>
                   <p className="truncate text-caption text-muted-foreground">
-                    Ibu Sari Wulandari · Lanjut ke Form Lengkapi Toko
+                    Ibu Sari Wulandari · Lanjut ke Lengkapi Data Toko
                   </p>
                 </div>
               </div>

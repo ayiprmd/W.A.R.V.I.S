@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
 import { JarvisMascot } from '@/components/global/JarvisMascot';
+import { cn } from '@/lib/utils';
 
 const NAV_LINKS = [
   { href: '#fitur', label: 'Fitur' },
@@ -10,64 +12,185 @@ const NAV_LINKS = [
 ];
 
 export function LandingNavbar({ onNavigateAnchor }) {
-  const handleAnchorClick = (event, href) => {
+  const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  const menuButtonRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!isMenuOpen || typeof window === 'undefined') return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMenuOpen]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+
+    const desktopQuery = window.matchMedia('(min-width: 768px)');
+    const handleViewportChange = (event) => {
+      if (event.matches) {
+        setIsMenuOpen(false);
+      }
+    };
+
+    if (typeof desktopQuery.addEventListener === 'function') {
+      desktopQuery.addEventListener('change', handleViewportChange);
+      return () => desktopQuery.removeEventListener('change', handleViewportChange);
+    }
+
+    desktopQuery.addListener(handleViewportChange);
+    return () => desktopQuery.removeListener(handleViewportChange);
+  }, []);
+
+  const handleAnchorClick = (event, href, options) => {
+    setIsMenuOpen(false);
     if (typeof onNavigateAnchor === 'function') {
       event.preventDefault();
-      onNavigateAnchor(href);
+      onNavigateAnchor(href, options);
     }
   };
 
   return (
-    <header className="sticky top-3 z-40 px-4 sm:top-4">
-      <nav
-        aria-label="Navigasi landing"
-        className="mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-full border border-[#E5E2DC] bg-[#FFFFFF]/90 px-3 py-2 shadow-[0_8px_24px_rgba(32,32,34,0.06)] backdrop-blur-md sm:px-5"
-      >
-        <a
-          href="#top"
-          onClick={(event) => handleAnchorClick(event, '#top')}
-          className="flex min-w-0 items-center gap-2 rounded-full pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
-        >
-          <JarvisMascot variant="idle" size="xs" />
-          <span className="min-w-0 leading-none">
-            <span className="block truncate text-sm font-bold tracking-tight text-[#202022] sm:text-[15px]">
-              W.A.R.V.I.S
-            </span>
-            <span className="block truncate text-[11px] leading-tight text-[#66645E]">
-              Warung Jarvis
-            </span>
-          </span>
-        </a>
+    <>
+      {isMenuOpen ? (
+        <div
+          aria-hidden="true"
+          onClick={() => setIsMenuOpen(false)}
+          className="fixed inset-0 z-[45] bg-[#202022]/15 md:hidden"
+        />
+      ) : null}
 
-        <div className="hidden items-center gap-6 md:flex">
-          {NAV_LINKS.map((link) => (
+      <header className="sticky top-3 z-50 px-4 sm:top-4">
+        <div className="relative mx-auto max-w-5xl">
+          <nav
+            aria-label="Navigasi landing"
+            className="flex items-center justify-between gap-2 rounded-full border border-[#E5E2DC] bg-[#FFFFFF]/90 px-3 py-2 shadow-[0_8px_24px_rgba(32,32,34,0.06)] backdrop-blur-md sm:px-5"
+          >
             <a
-              key={link.href}
-              href={link.href}
-              onClick={(event) => handleAnchorClick(event, link.href)}
-              className="rounded-full px-1 py-1 text-sm font-medium text-[#66645E] transition-colors duration-150 hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+              href="#top"
+              onClick={(event) => handleAnchorClick(event, '#top')}
+              className="flex min-w-0 items-center gap-2 rounded-full pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
             >
-              {link.label}
+              <JarvisMascot variant="idle" size="xs" />
+              <span className="min-w-0 leading-none">
+                <span className="block truncate text-sm font-bold tracking-tight text-[#202022] sm:text-[15px]">
+                  W.A.R.V.I.S
+                </span>
+                <span className="block truncate text-[11px] leading-tight text-[#66645E]">
+                  Warung Jarvis
+                </span>
+              </span>
             </a>
-          ))}
-        </div>
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <Link
-            to="/login"
-            className="inline-flex min-h-10 items-center rounded-full px-2.5 py-2 text-xs font-medium text-[#202022] transition-colors duration-150 hover:text-[#F55814] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] sm:px-3 sm:text-sm"
+            <div className="hidden items-center gap-6 md:flex">
+              {NAV_LINKS.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={(event) => handleAnchorClick(event, link.href)}
+                  className="rounded-full px-1 py-1 text-sm font-medium text-[#66645E] transition-colors duration-150 hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </div>
+
+            <div className="hidden shrink-0 items-center gap-1 sm:gap-2 md:flex">
+              <Link
+                to="/login"
+                className="inline-flex min-h-10 items-center rounded-full px-2.5 py-2 text-xs font-medium text-[#202022] transition-colors duration-150 hover:text-[#F55814] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] sm:px-3 sm:text-sm"
+              >
+                Masuk
+              </Link>
+              <Link
+                to="/register"
+                className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#F55814] px-3.5 py-2 text-xs font-semibold text-white transition-all duration-150 hover:bg-[#D9480A] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 sm:px-4 sm:text-sm"
+              >
+                Daftar Toko
+              </Link>
+            </div>
+
+            <button
+              ref={menuButtonRef}
+              type="button"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              aria-label={isMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+              aria-expanded={isMenuOpen}
+              aria-controls="landing-mobile-menu"
+              className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] transition-colors duration-150 hover:bg-[#FBFAF6] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 md:hidden"
+            >
+              <Menu
+                className={cn(
+                  'h-5 w-5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
+                  isMenuOpen ? 'scale-75 rotate-45 opacity-0' : 'scale-100 rotate-0 opacity-100',
+                )}
+                aria-hidden="true"
+              />
+              <X
+                className={cn(
+                  'absolute h-5 w-5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
+                  isMenuOpen ? 'scale-100 rotate-0 opacity-100' : 'scale-75 -rotate-45 opacity-0',
+                )}
+                aria-hidden="true"
+              />
+            </button>
+          </nav>
+
+          {/* Panel Menu Dropdown Melayang Khusus Mobile */}
+          <div
+            id="landing-mobile-menu"
+            aria-hidden={!isMenuOpen}
+            inert={!isMenuOpen ? true : undefined}
+            className={cn(
+              'absolute inset-x-0 top-full mt-2 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF]/95 p-3 shadow-[0_16px_40px_rgba(32,32,34,0.10)] backdrop-blur-md transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none md:hidden',
+              isMenuOpen
+                ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
+                : 'pointer-events-none -translate-y-2 scale-[0.98] opacity-0',
+            )}
           >
-            Masuk
-          </Link>
-          <Link
-            to="/register"
-            className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#F55814] px-3.5 py-2 text-xs font-semibold text-white transition-all duration-150 hover:bg-[#D9480A] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 sm:px-4 sm:text-sm"
-          >
-            Daftar Toko
-          </Link>
+            <div className="flex flex-col gap-1">
+              {NAV_LINKS.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={(event) => handleAnchorClick(event, link.href, { offset: -92 })}
+                  className="flex min-h-[44px] items-center rounded-xl px-3 py-2 text-sm font-medium text-[#202022] transition-colors duration-150 hover:bg-[#FBFAF6] active:bg-[#F2EFE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </div>
+
+            <div role="separator" className="my-2 border-t border-[#E5E2DC]" />
+
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                to="/login"
+                onClick={() => setIsMenuOpen(false)}
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-4 py-2 text-sm font-semibold text-[#202022] transition-colors duration-150 hover:bg-[#FBFAF6] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+              >
+                Masuk
+              </Link>
+              <Link
+                to="/register"
+                onClick={() => setIsMenuOpen(false)}
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#F55814] px-4 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#D9480A] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
+              >
+                Daftar Toko
+              </Link>
+            </div>
+          </div>
         </div>
-      </nav>
-    </header>
+      </header>
+    </>
   );
 }
 

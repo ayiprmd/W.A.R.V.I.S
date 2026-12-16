@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { LoginPage } from '@/pages/LoginPage';
+import { CompleteStoreSetupPage } from '@/pages/CompleteStoreSetupPage';
 import { HomePage } from '@/pages/HomePage';
 
 const LandingPage = React.lazy(() => import('@/pages/LandingPage'));
@@ -202,10 +203,13 @@ function LandingLoadingScreen() {
 }
 
 function ProtectedRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, hasPendingStoreSetup, isLoading } = useAuth();
   const location = useLocation();
 
   if (isLoading) return <AuthLoadingScreen />;
+  if (hasPendingStoreSetup) {
+    return <Navigate to="/lengkapi-toko" replace />;
+  }
   if (!isAuthenticated) {
     if (location.pathname === '/') {
       return (
@@ -229,11 +233,28 @@ function ProtectedRoute() {
 }
 
 function PublicAuthRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, hasPendingStoreSetup, isLoading } = useAuth();
+
+  if (isLoading) return <AuthLoadingScreen />;
+  if (hasPendingStoreSetup) {
+    return <Navigate to="/lengkapi-toko" replace />;
+  }
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <Outlet />;
+}
+
+function StoreSetupRoute() {
+  const { isAuthenticated, hasPendingStoreSetup, isLoading } = useAuth();
 
   if (isLoading) return <AuthLoadingScreen />;
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
+  }
+  if (!hasPendingStoreSetup) {
+    return <Navigate to="/login" replace />;
   }
 
   return <Outlet />;
@@ -259,6 +280,11 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<LoginPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
+
+        {/* Rute Lengkapi Data Toko (khusus akun Google baru sebelum akses aplikasi) */}
+        <Route element={<StoreSetupRoute />}>
+          <Route path="/lengkapi-toko" element={<CompleteStoreSetupPage />} />
         </Route>
 
         {/* Rute Terproteksi (Halaman 2 sampai 8, dibungkus AppShell) */}

@@ -18,7 +18,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { GoogleAuthSection } from '@/components/auth/GoogleAuthSection';
-import { OnboardingModal } from '@/components/auth/OnboardingModal';
 import { JarvisMascot } from '@/components/global/JarvisMascot';
 import { AppShellSkeleton } from '@/components/ui/PageSkeleton';
 
@@ -216,7 +215,7 @@ function MiniDuckIcon({ className }) {
 }
 
 export function LoginPage({ initialMode }) {
-  const { loginManual, registerManual, loginDemoMode, needsOnboarding } = useAuth();
+  const { loginManual, registerManual, loginDemoMode } = useAuth();
   const { showToast } = useJarvis();
   const { canInstall, promptInstall } = usePwaInstall();
   const navigate = useNavigate();
@@ -401,7 +400,9 @@ export function LoginPage({ initialMode }) {
     setSubmitError('');
     try {
       const result = await loginManual({ email: cleanId, password });
-      if (!result?.user?.needsOnboarding) {
+      if (result?.needsStoreSetup || result?.needsOnboarding) {
+        navigate('/lengkapi-toko', { replace: true });
+      } else {
         setLoginSuccess(true);
         showToast('Berhasil masuk ke toko.', 'success');
         navigate('/', { replace: true });
@@ -482,9 +483,8 @@ export function LoginPage({ initialMode }) {
     }
   };
 
-  const mascotVariant = needsOnboarding || loginSuccess ? 'happy' : 'idle';
-  const mobileMascotVariant =
-    needsOnboarding || loginSuccess ? 'happy' : isDuckTalking ? 'speaking' : 'idle';
+  const mascotVariant = loginSuccess ? 'happy' : 'idle';
+  const mobileMascotVariant = loginSuccess ? 'happy' : isDuckTalking ? 'speaking' : 'idle';
   const anyBusy = isSubmitting || isRegSubmitting || isEnteringDemo;
 
   const initialTargetU = isRegister ? 1 : 0;
@@ -611,8 +611,8 @@ export function LoginPage({ initialMode }) {
   );
 
   const renderRegisterForm = (prefix = 'reg') => (
-    <form onSubmit={handleRegisterSubmit} className="space-y-2.5" noValidate>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+    <form onSubmit={handleRegisterSubmit} className="space-y-3" noValidate>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor={`${prefix}-owner`} className="text-caption text-[#66645E]">
             Nama Pemilik
@@ -629,7 +629,7 @@ export function LoginPage({ initialMode }) {
             error={Boolean(regFieldErrors.ownerName)}
             autoComplete="name"
             disabled={anyBusy}
-            className="h-10 rounded-xl bg-white text-body-sm"
+            className="h-11 rounded-xl bg-white text-body-sm"
           />
           {regFieldErrors.ownerName ? (
             <p role="alert" className="text-[11px] leading-tight text-destructive">
@@ -654,7 +654,7 @@ export function LoginPage({ initialMode }) {
             error={Boolean(regFieldErrors.storeName)}
             autoComplete="organization"
             disabled={anyBusy}
-            className="h-10 rounded-xl bg-white text-body-sm"
+            className="h-11 rounded-xl bg-white text-body-sm"
           />
           {regFieldErrors.storeName ? (
             <p role="alert" className="text-[11px] leading-tight text-destructive">
@@ -680,7 +680,7 @@ export function LoginPage({ initialMode }) {
           error={Boolean(regFieldErrors.identifier)}
           autoComplete="username"
           disabled={anyBusy}
-          className="h-10 rounded-xl bg-white text-body-sm"
+          className="h-11 rounded-xl bg-white text-body-sm"
         />
         {regFieldErrors.identifier ? (
           <p role="alert" className="text-[11px] leading-tight text-destructive">
@@ -689,7 +689,7 @@ export function LoginPage({ initialMode }) {
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor={`${prefix}-password`} className="text-caption text-[#66645E]">
             Kata Sandi
@@ -707,13 +707,13 @@ export function LoginPage({ initialMode }) {
               error={Boolean(regFieldErrors.password)}
               autoComplete="new-password"
               disabled={anyBusy}
-              className="h-10 rounded-xl bg-white pr-10 text-body-sm"
+              className="h-11 rounded-xl bg-white pr-11 text-body-sm"
             />
             <button
               type="button"
               onClick={() => setShowRegPassword((prev) => !prev)}
               aria-label={showRegPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-              className="auth-press-subtle absolute top-0 right-0 inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022]"
+              className="auth-press-subtle absolute top-0 right-0 inline-flex h-11 w-11 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022]"
             >
               {showRegPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -745,7 +745,7 @@ export function LoginPage({ initialMode }) {
             error={Boolean(regFieldErrors.confirmPassword)}
             autoComplete="new-password"
             disabled={anyBusy}
-            className="h-10 rounded-xl bg-white text-body-sm"
+            className="h-11 rounded-xl bg-white text-body-sm"
           />
           {regFieldErrors.confirmPassword ? (
             <p role="alert" className="text-[11px] leading-tight text-destructive">
@@ -777,7 +777,7 @@ export function LoginPage({ initialMode }) {
           error={Boolean(regFieldErrors.pin)}
           autoComplete="new-password"
           disabled={anyBusy}
-          className="h-10 rounded-xl bg-white font-mono-code text-body-sm tracking-widest"
+          className="h-11 rounded-xl bg-white font-mono-code text-body-sm tracking-widest"
         />
         {regFieldErrors.pin ? (
           <p role="alert" className="text-[11px] leading-tight text-destructive">
@@ -797,7 +797,7 @@ export function LoginPage({ initialMode }) {
         variant="brand"
         loading={isRegSubmitting}
         disabled={isEnteringDemo || isSubmitting}
-        className="auth-press-brand mt-1 h-11 w-full rounded-xl text-body"
+        className="auth-press-brand mt-1.5 h-12 w-full rounded-xl text-body"
       >
         Daftar &amp; Buka Toko
       </Button>
@@ -1074,7 +1074,7 @@ export function LoginPage({ initialMode }) {
                 className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E5E2DC]"
               />
 
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-5 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => switchAuthMode('login')}
@@ -1094,19 +1094,6 @@ export function LoginPage({ initialMode }) {
                     : 'translate-y-3 opacity-0',
                 )}
               >
-                <GoogleAuthSection
-                  label="Daftar dengan Google"
-                  disabled={anyBusy}
-                  iconPosition="left"
-                  buttonClassName="auth-press-outline h-11 rounded-2xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                />
-
-                <div className="relative my-3 flex items-center">
-                  <div className="flex-1 border-t border-[#E5E2DC]" />
-                  <span className="px-3 text-caption text-[#66645E]">atau isi data</span>
-                  <div className="flex-1 border-t border-[#E5E2DC]" />
-                </div>
-
                 {renderRegisterForm('reg-mobile')}
 
                 <p className="mt-4 text-center text-body-sm text-[#66645E]">
@@ -1166,7 +1153,7 @@ export function LoginPage({ initialMode }) {
               >
                 <div
                   className={cn(
-                    'mb-4 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-5',
+                    'mb-5 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-6',
                     isRegister ? 'translate-x-0 delay-[250ms]' : '-translate-x-6',
                   )}
                 >
@@ -1186,18 +1173,6 @@ export function LoginPage({ initialMode }) {
                   >
                     <JarvisMascot variant={mascotVariant} size="sm" />
                   </div>
-                </div>
-
-                <GoogleAuthSection
-                  label="Daftar dengan Google"
-                  disabled={anyBusy}
-                  buttonClassName="auth-press-outline h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                />
-
-                <div className="relative my-3 flex items-center lg:my-3.5">
-                  <div className="flex-1 border-t border-[#E5E2DC]" />
-                  <span className="px-3 text-caption text-[#66645E]">atau isi data toko</span>
-                  <div className="flex-1 border-t border-[#E5E2DC]" />
                 </div>
 
                 {renderRegisterForm('reg-desktop')}
@@ -1476,9 +1451,6 @@ export function LoginPage({ initialMode }) {
           </form>
         </SheetContent>
       </Sheet>
-
-      {/* Modal Onboarding Wajib jika Google Akun Baru */}
-      <OnboardingModal open={needsOnboarding} />
     </>
   );
 }

@@ -107,6 +107,24 @@ apiClient.interceptors.response.use(
   },
 );
 
+function resolveNeedsStoreSetup(data, rawUser) {
+  const isDemoAccount = Boolean(
+    data?.isDemo ||
+      data?.role === 'demo' ||
+      rawUser?.isDemo ||
+      rawUser?.role === 'demo' ||
+      data?.store?.isDemo,
+  );
+  if (isDemoAccount) return false;
+  if (data?.needsStoreSetup !== undefined) return Boolean(data.needsStoreSetup);
+  if (data?.needsOnboarding !== undefined) return Boolean(data.needsOnboarding);
+  if (rawUser?.needsStoreSetup !== undefined) return Boolean(rawUser.needsStoreSetup);
+  if (rawUser?.needsOnboarding !== undefined) return Boolean(rawUser.needsOnboarding);
+  if (!rawUser) return false;
+  const storeName = String(data?.store?.name ?? data?.storeName ?? rawUser?.storeName ?? '').trim();
+  return storeName.length === 0;
+}
+
 function normalizeAuthPayload(data, fallbackToken = '') {
   const token = data?.token || fallbackToken || getStoredToken();
   const rawUser = data?.user || (data?.userId ? {
@@ -117,32 +135,37 @@ function normalizeAuthPayload(data, fallbackToken = '') {
     storeId: data.storeId || null,
     storeName: data.storeName || '',
     isDemo: data.role === 'demo' || Boolean(data.isDemo),
-    needsOnboarding: Boolean(data.needsOnboarding),
+    needsStoreSetup: Boolean(data.needsStoreSetup ?? data.needsOnboarding),
+    needsOnboarding: Boolean(data.needsStoreSetup ?? data.needsOnboarding),
     hasPassword: Boolean(data.hasPassword),
   } : null);
 
-  const needsOnboarding = Boolean(data?.needsOnboarding ?? rawUser?.needsOnboarding);
-  const user = rawUser ? { ...rawUser, needsOnboarding } : null;
-  const store =
-    data?.store ||
-    (user && !needsOnboarding && (data?.storeId || user.storeId)
-      ? {
-          id: data?.storeId || user.storeId,
-          name: data?.storeName || user.storeName || 'Warung Anda',
-          ownerName: user.name,
-          email: user.email,
-          role: user.role,
-          isDemo: Boolean(user.isDemo || user.role === 'demo'),
-          waMode: data?.whatsappMode || data?.waMode || 'sandbox',
-        }
-      : null);
+  const needsStoreSetup = resolveNeedsStoreSetup(data, rawUser);
+  const user = rawUser
+    ? { ...rawUser, needsStoreSetup, needsOnboarding: needsStoreSetup }
+    : null;
+  const store = needsStoreSetup
+    ? null
+    : data?.store ||
+      (user && (data?.storeId || user.storeId)
+        ? {
+            id: data?.storeId || user.storeId,
+            name: data?.storeName || user.storeName || 'Warung Anda',
+            ownerName: user.name,
+            email: user.email,
+            role: user.role,
+            isDemo: Boolean(user.isDemo || user.role === 'demo'),
+            waMode: data?.whatsappMode || data?.waMode || 'sandbox',
+          }
+        : null);
 
   return {
     ...data,
     token,
     user,
     store,
-    needsOnboarding,
+    needsStoreSetup,
+    needsOnboarding: needsStoreSetup,
   };
 }
 
@@ -1274,37 +1297,50 @@ export const authService = {
     if (existing) {
       const authStatus = existing.authProvider === 'email' ? 'linked' : 'existing_google';
       existing.authProvider = existing.authProvider === 'email' ? 'linked' : 'google';
-      const needsOnboarding = !existing.isOnboardingComplete;
+      const needsStoreSetup =
+        !existing.isOnboardingComplete || !String(existing.storeName || '').trim();
       const token = `mock-jwt-google-${existing.id}-${Date.now()}`;
       const user = {
         id: existing.id,
         name: existing.name,
         email: existing.email,
         role: 'owner',
-        storeId: db.store.id,
-        storeName: existing.storeName || db.store.name,
+        storeId: needsStoreSetup ? null : db.store.id,
+        storeName: needsStoreSetup ? '' : existing.storeName || db.store.name,
         isDemo: false,
-        needsOnboarding,
+        needsStoreSetup,
+        needsOnboarding: needsStoreSetup,
         hasPassword: Boolean(existing.password),
         authProvider: existing.authProvider,
       };
       db.user = user;
-      db.store = {
-        ...db.store,
-        name: user.storeName,
-        ownerName: user.name,
-        email: user.email,
-        role: 'owner',
-        isDemo: false,
-        hasPassword: Boolean(existing.password),
-      };
+      let nextStore = null;
+      if (!needsStoreSetup) {
+        db.store = {
+          ...db.store,
+          name: user.storeName,
+          ownerName: user.name,
+          email: user.email,
+          role: 'owner',
+          isDemo: false,
+          hasPassword: Boolean(existing.password),
+        };
+        nextStore = db.store;
+      }
       saveMockDb(db);
       setStoredToken(token);
-      setStoredSession({ token, user, store: db.store });
-      return { token, user, store: db.store, needsOnboarding, authStatus };
+      setStoredSession({ token, user, store: nextStore });
+      return {
+        token,
+        user,
+        store: nextStore,
+        needsStoreSetup,
+        needsOnboarding: needsStoreSetup,
+        authStatus,
+      };
     }
 
-    // Skenario 1: User Google baru -> needsOnboarding: true
+    // Skenario 1: User Google baru -> needsStoreSetup: true
     const newGoogleUser = {
       id: uid('user-g'),
       name: googleName,
@@ -1327,6 +1363,7 @@ export const authService = {
       storeId: null,
       storeName: '',
       isDemo: false,
+      needsStoreSetup: true,
       needsOnboarding: true,
       hasPassword: false,
       authProvider: 'google',
@@ -1335,22 +1372,29 @@ export const authService = {
     saveMockDb(db);
     setStoredToken(token);
     setStoredSession({ token, user, store: null });
-    return { token, user, store: null, needsOnboarding: true, authStatus: 'new_google' };
+    return {
+      token,
+      user,
+      store: null,
+      needsStoreSetup: true,
+      needsOnboarding: true,
+      authStatus: 'new_google',
+    };
   },
 
-  async completeOnboarding({ storeName, pin }) {
+  async completeStoreSetup({ storeName, pin }) {
     if (!USE_MOCK) {
       const { data } = await apiClient.post('/api/auth/complete-onboarding', { storeName, pin });
       return persistRealAuthSession(data);
     }
     await delay();
     if (!storeName?.trim()) {
-      const err = new Error('Nama warung wajib diisi.');
+      const err = new Error('Nama toko wajib diisi.');
       err.status = 400;
       throw err;
     }
     if (!/^\d{6}$/.test(String(pin || ''))) {
-      const err = new Error('PIN keamanan harus 6 digit angka.');
+      const err = new Error('PIN keamanan harus terdiri dari 6 digit angka.');
       err.status = 400;
       throw err;
     }
@@ -1381,6 +1425,7 @@ export const authService = {
       ...activeUser,
       storeId: store.id,
       storeName: store.name,
+      needsStoreSetup: false,
       needsOnboarding: false,
       isDemo: false,
     };
@@ -1390,7 +1435,17 @@ export const authService = {
     saveMockDb(db);
     setStoredToken(token);
     setStoredSession({ token, user, store });
-    return { token, user, store };
+    return {
+      token,
+      user,
+      store,
+      needsStoreSetup: false,
+      needsOnboarding: false,
+    };
+  },
+
+  async completeOnboarding(payload) {
+    return this.completeStoreSetup(payload);
   },
 
   async loginDemo() {
@@ -1420,10 +1475,16 @@ export const authService = {
       throw err;
     }
     const db = loadMockDb();
+    const needsStoreSetup = resolveNeedsStoreSetup(session, session.user);
     return {
-      user: session.user,
-      store: session.user.needsOnboarding ? null : db.store,
-      needsOnboarding: Boolean(session.user.needsOnboarding),
+      user: {
+        ...session.user,
+        needsStoreSetup,
+        needsOnboarding: needsStoreSetup,
+      },
+      store: needsStoreSetup ? null : db.store,
+      needsStoreSetup,
+      needsOnboarding: needsStoreSetup,
     };
   },
 

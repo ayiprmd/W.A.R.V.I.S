@@ -103,6 +103,28 @@ export function useLandingLenis() {
     };
   }, []);
 
+  const scrollToTop = React.useCallback(() => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (lenisRef.current) {
+      if (prefersReducedMotion) {
+        lenisRef.current.scrollTo(0, { immediate: true });
+      } else {
+        lenisRef.current.scrollTo(0);
+      }
+      return;
+    }
+
+    if (typeof window === 'undefined') return;
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }, []);
+
   const scrollToAnchor = React.useCallback((target, options = {}) => {
     const offset = options.offset ?? -96;
     const isTop = target === '#top' || target === 'top';
@@ -111,36 +133,30 @@ export function useLandingLenis() {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    if (isTop) {
+      scrollToTop();
+      return;
+    }
+
     if (lenisRef.current && !prefersReducedMotion) {
-      if (isTop) {
-        lenisRef.current.scrollTo(0);
-      } else {
-        lenisRef.current.scrollTo(target, { offset });
-      }
+      lenisRef.current.scrollTo(target, { offset });
       return;
     }
 
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-    if (isTop) {
-      window.scrollTo({
-        top: 0,
-        behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      });
-      return;
-    }
-
     const selector = target.startsWith('#') ? target : `#${target}`;
     const el = document.querySelector(selector);
     if (!el) return;
 
-    el.scrollIntoView({
+    const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY + offset);
+    window.scrollTo({
+      top,
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      block: 'start',
     });
-  }, []);
+  }, [scrollToTop]);
 
-  return { scrollToAnchor };
+  return { scrollToAnchor, scrollToTop };
 }
 
 export default useLandingLenis;
