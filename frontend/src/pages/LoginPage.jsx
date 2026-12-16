@@ -253,7 +253,7 @@ export function LoginPage({ initialMode }) {
   const [regSubmitError, setRegSubmitError] = React.useState('');
   const [isRegSubmitting, setIsRegSubmitting] = React.useState(false);
 
-  // Tampilan mobile: 3 tombol bersih dulu pada tab Masuk, buka form email saat diklik
+  // Tampilan mobile: 3 tombol bersih dulu pada tab Masuk, buka sheet email/register via GPU slide-up
   const [mobileEmailOpen, setMobileEmailOpen] = React.useState(false);
 
   // Carousel otomatis looping untuk slogan/promosi (desktop & mobile)
@@ -354,6 +354,7 @@ export function LoginPage({ initialMode }) {
     setSubmitError('');
     setRegSubmitError('');
     if (targetMode === 'register') {
+      setMobileEmailOpen(false);
       if (location.pathname !== '/register') navigate('/register');
     } else {
       setMobileEmailOpen(false);
@@ -495,7 +496,7 @@ export function LoginPage({ initialMode }) {
       <div className="space-y-1.5">
         <Label
           htmlFor={isDesktopView ? 'login-identifier-desktop' : 'login-identifier-mobile'}
-          className="lg:sr-only"
+          className="md:sr-only"
         >
           Email atau Nomor HP
         </Label>
@@ -524,7 +525,7 @@ export function LoginPage({ initialMode }) {
       <div className="space-y-1.5">
         <Label
           htmlFor={isDesktopView ? 'login-password-desktop' : 'login-password-mobile'}
-          className="lg:sr-only"
+          className="md:sr-only"
         >
           Kata Sandi
         </Label>
@@ -548,7 +549,7 @@ export function LoginPage({ initialMode }) {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-            className="absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {showPassword ? (
               <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -573,7 +574,7 @@ export function LoginPage({ initialMode }) {
             setFieldErrors({});
             setSubmitError('');
           }}
-          className="font-medium text-[#66645E] underline-offset-4 hover:text-[#202022] hover:underline"
+          className="auth-press-subtle font-medium text-[#66645E] underline-offset-4 hover:text-[#202022] hover:underline"
         >
           Isi akun contoh
         </button>
@@ -585,7 +586,7 @@ export function LoginPage({ initialMode }) {
             setForgotStatus('');
             setForgotOpen(true);
           }}
-          className="font-semibold text-[#66645E] underline-offset-4 hover:text-[#202022] hover:underline"
+          className="auth-press-subtle font-semibold text-[#66645E] underline-offset-4 hover:text-[#202022] hover:underline"
         >
           Lupa kata sandi?
         </button>
@@ -602,7 +603,7 @@ export function LoginPage({ initialMode }) {
         variant="brand"
         loading={isSubmitting}
         disabled={isEnteringDemo || isRegSubmitting}
-        className="h-12 w-full rounded-xl text-body"
+        className="auth-press-brand h-12 w-full rounded-xl text-body"
       >
         Masuk ke Toko
       </Button>
@@ -712,7 +713,7 @@ export function LoginPage({ initialMode }) {
               type="button"
               onClick={() => setShowRegPassword((prev) => !prev)}
               aria-label={showRegPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-              className="absolute top-0 right-0 inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022]"
+              className="auth-press-subtle absolute top-0 right-0 inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022]"
             >
               {showRegPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -796,7 +797,7 @@ export function LoginPage({ initialMode }) {
         variant="brand"
         loading={isRegSubmitting}
         disabled={isEnteringDemo || isSubmitting}
-        className="mt-1 h-11 w-full rounded-xl text-body"
+        className="auth-press-brand mt-1 h-11 w-full rounded-xl text-body"
       >
         Daftar &amp; Buka Toko
       </Button>
@@ -816,7 +817,7 @@ export function LoginPage({ initialMode }) {
           const accepted = await promptInstall();
           if (accepted) showToast('Aplikasi dipasang ke layar utama.', 'success');
         }}
-        className="shrink-0 rounded-lg"
+        className="auth-press-outline shrink-0 rounded-lg"
       >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
         Pasang
@@ -826,16 +827,13 @@ export function LoginPage({ initialMode }) {
 
   return (
     <>
-      <main className="min-h-dvh w-full bg-white text-foreground sm:flex sm:items-center sm:justify-center sm:bg-[#FBFAF6] sm:p-6 lg:block lg:bg-white lg:p-0">
+      <main className="min-h-dvh w-full bg-white text-foreground">
         {/* =====================================================================
-            1. TAMPILAN MOBILE & TABLET (< lg): Tetap Utuh & Bersih
+            1. TAMPILAN MOBILE (< 768px / md:hidden):
+               - Penuh layar (edge-to-edge)
+               - Register & Email memakai GPU-composited Slide-Up Sheet (60fps, tanpa reflow kaku)
            ===================================================================== */}
-        <div
-          className={cn(
-            'flex min-h-dvh w-full flex-col justify-between bg-white lg:hidden',
-            'sm:min-h-[680px] sm:max-w-[420px] sm:overflow-hidden sm:rounded-[32px] sm:border sm:border-[#E5E2DC]',
-          )}
-        >
+        <div className="relative flex min-h-dvh w-full flex-col justify-between overflow-hidden bg-white md:hidden">
           {/* Hero Atas Mobile */}
           <section
             aria-label="Visual W.A.R.V.I.S"
@@ -846,7 +844,7 @@ export function LoginPage({ initialMode }) {
               className="login-hero-gradient pointer-events-none absolute inset-0 z-0"
             />
 
-            <header className="relative z-10 grid grid-cols-3 items-center">
+            <header className="relative z-10 mx-auto grid w-full max-w-[480px] grid-cols-3 items-center">
               <span className="justify-self-start text-body-sm font-semibold text-white/95">
                 ID
               </span>
@@ -858,18 +856,17 @@ export function LoginPage({ initialMode }) {
 
             <div
               className={cn(
-                'relative z-10 my-auto flex items-center gap-4',
-                isRegister ? 'py-4' : 'py-8',
+                'relative z-10 mx-auto my-auto flex w-full max-w-[480px] items-center gap-4 py-8 will-change-[transform,opacity] transition-all duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
+                isRegister || mobileEmailOpen
+                  ? '-translate-y-6 scale-[0.92] opacity-65'
+                  : 'translate-y-0 scale-100 opacity-100',
               )}
             >
               <div className="relative shrink-0 translate-y-1.5">
                 <JarvisMascot
                   variant={mobileMascotVariant}
                   size="xl"
-                  className={cn(
-                    'drop-shadow-[0_10px_20px_rgba(184,59,6,0.18)]',
-                    isRegister ? 'h-20 w-20' : 'h-24 w-24 sm:h-[104px] sm:w-[104px]',
-                  )}
+                  className="h-24 w-24 drop-shadow-[0_10px_20px_rgba(184,59,6,0.18)] sm:h-[104px] sm:w-[104px]"
                 />
                 <svg
                   aria-hidden="true"
@@ -913,7 +910,7 @@ export function LoginPage({ initialMode }) {
                       aria-hidden={idx !== trackIndex}
                       className="w-full shrink-0 pl-1 text-left select-none"
                     >
-                      <p className="text-[22px] leading-[1.16] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] sm:text-[25px]">
+                      <p className="text-[22px] leading-[1.16] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] sm:text-[26px]">
                         {slide.titleLine1}
                         <br />
                         {slide.titleLine2}
@@ -928,23 +925,186 @@ export function LoginPage({ initialMode }) {
             </div>
           </section>
 
-          {/* Sheet Putih Bawah Mobile */}
+          {/* Sheet Putih Dasar Mobile (3 Tombol Utama — selalu terpasang agar keluar-masuk halus) */}
           <section
-            aria-label="Autentikasi akun warung mobile"
-            className="relative z-20 -mt-6 flex flex-col rounded-t-[28px] bg-white px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(32,32,34,0.06)]"
+            aria-label="Pilihan masuk akun warung mobile"
+            aria-hidden={isRegister || mobileEmailOpen}
+            inert={isRegister || mobileEmailOpen ? true : undefined}
+            className={cn(
+              'relative z-20 -mt-6 flex flex-col rounded-t-[28px] bg-white px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(32,32,34,0.06)] will-change-[transform,opacity] transition-all duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
+              isRegister || mobileEmailOpen
+                ? 'pointer-events-none translate-y-6 scale-[0.98] opacity-0'
+                : 'translate-y-0 scale-100 opacity-100',
+            )}
           >
-            {isRegister ? (
-              <div className="animate-fade-in">
-                <div className="mb-4 flex items-center justify-between">
+            <div className="mx-auto flex w-full max-w-[480px] flex-col gap-3">
+              <Button
+                type="button"
+                variant="default"
+                loading={isEnteringDemo}
+                disabled={isSubmitting || isRegSubmitting}
+                onClick={handleDemoLogin}
+                className="auth-press-dark relative min-h-[52px] w-full rounded-2xl bg-[#202022] px-12 text-body font-semibold text-white hover:bg-[#363639]"
+              >
+                {!isEnteringDemo ? (
+                  <span className="absolute left-4 inline-flex items-center justify-center text-white">
+                    <MiniDuckIcon />
+                  </span>
+                ) : null}
+                <span>Masuk Mode Demo</span>
+              </Button>
+
+              <GoogleAuthSection
+                label="Lanjutkan dengan Google"
+                disabled={anyBusy}
+                iconPosition="left"
+                buttonClassName="auth-press-outline min-h-[52px] rounded-2xl border-[#E5E2DC] bg-white text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+              />
+
+              <Button
+                type="button"
+                variant="outline"
+                disabled={anyBusy}
+                onClick={() => setMobileEmailOpen(true)}
+                className="auth-press-outline relative min-h-[52px] w-full rounded-2xl border-[#E5E2DC] bg-white px-12 text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+              >
+                <span className="absolute left-4 inline-flex items-center justify-center text-[#202022]">
+                  <Mail className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span>Lanjutkan dengan Email</span>
+              </Button>
+
+              {submitError ? (
+                <p role="alert" className="pt-1 text-center text-body-sm text-destructive">
+                  {submitError}
+                </p>
+              ) : null}
+
+              <div className="mt-3 space-y-1.5 text-center">
+                <p className="text-body-sm text-[#66645E]">
+                  Belum punya akun?{' '}
                   <button
                     type="button"
-                    onClick={() => switchAuthMode('login')}
-                    className="inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
+                    onClick={() => switchAuthMode('register')}
+                    className="auth-press-subtle font-semibold text-[#F55814] hover:underline"
                   >
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                    Masuk
+                    Daftar Toko
                   </button>
-                  <span className="text-body-sm font-bold text-[#202022]">Daftar Toko</span>
+                </p>
+                <p className="text-caption text-[#66645E]/80">
+                  PIN Mode Demo: <span className="font-mono-code">123456</span>
+                </p>
+              </div>
+
+              {pwaInstallBanner}
+            </div>
+          </section>
+
+          {/* Backdrop Halus di Belakang Slide-Up Sheet Email / Register */}
+          <div
+            aria-hidden="true"
+            onClick={() => {
+              if (isRegister) switchAuthMode('login');
+              else if (mobileEmailOpen) {
+                setMobileEmailOpen(false);
+                setSubmitError('');
+              }
+            }}
+            className={cn(
+              'fixed inset-0 z-25 bg-[#202022]/18 transition-opacity duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
+              isRegister || mobileEmailOpen
+                ? 'pointer-events-auto opacity-100'
+                : 'pointer-events-none opacity-0',
+            )}
+          />
+
+          {/* GPU Slide-Up Sheet Mobile: Masuk dengan Email */}
+          <section
+            aria-label="Masuk dengan email mobile"
+            aria-hidden={!mobileEmailOpen || isRegister}
+            inert={!mobileEmailOpen || isRegister ? true : undefined}
+            style={{
+              transform:
+                mobileEmailOpen && !isRegister
+                  ? 'translate3d(0, 0%, 0)'
+                  : 'translate3d(0, 105%, 0)',
+            }}
+            className="fixed inset-x-0 bottom-0 z-30 max-h-[82dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[480ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
+          >
+            <div className="mx-auto w-full max-w-[480px]">
+              <div
+                aria-hidden="true"
+                className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E5E2DC]"
+              />
+
+              <div className="mb-4 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileEmailOpen(false);
+                    setSubmitError('');
+                  }}
+                  className="auth-press-subtle inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Kembali
+                </button>
+                <span className="text-body-sm font-semibold text-[#202022]">
+                  Masuk dengan Email
+                </span>
+              </div>
+
+              {renderLoginForm(false)}
+            </div>
+          </section>
+
+          {/* GPU Slide-Up Sheet Mobile: Daftar Toko (Selalu terpasang — meluncur naik & turun 60fps) */}
+          <section
+            aria-label="Daftar toko baru mobile"
+            aria-hidden={!isRegister}
+            inert={!isRegister ? true : undefined}
+            style={{
+              transform: isRegister ? 'translate3d(0, 0%, 0)' : 'translate3d(0, 105%, 0)',
+            }}
+            className="fixed inset-x-0 bottom-0 z-40 max-h-[86dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
+          >
+            <div className="mx-auto w-full max-w-[480px]">
+              <div
+                aria-hidden="true"
+                className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E5E2DC]"
+              />
+
+              <div className="mb-4 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => switchAuthMode('login')}
+                  className="auth-press-subtle inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Masuk
+                </button>
+                <span className="text-body-sm font-bold text-[#202022]">Daftar Toko</span>
+              </div>
+
+              <div
+                className={cn(
+                  'transition-all duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
+                  isRegister
+                    ? 'translate-y-0 opacity-100 delay-[100ms]'
+                    : 'translate-y-3 opacity-0',
+                )}
+              >
+                <GoogleAuthSection
+                  label="Daftar dengan Google"
+                  disabled={anyBusy}
+                  iconPosition="left"
+                  buttonClassName="auth-press-outline h-11 rounded-2xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                />
+
+                <div className="relative my-3 flex items-center">
+                  <div className="flex-1 border-t border-[#E5E2DC]" />
+                  <span className="px-3 text-caption text-[#66645E]">atau isi data</span>
+                  <div className="flex-1 border-t border-[#E5E2DC]" />
                 </div>
 
                 {renderRegisterForm('reg-mobile')}
@@ -954,105 +1114,22 @@ export function LoginPage({ initialMode }) {
                   <button
                     type="button"
                     onClick={() => switchAuthMode('login')}
-                    className="font-semibold text-[#F55814] hover:underline"
+                    className="auth-press-subtle font-semibold text-[#F55814] hover:underline"
                   >
                     Masuk di sini
                   </button>
                 </p>
               </div>
-            ) : !mobileEmailOpen ? (
-              <div className="flex flex-col gap-3">
-                <Button
-                  type="button"
-                  variant="default"
-                  loading={isEnteringDemo}
-                  disabled={isSubmitting || isRegSubmitting}
-                  onClick={handleDemoLogin}
-                  className="relative min-h-[52px] w-full rounded-2xl bg-[#202022] px-12 text-body font-semibold text-white hover:bg-[#363639]"
-                >
-                  {!isEnteringDemo ? (
-                    <span className="absolute left-4 inline-flex items-center justify-center text-white">
-                      <MiniDuckIcon />
-                    </span>
-                  ) : null}
-                  <span>Masuk Mode Demo</span>
-                </Button>
-
-                <GoogleAuthSection
-                  label="Lanjutkan dengan Google"
-                  disabled={anyBusy}
-                  iconPosition="left"
-                  buttonClassName="min-h-[52px] rounded-2xl border-[#E5E2DC] bg-white text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                />
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={anyBusy}
-                  onClick={() => setMobileEmailOpen(true)}
-                  className="relative min-h-[52px] w-full rounded-2xl border-[#E5E2DC] bg-white px-12 text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                >
-                  <span className="absolute left-4 inline-flex items-center justify-center text-[#202022]">
-                    <Mail className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span>Lanjutkan dengan Email</span>
-                </Button>
-
-                {submitError ? (
-                  <p role="alert" className="pt-1 text-center text-body-sm text-destructive">
-                    {submitError}
-                  </p>
-                ) : null}
-
-                <div className="mt-3 space-y-1.5 text-center">
-                  <p className="text-body-sm text-[#66645E]">
-                    Belum punya akun?{' '}
-                    <button
-                      type="button"
-                      onClick={() => switchAuthMode('register')}
-                      className="font-semibold text-[#F55814] hover:underline"
-                    >
-                      Daftar Toko
-                    </button>
-                  </p>
-                  <p className="text-caption text-[#66645E]/80">
-                    PIN Mode Demo: <span className="font-mono-code">123456</span>
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="animate-fade-in">
-                <div className="mb-4 flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileEmailOpen(false);
-                      setSubmitError('');
-                    }}
-                    className="inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
-                  >
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                    Kembali
-                  </button>
-                  <span className="text-body-sm font-semibold text-[#202022]">
-                    Masuk dengan Email
-                  </span>
-                </div>
-
-                {renderLoginForm(false)}
-              </div>
-            )}
-
-            {pwaInstallBanner}
+            </div>
           </section>
         </div>
 
         {/* =====================================================================
-            2. TAMPILAN DESKTOP (>= lg): Organic Morphing Blob Reveal Transition
-               - Tanpa container card pembatas: form Login & Register langsung di atas putih bersih
-               - Seluruh teks, maskot, & logo W.A.R.V.I.S meluncur halus via GPU translate3d
+            2. TAMPILAN TABLET / iPAD (md: >= 768px) & DESKTOP (lg: >= 1024px):
+               - Organic Morphing Blob Reveal Transition responsif penuh di iPad & Desktop
+               - Form langsung di atas background putih + seluruh tombol dengan efek button press
            ===================================================================== */}
-        <div className="relative hidden min-h-dvh w-full overflow-hidden bg-white lg:block">
+        <div className="relative hidden min-h-dvh w-full overflow-hidden bg-white md:block">
           {/* Definisi SVG clipPath objectBoundingBox (0..1) untuk Shape Morphing / Mask Transition */}
           <svg
             aria-hidden="true"
@@ -1077,11 +1154,11 @@ export function LoginPage({ initialMode }) {
               aria-label="Daftar toko baru"
               aria-hidden={!isRegister}
               inert={!isRegister ? true : undefined}
-              className="flex min-h-dvh flex-col items-center justify-center py-8 pr-14 pl-10 xl:pr-20 xl:pl-14"
+              className="flex min-h-dvh flex-col items-center justify-center py-6 pr-10 pl-7 lg:py-8 lg:pr-14 lg:pl-10 xl:pr-20 xl:pl-14"
             >
               <div
                 className={cn(
-                  'w-full max-w-[410px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)]',
+                  'w-full max-w-[340px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)] lg:max-w-[410px]',
                   isRegister
                     ? 'translate-x-0 opacity-100 duration-700 delay-[220ms]'
                     : 'pointer-events-none -translate-x-12 opacity-0 duration-300',
@@ -1089,15 +1166,15 @@ export function LoginPage({ initialMode }) {
               >
                 <div
                   className={cn(
-                    'mb-5 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                    'mb-4 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-5',
                     isRegister ? 'translate-x-0 delay-[250ms]' : '-translate-x-6',
                   )}
                 >
                   <div>
-                    <h1 className="text-[30px] leading-tight font-bold tracking-tight text-[#202022]">
+                    <h1 className="text-[24px] leading-tight font-bold tracking-tight text-[#202022] lg:text-[30px]">
                       Daftar toko baru
                     </h1>
-                    <p className="mt-1 text-body-sm text-[#66645E]">
+                    <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
                       Siapkan nama warung &amp; PIN 6 digit.
                     </p>
                   </div>
@@ -1114,10 +1191,10 @@ export function LoginPage({ initialMode }) {
                 <GoogleAuthSection
                   label="Daftar dengan Google"
                   disabled={anyBusy}
-                  buttonClassName="h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                  buttonClassName="auth-press-outline h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
                 />
 
-                <div className="relative my-3.5 flex items-center">
+                <div className="relative my-3 flex items-center lg:my-3.5">
                   <div className="flex-1 border-t border-[#E5E2DC]" />
                   <span className="px-3 text-caption text-[#66645E]">atau isi data toko</span>
                   <div className="flex-1 border-t border-[#E5E2DC]" />
@@ -1125,12 +1202,12 @@ export function LoginPage({ initialMode }) {
 
                 {renderRegisterForm('reg-desktop')}
 
-                <p className="mt-5 text-center text-body-sm text-[#66645E]">
+                <p className="mt-4 text-center text-body-sm text-[#66645E] lg:mt-5">
                   Sudah punya akun warung?{' '}
                   <button
                     type="button"
                     onClick={() => switchAuthMode('login')}
-                    className="font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
+                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
                   >
                     Masuk ke Toko
                   </button>
@@ -1145,11 +1222,11 @@ export function LoginPage({ initialMode }) {
               aria-label="Masuk ke akun warung"
               aria-hidden={isRegister}
               inert={isRegister ? true : undefined}
-              className="flex min-h-dvh flex-col items-center justify-center py-8 pr-10 pl-14 xl:pr-14 xl:pl-20"
+              className="flex min-h-dvh flex-col items-center justify-center py-6 pr-7 pl-10 lg:py-8 lg:pr-10 lg:pl-14 xl:pr-14 xl:pl-20"
             >
               <div
                 className={cn(
-                  'w-full max-w-[400px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)]',
+                  'w-full max-w-[336px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)] lg:max-w-[400px]',
                   !isRegister
                     ? 'translate-x-0 opacity-100 duration-700 delay-[220ms]'
                     : 'pointer-events-none translate-x-12 opacity-0 duration-300',
@@ -1157,15 +1234,15 @@ export function LoginPage({ initialMode }) {
               >
                 <div
                   className={cn(
-                    'mb-6 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                    'mb-5 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-6',
                     !isRegister ? 'translate-x-0 delay-[250ms]' : 'translate-x-6',
                   )}
                 >
                   <div>
-                    <h1 className="text-[30px] leading-tight font-bold tracking-tight text-[#202022]">
+                    <h1 className="text-[24px] leading-tight font-bold tracking-tight text-[#202022] lg:text-[30px]">
                       Masuk ke toko
                     </h1>
-                    <p className="mt-1 text-body-sm text-[#66645E]">
+                    <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
                       Kelola transaksi &amp; stok warung Anda.
                     </p>
                   </div>
@@ -1194,7 +1271,7 @@ export function LoginPage({ initialMode }) {
                     <GoogleAuthSection
                       label="Lanjutkan dengan Google"
                       disabled={anyBusy}
-                      buttonClassName="h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                      buttonClassName="auth-press-outline h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
                     />
 
                     <Button
@@ -1203,7 +1280,7 @@ export function LoginPage({ initialMode }) {
                       loading={isEnteringDemo}
                       disabled={isSubmitting || isRegSubmitting}
                       onClick={handleDemoLogin}
-                      className="h-11 w-full rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                      className="auth-press-outline h-11 w-full rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
                     >
                       {!isEnteringDemo ? <MiniDuckIcon className="text-[#202022]" /> : null}
                       <span>Mode Demo</span>
@@ -1219,7 +1296,7 @@ export function LoginPage({ initialMode }) {
                     <button
                       type="button"
                       onClick={() => switchAuthMode('register')}
-                      className="font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
+                      className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
                     >
                       Daftar Toko
                     </button>
@@ -1242,7 +1319,7 @@ export function LoginPage({ initialMode }) {
           />
 
           {/* LAYER UTAMA ORGANIC MORPHING BLOB (z-30):
-              Logo & Slogan meluncur mulus 100% GPU translate3d (tanpa lompatan justify-content) */}
+              Logo & Slogan meluncur mulus 100% GPU translate3d pada iPad/Tablet & Desktop */}
           <div
             style={{
               clipPath: 'url(#warvis-desktop-blob-clip)',
@@ -1252,8 +1329,8 @@ export function LoginPage({ initialMode }) {
           >
             <div aria-hidden="true" className="login-blob-gradient absolute inset-0" />
 
-            <div className="relative flex h-full min-h-dvh w-full flex-col justify-between px-11 py-9 xl:px-14">
-              {/* Brand W.A.R.V.I.S: Teknik dual-translate3d agar ikon & teks meluncur mulus dari Kiri Atas ke Kanan Atas */}
+            <div className="relative flex h-full min-h-dvh w-full flex-col justify-between px-8 py-7 lg:px-11 lg:py-9 xl:px-14">
+              {/* Brand W.A.R.V.I.S: Teknik dual-translate3d agar ikon & teks meluncur mulus Kiri <-> Kanan */}
               <header className="w-full overflow-visible">
                 <div
                   style={{
@@ -1275,18 +1352,18 @@ export function LoginPage({ initialMode }) {
                     >
                       W
                     </span>
-                    <span className="text-[20px] font-bold tracking-tight text-white">
+                    <span className="text-[18px] font-bold tracking-tight text-white lg:text-[20px]">
                       W.A.R.V.I.S
                     </span>
                   </div>
                 </div>
               </header>
 
-              {/* Display Kata-Kata Slogan Otomatis: Staggered GPU Slide Kiri <-> Kanan (Judul mendahului Subjudul) */}
+              {/* Display Kata-Kata Slogan Otomatis: Staggered GPU Slide Kiri <-> Kanan (Responsif iPad & Desktop) */}
               <div
                 onMouseEnter={() => setIsSliderPaused(true)}
                 onMouseLeave={() => setIsSliderPaused(false)}
-                className="pointer-events-auto my-auto w-full space-y-3.5 pb-14"
+                className="pointer-events-auto my-auto w-full space-y-3 pb-10 lg:space-y-3.5 lg:pb-14"
               >
                 {/* Track Judul Slogan */}
                 <div
@@ -1295,7 +1372,7 @@ export function LoginPage({ initialMode }) {
                   }}
                   className="w-full will-change-transform transition-transform duration-[900ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
                 >
-                  <div className="w-full max-w-[440px] overflow-hidden text-left">
+                  <div className="w-full max-w-[305px] overflow-hidden text-left lg:max-w-[440px]">
                     <div
                       onTransitionEnd={handleSlideTransitionEnd}
                       style={{ transform: `translate3d(-${trackIndex * 100}%, 0, 0)` }}
@@ -1309,9 +1386,9 @@ export function LoginPage({ initialMode }) {
                         <div
                           key={`desktop-title-${slide.titleLine1}-${idx}`}
                           aria-hidden={idx !== trackIndex}
-                          className="w-full shrink-0 pr-3 select-none"
+                          className="w-full shrink-0 pr-2 select-none lg:pr-3"
                         >
-                          <p className="text-[34px] leading-[1.15] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] xl:text-[42px]">
+                          <p className="text-[26px] leading-[1.16] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] lg:text-[34px] xl:text-[42px]">
                             {slide.titleLine1}
                             <br />
                             {slide.titleLine2}
@@ -1322,14 +1399,14 @@ export function LoginPage({ initialMode }) {
                   </div>
                 </div>
 
-                {/* Track Subjudul Slogan (Meluncur menyusul dengan delay halus 75ms agar terasa organik) */}
+                {/* Track Subjudul Slogan (Meluncur menyusul dengan delay halus 75ms) */}
                 <div
                   style={{
                     transform: isRegister ? 'translate3d(55%, 0, 0)' : 'translate3d(0%, 0, 0)',
                   }}
                   className="w-full will-change-transform transition-transform delay-75 duration-[950ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
                 >
-                  <div className="w-full max-w-[400px] overflow-hidden text-left">
+                  <div className="w-full max-w-[290px] overflow-hidden text-left lg:max-w-[400px]">
                     <div
                       style={{ transform: `translate3d(-${trackIndex * 100}%, 0, 0)` }}
                       className={cn(
@@ -1342,9 +1419,9 @@ export function LoginPage({ initialMode }) {
                         <div
                           key={`desktop-sub-${slide.titleLine1}-${idx}`}
                           aria-hidden={idx !== trackIndex}
-                          className="w-full shrink-0 pr-3 select-none"
+                          className="w-full shrink-0 pr-2 select-none lg:pr-3"
                         >
-                          <p className="max-w-[380px] text-[15px] leading-relaxed font-medium text-white/90 xl:text-[16px]">
+                          <p className="max-w-[280px] text-[13.5px] leading-relaxed font-medium text-white/90 lg:max-w-[380px] lg:text-[15px] xl:text-[16px]">
                             {slide.subtitle}
                           </p>
                         </div>
