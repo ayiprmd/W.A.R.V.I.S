@@ -62,7 +62,7 @@ function HomeSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Memuat data beranda">
       {/* 4 Metric Card Skeletons */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
@@ -76,7 +76,7 @@ function HomeSkeleton() {
       </div>
 
       {/* 3 Blok Utama: Kartu Komando Jarvis + Perlu Perhatian + Transaksi Terakhir Skeleton */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:gap-6 lg:items-start">
+      <div className="grid w-full grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:items-start lg:gap-6">
         <div className="min-w-0 rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-7 lg:col-start-1 lg:row-start-1">
           <div className="h-5 w-48 max-w-full rounded-xs bg-muted animate-skeleton" />
           <div className="mt-2 h-4 w-64 max-w-full rounded-xs bg-muted animate-skeleton" />
@@ -177,7 +177,7 @@ export function HomePage() {
 
   if (isLoading && !metrics) {
     return (
-      <section className="space-y-4">
+      <section className="w-full space-y-4">
         <header>
           <h1 className="text-title text-foreground">Beranda</h1>
         </header>
@@ -188,7 +188,7 @@ export function HomePage() {
 
   if (loadError && !metrics) {
     return (
-      <section className="space-y-4">
+      <section className="w-full space-y-4">
         <header>
           <h1 className="text-title text-foreground">Beranda</h1>
         </header>
@@ -213,15 +213,15 @@ export function HomePage() {
   const lowStockCount = metrics?.lowStockCount ?? 0;
 
   return (
-    <section className="space-y-6">
+    <section className="w-full space-y-6">
       {/* Header Judul Halaman (Desktop terlihat jelas, Mobile ringkas) */}
-      <header className="flex items-center justify-between gap-2">
+      <header className="flex w-full items-center justify-between gap-2">
         <h1 className="text-title text-foreground">Beranda</h1>
         <span className="text-caption text-muted-foreground">Ringkasan hari ini</span>
       </header>
 
       {/* A. Ringkasan 4 Kartu Metrik Harian (Opsi C Hybrid, Grid 2x2 Mobile, 4 Kolom Desktop) */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {/* 1. Omzet Hari Ini (Kartu Utama Matte Charcoal) */}
         <button
           type="button"
@@ -336,7 +336,7 @@ export function HomePage() {
       </div>
 
       {/* Grid Utama 3 Blok: Kartu Komando Jarvis, Perlu Perhatian, dan Transaksi Terakhir */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:gap-6 lg:items-start">
+      <div className="grid w-full grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:items-start lg:gap-6">
         {/* Blok 1: Kartu Pusat Komando Suara Jarvis & Quick Prompt Chips */}
         <Card className="relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-7 lg:col-start-1 lg:row-start-1">
           {/* Layer Belakang: Gradasi Oranye Lembut ke Putih */}

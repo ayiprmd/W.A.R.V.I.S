@@ -880,7 +880,7 @@ export function AppShell({ children }) {
       </aside>
 
       {/* Wrapper Area Utama */}
-      <div className="flex min-h-dvh min-w-0 flex-col md:pl-64">
+      <div className="flex min-h-dvh w-full min-w-0 flex-col md:pl-64">
         {/* Top App Bar Mobile (< 768px, sticky top, 56px) */}
         <header className="sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-card px-4 pt-safe md:hidden">
           <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -949,8 +949,8 @@ export function AppShell({ children }) {
         ) : null}
 
         {/* Area Konten Utama dengan Transisi Masuk Ringan 150ms & Padding Bawah Aman */}
-        <main className="w-full max-w-[1040px] flex-1 px-4 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 md:pb-8 lg:px-8">
-          <div key={location.pathname} className="animate-fade-in">
+        <main className="mx-auto w-full max-w-[1800px] min-w-0 flex-1 px-4 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 md:pb-8 lg:px-8">
+          <div key={location.pathname} className="w-full min-w-0 animate-fade-in">
             {children || <Outlet />}
           </div>
         </main>

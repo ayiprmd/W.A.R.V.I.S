@@ -181,7 +181,7 @@ export function ReportsPage() {
       </div>
 
       {/* 4 Kartu Ringkasan Kinerja (Grid 2x2 Mobile, 4 Kolom Desktop) */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {isLoading && !summary ? (
           [1, 2, 3, 4].map((idx) => (
             <Card key={idx}>

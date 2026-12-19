@@ -616,7 +616,7 @@ export function ProductsPage() {
 
           {/* Daftar Produk */}
           {isLoading ? (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
               {Array.from({ length: 4 }).map((_, i) => (
                 <Card key={i} className="space-y-3 p-4">
                   <div className="h-4 w-40 rounded-xs bg-muted animate-skeleton" />
@@ -645,7 +645,7 @@ export function ProductsPage() {
               </Button>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
               {filteredProducts.map((product) => {
                 const stockBadge = getStockBadge(product);
                 const supplier = supplierById.get(product.supplierId);
@@ -790,7 +790,7 @@ export function ProductsPage() {
               </Button>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
               {filteredSuppliers.map((sup) => (
                 <Card key={sup.id} className="flex flex-col gap-3 p-4">
                   <div className="space-y-1.5">

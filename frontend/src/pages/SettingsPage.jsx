@@ -356,7 +356,7 @@ export function SettingsPage() {
   const accountPreview = `${ownerName || user?.name || 'Pemilik Warung'}${user?.email ? ` · ${user.email}` : ''}`;
 
   return (
-    <section className="flex w-full max-w-3xl flex-col gap-5 pb-6 md:pb-4">
+    <section className="flex w-full flex-col gap-5 pb-6 md:pb-4">
       <header className="space-y-1">
         <h1 className="text-title text-[#202022]">Pengaturan Toko</h1>
         <p className="text-body-sm text-[#66645E]">
@@ -364,9 +364,9 @@ export function SettingsPage() {
         </p>
       </header>
 
-      <div>
+      <div className="grid w-full grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start xl:gap-6">
         {/* Grup 1: Pengaturan Utama Operasional Toko */}
-        <section aria-labelledby="settings-group-main">
+        <section aria-labelledby="settings-group-main" className="xl:col-span-7">
           <h2
             id="settings-group-main"
             className="mb-2 px-1 text-caption font-semibold text-[#66645E]"
@@ -840,7 +840,7 @@ export function SettingsPage() {
         </section>
 
         {/* Grup 2: Data, Demo & Akun */}
-        <section aria-labelledby="settings-group-account" className="mt-4">
+        <section aria-labelledby="settings-group-account" className="xl:col-span-5">
           <h2
             id="settings-group-account"
             className="mb-2 px-1 text-caption font-semibold text-[#66645E]"

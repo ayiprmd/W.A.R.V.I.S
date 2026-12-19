@@ -16,7 +16,7 @@ export function PageContentSkeleton({ label = 'Memuat halaman', className }) {
       </div>
 
       {/* 4 Kartu KPI Skeleton */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
@@ -99,7 +99,7 @@ export function AppShellSkeleton({ label = 'Memuat sesi warung', overlay = false
         </div>
       </aside>
 
-      <div className="flex min-h-dvh flex-col md:pl-64">
+      <div className="flex min-h-dvh w-full min-w-0 flex-col md:pl-64">
         {/* Mobile Top Bar Skeleton */}
         <div
           aria-hidden="true"
@@ -112,7 +112,7 @@ export function AppShellSkeleton({ label = 'Memuat sesi warung', overlay = false
           </div>
         </div>
 
-        <main className="w-full max-w-[1040px] flex-1 px-4 pt-4 pb-24 md:px-6 md:pt-6 md:pb-8 lg:px-8">
+        <main className="mx-auto w-full max-w-[1800px] min-w-0 flex-1 px-4 pt-4 pb-24 md:px-6 md:pt-6 md:pb-8 lg:px-8">
           <PageContentSkeleton label={label} />
         </main>
       </div>
