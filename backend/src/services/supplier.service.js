@@ -163,6 +163,59 @@ export async function updateSupplier(storeId, supplierId, updates) {
     .where(and(eq(suppliers.id, safeId), eq(suppliers.storeId, storeId)))
     .returning();
 
+  // Sinkronkan kartu pending draftPurchaseOrder / sendPurchaseOrderWA milik supplier ini
+  // agar selalu menampilkan nomor WA & nama supplier terbaru.
+  if (updates.whatsappNumber !== undefined || updates.name !== undefined) {
+    const pendingPoCards = await db
+      .select()
+      .from(agentAuditLogs)
+      .where(
+        and(
+          eq(agentAuditLogs.storeId, storeId),
+          eq(agentAuditLogs.status, 'pending'),
+          inArray(agentAuditLogs.toolName, [
+            'draftPurchaseOrder',
+            'sendPurchaseOrderWA',
+          ]),
+        ),
+      );
+
+    for (const row of pendingPoCards) {
+      const payload =
+        row.actionPayload && typeof row.actionPayload === 'object'
+          ? row.actionPayload
+          : null;
+      if (!payload || payload.supplierId !== saved.id) continue;
+
+      const prevCardArgs =
+        payload.cardArgs && typeof payload.cardArgs === 'object'
+          ? payload.cardArgs
+          : {};
+      const nextPayload = {
+        ...payload,
+        supplierName: saved.name,
+        ...(row.toolName === 'sendPurchaseOrderWA'
+          ? { supplierPhone: saved.whatsappNumber }
+          : {}),
+        ...(row.toolName === 'draftPurchaseOrder'
+          ? { cardTitle: `Draf PO · ${saved.name}` }
+          : {}),
+        cardArgs: {
+          ...prevCardArgs,
+          supplierName: saved.name,
+          supplierPhone: saved.whatsappNumber,
+        },
+      };
+
+      await db
+        .update(agentAuditLogs)
+        .set({ actionPayload: nextPayload })
+        .where(
+          and(eq(agentAuditLogs.id, row.id), eq(agentAuditLogs.storeId, storeId)),
+        );
+    }
+  }
+
   const { productCountMap, priceHistoryMap } = await loadSupplierMeta(storeId, [
     saved.id,
   ]);

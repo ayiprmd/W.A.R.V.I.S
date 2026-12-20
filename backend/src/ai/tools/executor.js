@@ -112,6 +112,7 @@ export async function executePendingAction(
     let relatedEntityType = null;
     let relatedEntityId = null;
     let resultSnapshot = null;
+    let waUrl = null;
 
     if (toolName === 'recordSale') {
       const trx = await createTransaction(storeId, {
@@ -213,31 +214,39 @@ export async function executePendingAction(
       referenceCode = res.poCode || payload.poCode || null;
       relatedEntityType = 'purchase_order';
       relatedEntityId = payload.purchaseOrderId;
+      waUrl = effectiveWaMode === 'real' ? res.waUrl || null : null;
       resultSnapshot = {
         poCode: referenceCode,
         waMode: effectiveWaMode,
         status: res.status,
+        ...(waUrl ? { waUrl } : {}),
       };
       executionResult =
         effectiveWaMode === 'real'
-          ? `Pesan WA PO ${referenceCode} berhasil dikirim ke ${payload.supplierName}.`
-          : `Pesan WA PO ${referenceCode} disimulasikan terkirim ke ${payload.supplierName} (mode Sandbox).`;
+          ? res.deliveryChannel === 'gateway'
+            ? `Pesan WhatsApp pesanan ${referenceCode} berhasil dikirim ke ${payload.supplierName}.`
+            : `Pesan WhatsApp pesanan ${referenceCode} untuk ${payload.supplierName} siap dikirim. Tekan tombol Buka WhatsApp untuk melanjutkan.`
+          : `Pesan WhatsApp pesanan ${referenceCode} disimulasikan terkirim ke ${payload.supplierName} (mode Sandbox).`;
     } else if (toolName === 'sendKasbonReminderWA') {
       const res = await sendKasbonReminder(storeId, payload.customerId, {
         customMessage: payload.customMessage || '',
       });
       relatedEntityType = 'customer';
       relatedEntityId = payload.customerId;
+      waUrl = res.waMode === 'real' ? res.waUrl || null : null;
       resultSnapshot = {
         customerName: res.customerName,
         remainingBalance: res.remainingBalance,
         waMode: res.waMode,
         status: res.status,
+        ...(waUrl ? { waUrl } : {}),
       };
       executionResult =
         res.waMode === 'real'
-          ? `Pengingat kasbon WA berhasil dikirim ke ${res.customerName}.`
-          : `Pengingat kasbon WA untuk ${res.customerName} tercatat di Sandbox.`;
+          ? res.deliveryChannel === 'gateway'
+            ? `Pengingat kasbon WhatsApp berhasil dikirim ke ${res.customerName}.`
+            : `Pengingat kasbon WhatsApp untuk ${res.customerName} siap dikirim. Tekan tombol Buka WhatsApp untuk melanjutkan.`
+          : `Pengingat kasbon WhatsApp untuk ${res.customerName} tercatat di Sandbox.`;
     } else if (toolName === 'deleteProduct') {
       const res = await softDeleteProduct(storeId, payload.productId);
       referenceCode = payload.sku || res.product?.sku || null;
@@ -311,7 +320,29 @@ export async function executePendingAction(
     } else if (toolName === 'manageProduct') {
       const action = payload.action;
       if (action === 'create') {
-        const created = await createProduct(storeId, payload.productData || {});
+        const rawData = payload.productData || {};
+        const rawInitialStock =
+          rawData.stock ??
+          rawData.initialStock ??
+          payload.stock ??
+          payload.initialStock ??
+          0;
+        const parsedStock = Number(rawInitialStock);
+        const productInput = {
+          name: rawData.name || payload.name,
+          variant: rawData.variant ?? null,
+          category: rawData.category || 'Lainnya',
+          unit: rawData.unit || 'pcs',
+          packUnit: rawData.packUnit ?? null,
+          packConversion: Math.max(1, Math.floor(Number(rawData.packConversion || 1))),
+          sellPrice: Math.max(0, Math.floor(Number(rawData.sellPrice ?? 0))),
+          costPrice: Math.max(0, Math.floor(Number(rawData.costPrice ?? 0))),
+          stock: Math.max(0, Math.floor(Number.isFinite(parsedStock) ? parsedStock : 0)),
+          minStock: Math.max(0, Math.floor(Number(rawData.minStock ?? 5))),
+          aliases: Array.isArray(rawData.aliases) ? rawData.aliases : [],
+          defaultSupplierId: rawData.defaultSupplierId ?? null,
+        };
+        const created = await createProduct(storeId, productInput);
         referenceCode = created.sku;
         relatedEntityType = 'product';
         relatedEntityId = created.id;
@@ -319,9 +350,14 @@ export async function executePendingAction(
           productId: created.id,
           sku: created.sku,
           name: created.name,
+          category: created.category,
+          unit: created.unit,
+          costPrice: created.costPrice,
           sellPrice: created.sellPrice,
+          stock: created.stock,
+          minStock: created.minStock,
         };
-        executionResult = `Produk baru ${created.name} (${formatRupiahPlain(created.sellPrice)}) berhasil ditambahkan.`;
+        executionResult = `Produk baru ${created.name} (${formatRupiahPlain(created.sellPrice)}, stok awal ${created.stock} ${created.unit}) berhasil ditambahkan.`;
       } else if (action === 'update') {
         const updated = await updateProduct(
           storeId,
@@ -372,7 +408,7 @@ export async function executePendingAction(
           status: res.status,
           priceHistoryRecorded: res.priceHistoryRecorded,
         };
-        executionResult = `Penerimaan barang PO ${res.poCode} tercatat (${res.status === 'received' ? 'lengkap' : 'sebagian'}), stok dan harga referensi diperbarui.`;
+        executionResult = `Penerimaan barang ${res.poCode} tercatat (${res.status === 'received' ? 'lengkap' : 'sebagian'}), stok dan harga referensi diperbarui.`;
       } else if (payload.mode === 'direct') {
         const res = await directReceivePurchaseOrder(storeId, {
           supplierId: payload.supplierId || null,
@@ -433,6 +469,7 @@ export async function executePendingAction(
           executionResult,
           relatedEntityType,
           relatedEntityId,
+          ...(waUrl ? { waUrl } : {}),
           result: resultSnapshot,
         },
       })
@@ -448,6 +485,7 @@ export async function executePendingAction(
       executionResult,
       relatedEntityType,
       relatedEntityId,
+      ...(waUrl ? { waUrl } : {}),
       card: serializeHitlCard(updatedRow),
     };
   } finally {

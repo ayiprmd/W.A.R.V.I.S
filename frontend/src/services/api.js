@@ -3431,13 +3431,13 @@ export const agentService = {
     };
   },
 
-  async synthesizeSpeech(text) {
+  async synthesizeSpeech(text, { normalizeOnly = false } = {}) {
     if (!USE_MOCK) {
       const cleanText = String(text || '').trim();
-      if (!cleanText) return null;
+      if (!cleanText) return { audioBlob: null, fallbackText: null };
       const response = await apiClient.post(
         '/api/voice/tts',
-        { text: cleanText },
+        normalizeOnly ? { text: cleanText, normalizeOnly: true } : { text: cleanText },
         { responseType: 'blob', timeout: 15000 },
       );
       const contentType = String(
@@ -3448,13 +3448,24 @@ export const agentService = {
         response.data instanceof Blob &&
         response.data.size > 0
       ) {
-        return response.data;
+        return { audioBlob: response.data, fallbackText: null };
       }
-      // Backend mengembalikan JSON { fallback: 'webspeech', text }
-      return null;
+      // Backend mengembalikan JSON { fallback: 'webspeech', text: normalizedText }
+      if (response.data instanceof Blob) {
+        try {
+          const rawJson = await response.data.text();
+          const parsed = JSON.parse(rawJson);
+          if (typeof parsed?.text === 'string' && parsed.text.trim()) {
+            return { audioBlob: null, fallbackText: parsed.text.trim() };
+          }
+        } catch {
+          // Abaikan bila gagal parse JSON fallback
+        }
+      }
+      return { audioBlob: null, fallbackText: null };
     }
     await delay(150);
-    return null;
+    return { audioBlob: null, fallbackText: null };
   },
 
   async chat({ message, triggerType = 'text', inputSource, history = [] }) {

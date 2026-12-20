@@ -215,7 +215,7 @@ export function JarvisProvider({ children }) {
   }, []);
 
   const speak = React.useCallback(
-    async (text, { forceVisualSpeaking = false } = {}) => {
+    async (text, { spokenText = '', forceVisualSpeaking = false } = {}) => {
       if (!text) return;
       if (isMuted) {
         if (forceVisualSpeaking) {
@@ -231,7 +231,14 @@ export function JarvisProvider({ children }) {
       stopSpeaking();
       setVoiceState('speaking');
 
-      const speakWithBrowser = () => {
+      const preNormalized = String(spokenText || '').trim();
+
+      const speakWithBrowser = (overrideText = '') => {
+        const finalSpeechText = String(overrideText || preNormalized || text).trim();
+        if (!finalSpeechText) {
+          setVoiceState('idle');
+          return;
+        }
         if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
           if (forceVisualSpeaking) {
             speakFallbackTimerRef.current = setTimeout(() => {
@@ -244,7 +251,7 @@ export function JarvisProvider({ children }) {
           return;
         }
         try {
-          const utterance = new SpeechSynthesisUtterance(text);
+          const utterance = new SpeechSynthesisUtterance(finalSpeechText);
           utterance.lang = 'id-ID';
           utterance.rate = 1.02;
           utterance.onend = () => {
@@ -260,7 +267,7 @@ export function JarvisProvider({ children }) {
           speakFallbackTimerRef.current = setTimeout(() => {
             setVoiceState((prev) => (prev === 'speaking' ? 'idle' : prev));
             speakFallbackTimerRef.current = null;
-          }, Math.min(4500, Math.max(1500, text.length * 45)));
+          }, Math.min(4500, Math.max(1500, finalSpeechText.length * 45)));
         } catch {
           setVoiceState('idle');
         }
@@ -268,9 +275,9 @@ export function JarvisProvider({ children }) {
 
       if (ttsProvider === 'elevenlabs') {
         try {
-          const audioBlob = await agentService.synthesizeSpeech(text);
-          if (audioBlob) {
-            const url = URL.createObjectURL(audioBlob);
+          const ttsRes = await agentService.synthesizeSpeech(text);
+          if (ttsRes?.audioBlob) {
+            const url = URL.createObjectURL(ttsRes.audioBlob);
             const audio = new Audio(url);
             audioRef.current = audio;
             audio.onended = () => {
@@ -281,17 +288,35 @@ export function JarvisProvider({ children }) {
             audio.onerror = () => {
               URL.revokeObjectURL(url);
               audioRef.current = null;
-              speakWithBrowser();
+              speakWithBrowser(ttsRes.fallbackText || preNormalized || text);
             };
             await audio.play();
             return;
           }
+          speakWithBrowser(ttsRes?.fallbackText || preNormalized || text);
+          return;
         } catch {
-          // Auto-fallback mulus ke Web Speech API sesuai PRD §4.2 Alur 2
+          // Auto-fallback mulus ke Web Speech API dengan teks ternormalisasi
+          speakWithBrowser(preNormalized || text);
+          return;
         }
       }
 
-      speakWithBrowser();
+      // Mode browser / Web Speech: gunakan spokenText dari backend jika ada,
+      // atau minta normalisasi ringan dari backend tanpa memanggil ElevenLabs.
+      if (preNormalized) {
+        speakWithBrowser(preNormalized);
+        return;
+      }
+
+      try {
+        const normRes = await agentService.synthesizeSpeech(text, {
+          normalizeOnly: true,
+        });
+        speakWithBrowser(normRes?.fallbackText || text);
+      } catch {
+        speakWithBrowser(text);
+      }
     },
     [isMuted, stopSpeaking, ttsProvider],
   );
@@ -361,6 +386,8 @@ export function JarvisProvider({ children }) {
           editedArgs,
         });
 
+        const resolvedWaUrl = result.waUrl || result.card?.waUrl || null;
+
         setPendingApprovals((prev) =>
           prev.map((card) =>
             card.toolCallId === toolCallId
@@ -369,10 +396,32 @@ export function JarvisProvider({ children }) {
                   status: 'approved',
                   executedAt: new Date().toISOString(),
                   executionResult: result.executionResult,
+                  waUrl: resolvedWaUrl,
                 }
               : card,
           ),
         );
+
+        // Sinkronkan kartu pending lain yang tersisa (mis. draftPurchaseOrder setelah nomor WA supplier diubah)
+        // tanpa menghapus kartu yang baru saja disetujui (beserta tombol Buka WhatsApp jika ada).
+        if (result?.card?.toolName === 'manageSupplier') {
+          agentService
+            .getPending()
+            .then((freshPending) => {
+              if (!Array.isArray(freshPending)) return;
+              const freshMap = new Map(
+                freshPending.map((c) => [c.toolCallId, c]),
+              );
+              setPendingApprovals((prev) =>
+                prev.map((card) =>
+                  card.status === 'pending' && freshMap.has(card.toolCallId)
+                    ? freshMap.get(card.toolCallId)
+                    : card,
+                ),
+              );
+            })
+            .catch(() => {});
+        }
 
         if (result.executionResult) {
           showToast(result.executionResult, 'success');
@@ -382,10 +431,11 @@ export function JarvisProvider({ children }) {
               id: createMsgId(),
               role: 'assistant',
               text: result.executionResult,
+              waUrl: resolvedWaUrl,
               createdAt: new Date().toISOString(),
             },
           ]);
-          speak(result.executionResult);
+          speak(result.executionResult, { spokenText: result?.spokenText });
         }
 
         bumpDataVersion();
@@ -427,7 +477,7 @@ export function JarvisProvider({ children }) {
             createdAt: new Date().toISOString(),
           },
         ]);
-        speak(replyText);
+        speak(replyText, { spokenText: result?.spokenText });
         bumpDataVersion();
         return result;
       } finally {
@@ -532,38 +582,143 @@ export function JarvisProvider({ children }) {
           },
         ]);
 
+        const incomingAction = response?.pendingAction?.toolCallId
+          ? response.pendingAction
+          : null;
+        const validIncomingAction =
+          incomingAction && (!incomingAction.status || incomingAction.status === 'pending')
+            ? incomingAction
+            : null;
+
+        const resolvedActionIds = new Set();
+        if (response?.executedAction?.card?.toolCallId) {
+          resolvedActionIds.add(response.executedAction.card.toolCallId);
+        }
+        if (Array.isArray(response?.executedActions)) {
+          for (const item of response.executedActions) {
+            if (item?.card?.toolCallId) resolvedActionIds.add(item.card.toolCallId);
+          }
+        }
+        if (response?.cancelledAction?.toolCallId) {
+          resolvedActionIds.add(response.cancelledAction.toolCallId);
+        }
+        if (Array.isArray(response?.cancelledActions)) {
+          for (const card of response.cancelledActions) {
+            if (card?.toolCallId) resolvedActionIds.add(card.toolCallId);
+          }
+        }
+
         if (response?.syncPending) {
-          const nextPending = Array.isArray(response?.pendingApprovals)
-            ? response.pendingApprovals
-            : [];
-          setPendingApprovals(nextPending);
-          setActiveApprovalIndex(0);
-        } else if (
-          Array.isArray(response?.pendingApprovals) &&
-          response.pendingApprovals.length > 0
-        ) {
-          setPendingApprovals((prev) => {
-            const existingPending = prev.filter((c) => c.status === 'pending');
-            const seenIds = new Set(existingPending.map((c) => c.toolCallId));
-            const additions = response.pendingApprovals.filter(
-              (c) => c?.toolCallId && !seenIds.has(c.toolCallId),
-            );
-            const nextList = [...existingPending, ...additions];
-            setActiveApprovalIndex(Math.max(0, nextList.length - 1));
-            return nextList;
+          const seenIds = new Set();
+          const rawList = (
+            Array.isArray(response?.pendingApprovals) ? response.pendingApprovals : []
+          ).filter((c) => {
+            if (!c?.toolCallId) return false;
+            if (resolvedActionIds.has(c.toolCallId)) return false;
+            if (c.status && c.status !== 'pending') return false;
+            if (seenIds.has(c.toolCallId)) return false;
+            seenIds.add(c.toolCallId);
+            return true;
           });
+
+          let nextPending = rawList;
+          if (validIncomingAction && !resolvedActionIds.has(validIncomingAction.toolCallId)) {
+            const existsInList = rawList.some(
+              (c) => c.toolCallId === validIncomingAction.toolCallId,
+            );
+            nextPending = existsInList
+              ? rawList.map((c) =>
+                  c.toolCallId === validIncomingAction.toolCallId
+                    ? validIncomingAction
+                    : c,
+                )
+              : [validIncomingAction, ...rawList];
+          }
+
+          pendingApprovalsRef.current = nextPending;
+          setPendingApprovals(nextPending);
+          if (nextPending.length === 0) {
+            setActiveApprovalIndex(0);
+          } else if (validIncomingAction) {
+            const targetIdx = nextPending.findIndex(
+              (c) => c.toolCallId === validIncomingAction.toolCallId,
+            );
+            setActiveApprovalIndex(targetIdx >= 0 ? targetIdx : 0);
+          } else {
+            setActiveApprovalIndex((idx) => Math.min(idx, nextPending.length - 1));
+          }
+        } else {
+          const incomingList =
+            Array.isArray(response?.pendingApprovals) &&
+            response.pendingApprovals.length > 0
+              ? response.pendingApprovals
+              : validIncomingAction
+                ? [validIncomingAction]
+                : [];
+          if (incomingList.length > 0) {
+            const incomingById = new Map();
+            for (const card of incomingList) {
+              if (card?.toolCallId && !resolvedActionIds.has(card.toolCallId)) {
+                incomingById.set(card.toolCallId, card);
+              }
+            }
+            if (validIncomingAction && !resolvedActionIds.has(validIncomingAction.toolCallId)) {
+              incomingById.set(validIncomingAction.toolCallId, validIncomingAction);
+            }
+            const preferredId =
+              validIncomingAction?.toolCallId ||
+              incomingList[incomingList.length - 1]?.toolCallId;
+            setPendingApprovals((prev) => {
+              const existingPending = prev.filter(
+                (c) => c.status === 'pending' && !resolvedActionIds.has(c.toolCallId),
+              );
+              const mergedExisting = existingPending.map((card) =>
+                incomingById.has(card.toolCallId)
+                  ? incomingById.get(card.toolCallId)
+                  : card,
+              );
+              const existingIds = new Set(mergedExisting.map((c) => c.toolCallId));
+              const additions = [];
+              for (const [id, card] of incomingById.entries()) {
+                if (!existingIds.has(id)) {
+                  additions.push(card);
+                }
+              }
+              const nextList = [...mergedExisting, ...additions];
+              const targetIdx = preferredId
+                ? nextList.findIndex((c) => c.toolCallId === preferredId)
+                : nextList.length - 1;
+              setActiveApprovalIndex(
+                targetIdx >= 0 ? targetIdx : Math.max(0, nextList.length - 1),
+              );
+              return nextList;
+            });
+          } else if (resolvedActionIds.size > 0) {
+            setPendingApprovals((prev) =>
+              prev.filter((c) => !resolvedActionIds.has(c.toolCallId)),
+            );
+            setActiveApprovalIndex(0);
+          }
         }
 
         if (response?.shouldRefreshData) {
-          if (response?.executedAction?.executionResult) {
-            showToast(response.executedAction.executionResult, 'success');
+          const toastMsg =
+            response?.executedAction?.executionResult ||
+            (Array.isArray(response?.executedActions) && response.executedActions.length > 0
+              ? replyText
+              : null);
+          if (toastMsg) {
+            showToast(toastMsg, 'success');
           }
           bumpDataVersion();
         }
 
         setVoiceState('idle');
         if (replyText) {
-          speak(replyText, { forceVisualSpeaking: triggerType === 'voice' });
+          speak(replyText, {
+            spokenText: response?.spokenText,
+            forceVisualSpeaking: triggerType === 'voice',
+          });
         }
         return response;
       } catch (err) {
