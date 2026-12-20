@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { agentService, settingsService } from '@/services/api';
+import { USE_MOCK, agentService, settingsService } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 
 const VOICE_APPROVAL_WORDS = new Set(['ok', 'oke', 'okey', 'ya', 'iya', 'simpan', 'lanjut']);
@@ -56,7 +56,11 @@ export function JarvisProvider({ children }) {
   // Counter untuk memberitahu halaman di belakang drawer agar auto-refresh
   const [dataVersion, setDataVersion] = React.useState(0);
 
-  // Refs untuk speech recognition, audio playback, timer
+  // Refs untuk media recorder, speech recognition, audio playback, timer
+  const mediaRecorderRef = React.useRef(null);
+  const mediaStreamRef = React.useRef(null);
+  const audioChunksRef = React.useRef([]);
+  const cancelRecordingRef = React.useRef(false);
   const recognitionRef = React.useRef(null);
   const audioRef = React.useRef(null);
   const toastTimerRef = React.useRef(null);
@@ -65,6 +69,39 @@ export function JarvisProvider({ children }) {
   const speakFallbackTimerRef = React.useRef(null);
   const transcriptBufferRef = React.useRef('');
   const pendingApprovalsRef = React.useRef([]);
+  const messagesRef = React.useRef([]);
+  const inFlightActionIdsRef = React.useRef(new Set());
+
+  React.useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const releaseMediaStream = React.useCallback(() => {
+    if (mediaStreamRef.current) {
+      for (const track of mediaStreamRef.current.getTracks()) {
+        try {
+          track.stop();
+        } catch {
+          // Ignore
+        }
+      }
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      cancelRecordingRef.current = true;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // Ignore
+        }
+      }
+      releaseMediaStream();
+    };
+  }, [releaseMediaStream]);
 
   const effectivePendingApprovals = React.useMemo(
     () => (isAuthenticated ? pendingApprovals : []),
@@ -274,6 +311,16 @@ export function JarvisProvider({ children }) {
       clearTimeout(simulationTimerRef.current);
       simulationTimerRef.current = null;
     }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      cancelRecordingRef.current = true;
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Ignore
+      }
+      mediaRecorderRef.current = null;
+    }
+    releaseMediaStream();
     if (recognitionRef.current) {
       try {
         recognitionRef.current.abort();
@@ -287,7 +334,7 @@ export function JarvisProvider({ children }) {
     setInterimTranscript('');
     setIsOpen(false);
     setVoiceState((prev) => (prev === 'listening' ? 'idle' : prev));
-  }, [clearListeningTimer]);
+  }, [clearListeningTimer, releaseMediaStream]);
 
   const toggleDrawer = React.useCallback(() => {
     if (isOpen) closeDrawer();
@@ -300,44 +347,52 @@ export function JarvisProvider({ children }) {
         showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
         return null;
       }
-
-      const result = await agentService.approve({
-        toolCallId,
-        decision: 'approve',
-        approvalMethod,
-        pin,
-        editedArgs,
-      });
-
-      setPendingApprovals((prev) =>
-        prev.map((card) =>
-          card.toolCallId === toolCallId
-            ? {
-                ...card,
-                status: 'approved',
-                executedAt: new Date().toISOString(),
-                executionResult: result.executionResult,
-              }
-            : card,
-        ),
-      );
-
-      if (result.executionResult) {
-        showToast(result.executionResult, 'success');
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: createMsgId(),
-            role: 'assistant',
-            text: result.executionResult,
-            createdAt: new Date().toISOString(),
-          },
-        ]);
-        speak(result.executionResult);
+      if (!toolCallId || inFlightActionIdsRef.current.has(toolCallId)) {
+        return null;
       }
 
-      bumpDataVersion();
-      return result;
+      inFlightActionIdsRef.current.add(toolCallId);
+      try {
+        const result = await agentService.approve({
+          toolCallId,
+          decision: 'approve',
+          approvalMethod,
+          pin,
+          editedArgs,
+        });
+
+        setPendingApprovals((prev) =>
+          prev.map((card) =>
+            card.toolCallId === toolCallId
+              ? {
+                  ...card,
+                  status: 'approved',
+                  executedAt: new Date().toISOString(),
+                  executionResult: result.executionResult,
+                }
+              : card,
+          ),
+        );
+
+        if (result.executionResult) {
+          showToast(result.executionResult, 'success');
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: createMsgId(),
+              role: 'assistant',
+              text: result.executionResult,
+              createdAt: new Date().toISOString(),
+            },
+          ]);
+          speak(result.executionResult);
+        }
+
+        bumpDataVersion();
+        return result;
+      } finally {
+        inFlightActionIdsRef.current.delete(toolCallId);
+      }
     },
     [bumpDataVersion, isOnline, showToast, speak],
   );
@@ -348,32 +403,36 @@ export function JarvisProvider({ children }) {
         showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
         return null;
       }
+      if (!toolCallId || inFlightActionIdsRef.current.has(toolCallId)) {
+        return null;
+      }
 
-      const result = await agentService.approve({
-        toolCallId,
-        decision: 'reject',
-        approvalMethod: 'screen',
-      });
+      inFlightActionIdsRef.current.add(toolCallId);
+      try {
+        const result = await agentService.reject(toolCallId);
 
-      setPendingApprovals((prev) =>
-        prev.map((card) =>
-          card.toolCallId === toolCallId ? { ...card, status: 'rejected' } : card,
-        ),
-      );
+        setPendingApprovals((prev) =>
+          prev.map((card) =>
+            card.toolCallId === toolCallId ? { ...card, status: 'rejected' } : card,
+          ),
+        );
 
-      const replyText = result?.reply || 'Oke, dibatalkan. Mau diubah dulu?';
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: createMsgId(),
-          role: 'assistant',
-          text: replyText,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-      speak(replyText);
-      bumpDataVersion();
-      return result;
+        const replyText = result?.reply || 'Oke, dibatalkan. Mau diubah dulu?';
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: createMsgId(),
+            role: 'assistant',
+            text: replyText,
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+        speak(replyText);
+        bumpDataVersion();
+        return result;
+      } finally {
+        inFlightActionIdsRef.current.delete(toolCallId);
+      }
     },
     [bumpDataVersion, isOnline, showToast, speak],
   );
@@ -407,8 +466,10 @@ export function JarvisProvider({ children }) {
         return null;
       }
 
-      // Persetujuan lisan "OK" untuk tepat 1 kartu Risiko Rendah (PRD §4.2 Alur 4 #5)
-      if (triggerType === 'voice') {
+      // Persetujuan lisan "OK" client-side hanya untuk mode mock.
+      // Pada mode real backend, konfirmasi lisan ditangani deterministik oleh POST /api/agent/chat
+      // (mendukung low & medium risk, serta menolak verbal approval untuk high risk).
+      if (USE_MOCK && triggerType === 'voice') {
         const activeWaiting = pendingApprovalsRef.current.filter((c) => c.status === 'pending');
         const normalizedWord = text.toLowerCase().replace(/[^a-z]/g, '');
         if (
@@ -430,6 +491,11 @@ export function JarvisProvider({ children }) {
         }
       }
 
+      const historyPayload = messagesRef.current
+        .slice(-6)
+        .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.text)
+        .map((m) => ({ role: m.role, content: m.text }));
+
       setIsOpen(true);
       setListeningHint('');
       setVoiceState('processing');
@@ -447,7 +513,12 @@ export function JarvisProvider({ children }) {
       ]);
 
       try {
-        const response = await agentService.chat({ message: text, triggerType });
+        const response = await agentService.chat({
+          message: text,
+          triggerType,
+          inputSource: triggerType === 'voice' ? 'voice' : 'text',
+          history: historyPayload,
+        });
         const replyText = response?.reply || 'Baik, sudah diproses.';
 
         setMessages((prev) => [
@@ -461,13 +532,33 @@ export function JarvisProvider({ children }) {
           },
         ]);
 
-        if (Array.isArray(response?.pendingApprovals) && response.pendingApprovals.length > 0) {
+        if (response?.syncPending) {
+          const nextPending = Array.isArray(response?.pendingApprovals)
+            ? response.pendingApprovals
+            : [];
+          setPendingApprovals(nextPending);
+          setActiveApprovalIndex(0);
+        } else if (
+          Array.isArray(response?.pendingApprovals) &&
+          response.pendingApprovals.length > 0
+        ) {
           setPendingApprovals((prev) => {
             const existingPending = prev.filter((c) => c.status === 'pending');
-            const nextList = [...existingPending, ...response.pendingApprovals];
-            setActiveApprovalIndex(existingPending.length);
+            const seenIds = new Set(existingPending.map((c) => c.toolCallId));
+            const additions = response.pendingApprovals.filter(
+              (c) => c?.toolCallId && !seenIds.has(c.toolCallId),
+            );
+            const nextList = [...existingPending, ...additions];
+            setActiveApprovalIndex(Math.max(0, nextList.length - 1));
             return nextList;
           });
+        }
+
+        if (response?.shouldRefreshData) {
+          if (response?.executedAction?.executionResult) {
+            showToast(response.executedAction.executionResult, 'success');
+          }
+          bumpDataVersion();
         }
 
         setVoiceState('idle');
@@ -482,7 +573,7 @@ export function JarvisProvider({ children }) {
         return null;
       }
     },
-    [approveCard, isOnline, showToast, speak],
+    [approveCard, bumpDataVersion, isOnline, showToast, speak],
   );
 
   const finalizeListeningTranscript = React.useCallback(
@@ -504,34 +595,14 @@ export function JarvisProvider({ children }) {
     [clearListeningTimer, sendTextCommand],
   );
 
-  const startListening = React.useCallback(
-    ({ hint = '' } = {}) => {
-      if (!isOnline) {
-        showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
-        return;
-      }
-
-      stopSpeaking();
-      setIsOpen(true);
-      setListeningHint(hint);
-      setInterimTranscript('');
-      transcriptBufferRef.current = '';
-      setVoiceState('listening');
-      setListeningSeconds(0);
-
-      clearListeningTimer();
-      listeningTimerRef.current = setInterval(() => {
-        setListeningSeconds((s) => s + 1);
-      }, 1000);
-
+  const startSpeechRecognitionFallback = React.useCallback(
+    () => {
       const SpeechRecognitionCtor =
         typeof window !== 'undefined'
           ? window.SpeechRecognition || window.webkitSpeechRecognition
           : null;
 
       if (!SpeechRecognitionCtor) {
-        // Browser tanpa SpeechRecognition native tetap berada di mode listening
-        // sampai user menekan stop (akan memakai mock STT fallback di stopListening)
         return;
       }
 
@@ -580,11 +651,161 @@ export function JarvisProvider({ children }) {
         setSttFailureCount((count) => count + 1);
       }
     },
-    [clearListeningTimer, finalizeListeningTranscript, isOnline, showToast, stopSpeaking],
+    [clearListeningTimer, finalizeListeningTranscript],
+  );
+
+  const startListening = React.useCallback(
+    async ({ hint = '' } = {}) => {
+      if (!isOnline) {
+        showToast('Anda sedang offline. Aksi baru bisa dijalankan setelah tersambung.', 'neutral');
+        return;
+      }
+
+      stopSpeaking();
+      setIsOpen(true);
+      setListeningHint(hint);
+      setInterimTranscript('');
+      transcriptBufferRef.current = '';
+      cancelRecordingRef.current = false;
+      setVoiceState('listening');
+      setListeningSeconds(0);
+
+      clearListeningTimer();
+      listeningTimerRef.current = setInterval(() => {
+        setListeningSeconds((s) => s + 1);
+      }, 1000);
+
+      const canUseMediaRecorder =
+        !USE_MOCK &&
+        typeof window !== 'undefined' &&
+        typeof navigator !== 'undefined' &&
+        Boolean(navigator.mediaDevices?.getUserMedia) &&
+        typeof window.MediaRecorder !== 'undefined';
+
+      if (canUseMediaRecorder) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (cancelRecordingRef.current) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          mediaStreamRef.current = stream;
+          audioChunksRef.current = [];
+
+          const preferredTypes = [
+            'audio/webm;codecs=opus',
+            'audio/webm',
+            'audio/mp4',
+            'audio/ogg',
+          ];
+          const chosenType = preferredTypes.find(
+            (t) =>
+              typeof window.MediaRecorder.isTypeSupported === 'function' &&
+              window.MediaRecorder.isTypeSupported(t),
+          );
+
+          const recorder = chosenType
+            ? new window.MediaRecorder(stream, { mimeType: chosenType })
+            : new window.MediaRecorder(stream);
+
+          recorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) {
+              audioChunksRef.current.push(event.data);
+            }
+          };
+
+          recorder.onstop = async () => {
+            const wasCancelled = cancelRecordingRef.current;
+            const chunks = [...audioChunksRef.current];
+            const blobType = recorder.mimeType || chosenType || 'audio/webm';
+            audioChunksRef.current = [];
+            mediaRecorderRef.current = null;
+            releaseMediaStream();
+
+            if (wasCancelled) return;
+
+            const audioBlob = new Blob(chunks, { type: blobType });
+            if (!audioBlob || audioBlob.size === 0) {
+              setVoiceState('idle');
+              setSttFailureCount((count) => count + 1);
+              return;
+            }
+
+            setVoiceState('processing');
+            try {
+              const stt = await agentService.transcribeAudio(audioBlob);
+              const text = String(stt?.text ?? stt?.transcript ?? '').trim();
+              await finalizeListeningTranscript(text);
+            } catch (err) {
+              setVoiceState('idle');
+              setSttFailureCount((count) => count + 1);
+              showToast(
+                err?.message || 'Gagal mentranskripsi suara. Silakan ulangi atau ketik.',
+                'danger',
+              );
+            }
+          };
+
+          recorder.onerror = () => {
+            mediaRecorderRef.current = null;
+            releaseMediaStream();
+            clearListeningTimer();
+            setListeningSeconds(0);
+            setVoiceState('idle');
+            setSttFailureCount((count) => count + 1);
+          };
+
+          mediaRecorderRef.current = recorder;
+          recorder.start();
+          return;
+        } catch (err) {
+          releaseMediaStream();
+          clearListeningTimer();
+          setListeningSeconds(0);
+          setVoiceState('idle');
+          setSttFailureCount((count) => count + 1);
+          if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+            showToast('Izin mikrofon ditolak. Aktifkan izin mic atau ketik perintah.', 'danger');
+            return;
+          }
+          // Jika MediaRecorder gagal non-permission, fallback ke Web Speech Recognition
+          setVoiceState('listening');
+          listeningTimerRef.current = setInterval(() => {
+            setListeningSeconds((s) => s + 1);
+          }, 1000);
+          startSpeechRecognitionFallback();
+          return;
+        }
+      }
+
+      startSpeechRecognitionFallback();
+    },
+    [
+      clearListeningTimer,
+      finalizeListeningTranscript,
+      isOnline,
+      releaseMediaStream,
+      showToast,
+      startSpeechRecognitionFallback,
+      stopSpeaking,
+    ],
   );
 
   const stopListening = React.useCallback(async () => {
     clearListeningTimer();
+    setListeningSeconds(0);
+
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      cancelRecordingRef.current = false;
+      setVoiceState('processing');
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        releaseMediaStream();
+        setVoiceState('idle');
+      }
+      return;
+    }
 
     if (recognitionRef.current) {
       const captured = transcriptBufferRef.current;
@@ -598,18 +819,21 @@ export function JarvisProvider({ children }) {
       }
     }
 
-    // Fallback untuk browser desktop/demo tanpa SpeechRecognition
-    setVoiceState('processing');
-    setListeningSeconds(0);
-    setInterimTranscript('');
-    try {
-      const stt = await agentService.transcribeAudio(null);
-      await finalizeListeningTranscript(stt?.transcript || '');
-    } catch {
-      setVoiceState('idle');
-      setSttFailureCount((count) => count + 1);
+    if (USE_MOCK) {
+      setVoiceState('processing');
+      setInterimTranscript('');
+      try {
+        const stt = await agentService.transcribeAudio(null);
+        await finalizeListeningTranscript(stt?.text ?? stt?.transcript ?? '');
+      } catch {
+        setVoiceState('idle');
+        setSttFailureCount((count) => count + 1);
+      }
+      return;
     }
-  }, [clearListeningTimer, finalizeListeningTranscript]);
+
+    setVoiceState('idle');
+  }, [clearListeningTimer, finalizeListeningTranscript, releaseMediaStream]);
 
   const triggerQuickPrompt = React.useCallback(
     (chipText) => {

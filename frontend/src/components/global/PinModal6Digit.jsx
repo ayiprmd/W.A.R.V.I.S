@@ -49,71 +49,83 @@ function PinModalBody({
   const [digits, setDigits] = React.useState('');
   const [errorMessage, setErrorMessage] = React.useState('');
   const [isVerifying, setIsVerifying] = React.useState(false);
+  const digitsRef = React.useRef('');
+  const isSubmittingRef = React.useRef(false);
+
+  const resetDigits = React.useCallback(() => {
+    digitsRef.current = '';
+    setDigits('');
+  }, []);
 
   const handleClose = React.useCallback(() => {
-    if (isVerifying) return;
-    setDigits('');
+    if (isSubmittingRef.current || isVerifying) return;
+    resetDigits();
     setErrorMessage('');
     onCancel?.();
     onOpenChange?.(false);
-  }, [isVerifying, onCancel, onOpenChange]);
+  }, [isVerifying, onCancel, onOpenChange, resetDigits]);
 
   const submitPin = React.useCallback(
     async (fullPin) => {
-      if (isVerifying) return;
+      if (isSubmittingRef.current) return;
+      isSubmittingRef.current = true;
       setIsVerifying(true);
       setErrorMessage('');
 
       try {
-        await verifyPin(fullPin);
-      } catch (err) {
-        setDigits('');
-        setErrorMessage(err?.message || 'PIN tidak sesuai. Silakan coba lagi.');
-        setIsVerifying(false);
-        return;
-      }
-
-      try {
-        if (onSuccess) {
-          await onSuccess(fullPin);
-        }
-        setDigits('');
-        onOpenChange?.(false);
-      } catch (err) {
-        setDigits('');
-        if (err?.status === 403 || err?.status === 429) {
+        try {
+          await verifyPin(fullPin);
+        } catch (err) {
+          resetDigits();
           setErrorMessage(err?.message || 'PIN tidak sesuai. Silakan coba lagi.');
-        } else {
-          // Error non-PIN (mis. 409 konflik domain / jaringan) ditangani oleh komponen pemanggil
+          return;
+        }
+
+        try {
+          if (onSuccess) {
+            await onSuccess(fullPin);
+          }
+          resetDigits();
           onOpenChange?.(false);
+        } catch (err) {
+          resetDigits();
+          if (err?.status === 403 || err?.status === 429) {
+            setErrorMessage(err?.message || 'PIN tidak sesuai. Silakan coba lagi.');
+          } else {
+            // Error non-PIN (mis. 409 konflik domain / jaringan) ditangani oleh komponen pemanggil
+            onOpenChange?.(false);
+          }
         }
       } finally {
+        isSubmittingRef.current = false;
         setIsVerifying(false);
       }
     },
-    [isVerifying, onOpenChange, onSuccess, verifyPin],
+    [onOpenChange, onSuccess, resetDigits, verifyPin],
   );
 
   const appendDigit = React.useCallback(
     (num) => {
-      if (isVerifying || isPinLocked) return;
+      if (isSubmittingRef.current || isVerifying || isPinLocked) return;
+      const prev = digitsRef.current;
+      if (prev.length >= PIN_LENGTH) return;
+      const next = `${prev}${num}`;
+      digitsRef.current = next;
       setErrorMessage('');
-      setDigits((prev) => {
-        if (prev.length >= PIN_LENGTH) return prev;
-        const next = `${prev}${num}`;
-        if (next.length === PIN_LENGTH) {
-          queueMicrotask(() => submitPin(next));
-        }
-        return next;
-      });
+      setDigits(next);
+      if (next.length === PIN_LENGTH) {
+        submitPin(next);
+      }
     },
     [isPinLocked, isVerifying, submitPin],
   );
 
   const removeLastDigit = React.useCallback(() => {
-    if (isVerifying || isPinLocked) return;
+    if (isSubmittingRef.current || isVerifying || isPinLocked) return;
     setErrorMessage('');
-    setDigits((prev) => prev.slice(0, -1));
+    const next = digitsRef.current.slice(0, -1);
+    digitsRef.current = next;
+    setDigits(next);
   }, [isPinLocked, isVerifying]);
 
   // Kunci scroll body & dukungan keyboard fisik desktop saat modal terbuka
@@ -125,6 +137,13 @@ function PinModalBody({
       if (event.key === 'Escape') {
         event.preventDefault();
         handleClose();
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!isSubmittingRef.current && digitsRef.current.length === PIN_LENGTH) {
+          submitPin(digitsRef.current);
+        }
         return;
       }
       if (event.key === 'Backspace') {
@@ -143,7 +162,7 @@ function PinModalBody({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [appendDigit, handleClose, removeLastDigit]);
+  }, [appendDigit, handleClose, removeLastDigit, submitPin]);
 
   const lockMessage =
     isPinLocked && pinLockUntil

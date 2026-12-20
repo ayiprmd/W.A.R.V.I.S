@@ -158,7 +158,7 @@ export function GoogleAuthSection({
         onClick={() => {
           if (!USE_MOCK) {
             showToast(
-              'VITE_GOOGLE_CLIENT_ID belum dikonfigurasi pada environment frontend.',
+              'Autentikasi Google belum aktif karena Google Client ID masih placeholder.',
               'neutral',
             );
             return;

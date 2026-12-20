@@ -59,20 +59,23 @@ const KASBON_FILTERS = [
 ];
 
 function getTransactionBadge(trx) {
-  if (trx.status === 'cancelled') {
+  const displayType = trx.displayType || trx.type;
+  const displayStatus = trx.displayStatus || trx.status;
+  if (displayStatus === 'cancelled') {
     return { variant: 'neutral', label: 'Dibatalkan' };
   }
-  if (trx.type === 'sale_kasbon' || trx.type === 'kasbon_money') {
+  if (displayType === 'sale_kasbon' || displayType === 'kasbon_money') {
     return { variant: 'warning', label: 'Kasbon' };
   }
   return { variant: 'safe', label: 'Lunas' };
 }
 
 function getTransactionSummaryText(trx) {
-  if (trx.type === 'kasbon_payment') {
+  const displayType = trx.displayType || trx.type;
+  if (displayType === 'kasbon_payment') {
     return `Pelunasan kasbon ${trx.customerName || 'pelanggan'}`;
   }
-  if (trx.type === 'kasbon_money') {
+  if (displayType === 'kasbon_money') {
     return trx.note || `Kasbon tunai ${trx.customerName || 'pelanggan'}`;
   }
   if (Array.isArray(trx.items) && trx.items.length > 0) {
@@ -218,15 +221,17 @@ export function TransactionsPage() {
   const filteredTransactions = React.useMemo(() => {
     const q = trxSearch.trim().toLowerCase();
     return transactions.filter((trx) => {
+      const displayType = trx.displayType || trx.type;
+      const displayStatus = trx.displayStatus || trx.status;
       if (statusFilter === 'Tunai') {
-        if (trx.status === 'cancelled' || trx.type !== 'sale_cash') return false;
+        if (displayStatus === 'cancelled' || displayType !== 'sale_cash') return false;
       } else if (statusFilter === 'Kasbon') {
-        if (trx.status === 'cancelled') return false;
-        if (trx.type !== 'sale_kasbon' && trx.type !== 'kasbon_money') return false;
+        if (displayStatus === 'cancelled') return false;
+        if (displayType !== 'sale_kasbon' && displayType !== 'kasbon_money') return false;
       } else if (statusFilter === 'Pelunasan') {
-        if (trx.status === 'cancelled' || trx.type !== 'kasbon_payment') return false;
+        if (displayStatus === 'cancelled' || displayType !== 'kasbon_payment') return false;
       } else if (statusFilter === 'Dibatalkan') {
-        if (trx.status !== 'cancelled') return false;
+        if (displayStatus !== 'cancelled') return false;
       }
 
       if (!q) return true;
@@ -423,9 +428,12 @@ export function TransactionsPage() {
     setCorrectError('');
   };
 
+  const correctDisplayType = correctTarget
+    ? correctTarget.displayType || correctTarget.type
+    : '';
   const isItemBasedCorrection =
     correctTarget &&
-    (correctTarget.type === 'sale_cash' || correctTarget.type === 'sale_kasbon');
+    (correctDisplayType === 'sale_cash' || correctDisplayType === 'sale_kasbon');
 
   const correctionPreviewTotal = React.useMemo(() => {
     if (!correctTarget) return 0;
@@ -806,7 +814,9 @@ export function TransactionsPage() {
             <div className="flex flex-col gap-3">
               {filteredTransactions.map((trx) => {
                 const badge = getTransactionBadge(trx);
-                const isCancelled = trx.status === 'cancelled';
+                const displayType = trx.displayType || trx.type;
+                const displayStatus = trx.displayStatus || trx.status;
+                const isCancelled = displayStatus === 'cancelled';
 
                 return (
                   <Card key={trx.id}>
@@ -815,7 +825,7 @@ export function TransactionsPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                           <Badge variant={badge.variant}>{badge.label}</Badge>
-                          {trx.status === 'corrected' ? (
+                          {displayStatus === 'corrected' || trx.isCorrected ? (
                             <Badge variant="neutral">Dikoreksi</Badge>
                           ) : null}
                           <span className="font-mono-code text-caption text-muted-foreground">
@@ -844,12 +854,16 @@ export function TransactionsPage() {
                             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                             {formatDateTimeWIB(trx.createdAt)}
                           </span>
-                          {trx.customerName && trx.type === 'sale_kasbon' ? (
+                          {trx.customerName && displayType === 'sale_kasbon' ? (
                             <span>· Pelanggan: {trx.customerName}</span>
                           ) : null}
-                          {trx.source === 'agent' ? <span>· Via Jarvis</span> : <span>· Manual</span>}
+                          {trx.source === 'agent' || trx.source === 'voice' ? (
+                            <span>· Via Jarvis</span>
+                          ) : (
+                            <span>· Manual</span>
+                          )}
                         </div>
-                        {trx.note && trx.type !== 'kasbon_money' ? (
+                        {trx.note && displayType !== 'kasbon_money' ? (
                           <p className="text-caption text-muted-foreground">Catatan: {trx.note}</p>
                         ) : null}
                       </div>

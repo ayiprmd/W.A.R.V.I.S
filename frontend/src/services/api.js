@@ -7,11 +7,19 @@ export const API_BASE_URL = String(
   import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? '',
 )
   .trim()
-  .replace(/\/+$/, '');
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '');
+
+export function resolveApiUrl(path = '') {
+  const normalizedPath = `/${String(path || '').replace(/^\/+/, '')}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+}
 
 export const AUTH_UNAUTHORIZED_EVENT = 'warvis:auth-unauthorized';
+export const AUTH_ONBOARDING_REQUIRED_EVENT = 'warvis:auth-onboarding-required';
 
 const MOCK_STORAGE_KEY = 'warvis_mock_db_v2_1';
+const SNOOZE_STORAGE_KEY = 'warvis_snoozed_notifs_v1';
 const TOKEN_STORAGE_KEY = 'warvis_auth_token';
 const SESSION_STORAGE_KEY = 'warvis_auth_session';
 
@@ -84,6 +92,9 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
+  if (typeof config.url === 'string' && config.url.startsWith('/')) {
+    config.url = `/${config.url.replace(/^\/+/, '')}`;
+  }
   const token = getStoredToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -95,12 +106,17 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error?.response?.status;
+    const code = error?.response?.data?.code;
     const reqUrl = error?.config?.url || '';
     if (status === 401 && !isPublicAuthUrl(reqUrl)) {
       setStoredToken('');
       setStoredSession(null);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT));
+      }
+    } else if (status === 403 && code === 'ONBOARDING_REQUIRED') {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(AUTH_ONBOARDING_REQUIRED_EVENT));
       }
     }
     return Promise.reject(normalizeApiError(error));
@@ -125,6 +141,10 @@ function resolveNeedsStoreSetup(data, rawUser) {
   return storeName.length === 0;
 }
 
+function normalizeTtsProvider(provider) {
+  return provider === 'webspeech' ? 'browser' : provider || 'elevenlabs';
+}
+
 function normalizeAuthPayload(data, fallbackToken = '') {
   const token = data?.token || fallbackToken || getStoredToken();
   const rawUser = data?.user || (data?.userId ? {
@@ -144,7 +164,7 @@ function normalizeAuthPayload(data, fallbackToken = '') {
   const user = rawUser
     ? { ...rawUser, needsStoreSetup, needsOnboarding: needsStoreSetup }
     : null;
-  const store = needsStoreSetup
+  const rawStore = needsStoreSetup
     ? null
     : data?.store ||
       (user && (data?.storeId || user.storeId)
@@ -158,6 +178,9 @@ function normalizeAuthPayload(data, fallbackToken = '') {
             waMode: data?.whatsappMode || data?.waMode || 'sandbox',
           }
         : null);
+  const store = rawStore
+    ? { ...rawStore, ttsProvider: normalizeTtsProvider(rawStore.ttsProvider) }
+    : null;
 
   return {
     ...data,
@@ -186,7 +209,14 @@ function persistRealAuthSession(data) {
 
 export function getStoredToken() {
   try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+    const raw = (localStorage.getItem(TOKEN_STORAGE_KEY) || '').trim();
+    if (!raw || raw === 'null' || raw === 'undefined') return '';
+    if (!USE_MOCK && raw.startsWith('mock-jwt-')) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      return '';
+    }
+    return raw;
   } catch {
     return '';
   }
@@ -1462,12 +1492,18 @@ export const authService = {
   },
 
   async getMe() {
+    const token = getStoredToken();
     if (!USE_MOCK) {
+      if (!token) {
+        const err = new Error('Sesi tidak ditemukan.');
+        err.status = 401;
+        err.code = 'UNAUTHORIZED';
+        throw err;
+      }
       const { data } = await apiClient.get('/api/auth/me');
       return persistRealAuthSession(data);
     }
     await delay(120);
-    const token = getStoredToken();
     const session = getStoredSession();
     if (!token || !session?.user) {
       const err = new Error('Sesi tidak ditemukan.');
@@ -1490,17 +1526,9 @@ export const authService = {
 
   async verifyPin(pin) {
     if (!USE_MOCK) {
-      try {
-        const { data } = await apiClient.post('/api/auth/verify-pin', { pin });
-        return data;
-      } catch (err) {
-        // PRD §5.3 memvalidasi PIN langsung pada endpoint aksi (DELETE/POST),
-        // sehingga jika /api/auth/verify-pin tidak tersedia (404), lanjutkan ke aksi utama.
-        if (err?.status === 404) {
-          return { valid: true, delegatedToAction: true };
-        }
-        throw err;
-      }
+      // Backend memvalidasi PIN langsung via middleware requirePin pada setiap endpoint aksi
+      // (DELETE/POST/PATCH) agar tidak memicu request 404 ke /api/auth/verify-pin.
+      return { valid: true, delegatedToAction: true };
     }
     await delay(200);
     const db = loadMockDb();
@@ -1541,26 +1569,108 @@ export const authService = {
 
   async logout() {
     if (!USE_MOCK) {
-      try {
-        await apiClient.post('/api/auth/logout');
-      } catch {
-        // Always clear local session on logout
-      }
-    } else {
-      await delay(150);
+      // Backend menggunakan JWT stateless tanpa endpoint /api/auth/logout; bersihkan sesi lokal.
+      setStoredToken('');
+      setStoredSession(null);
+      return { ok: true };
     }
+    await delay(150);
     setStoredToken('');
     setStoredSession(null);
     return { ok: true };
   },
 };
 
+function loadClientSnoozes() {
+  try {
+    const raw = localStorage.getItem(SNOOZE_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    return parsed.filter((s) => s?.until && new Date(s.until).getTime() > now);
+  } catch {
+    return [];
+  }
+}
+
+function saveClientSnooze({ type, entityId }) {
+  try {
+    const active = loadClientSnoozes().filter(
+      (s) => !(s.type === type && s.entityId === entityId),
+    );
+    active.push({
+      type,
+      entityId,
+      until: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+    });
+    localStorage.setItem(SNOOZE_STORAGE_KEY, JSON.stringify(active));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function groupOpnameRowsIntoSessions(rows = []) {
+  const sorted = [...rows].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+  const sessions = [];
+  for (const row of sorted) {
+    const rowTime = new Date(row.createdAt).getTime();
+    const lastSession = sessions[sessions.length - 1];
+    const lastTime = lastSession ? new Date(lastSession.submittedAt).getTime() : 0;
+    const isSameBatch =
+      lastSession &&
+      lastSession.source === row.source &&
+      Math.abs(lastTime - rowTime) <= 5000;
+
+    const diff = Number(row.diff ?? row.difference ?? 0);
+    if (isSameBatch) {
+      lastSession.items.push(row);
+      lastSession.totalDiff += diff;
+      if (diff !== 0) lastSession.discrepancyCount += 1;
+      lastSession.category =
+        lastSession.items.length === 1
+          ? lastSession.items[0].productName || 'Opname Fisik'
+          : `${lastSession.items.length} produk diperiksa`;
+    } else {
+      sessions.push({
+        id: row.id,
+        category: row.productName || 'Opname Fisik',
+        source: row.source || 'manual',
+        startedAt: row.createdAt,
+        submittedAt: row.createdAt,
+        discrepancyCount: diff !== 0 ? 1 : 0,
+        totalDiff: diff,
+        items: [row],
+      });
+    }
+  }
+  return sessions;
+}
+
+function normalizeReportPeriodParam(period = 'today') {
+  const key = String(period || 'today').trim().toLowerCase();
+  if (key === 'week') return '7d';
+  if (key === 'month') return '30d';
+  if (key === 'yesterday' || key === '7d' || key === '30d') return key;
+  return 'today';
+}
+
 // ── 2. DASHBOARD & NOTIFICATIONS SERVICE ────────────────────────────────
 export const dashboardService = {
   async getSummary() {
     if (!USE_MOCK) {
       const { data } = await apiClient.get('/api/dashboard/summary');
-      return data;
+      const snoozes = loadClientSnoozes();
+      const rawAlerts = Array.isArray(data?.alerts) ? data.alerts : [];
+      const alerts = rawAlerts.filter(
+        (a) => !snoozes.some((s) => s.type === a.type && s.entityId === a.entityId),
+      );
+      return {
+        ...data,
+        alerts,
+      };
     }
     await delay();
     const db = loadMockDb();
@@ -1569,10 +1679,9 @@ export const dashboardService = {
 
   async getRecentTransactions(limit = 5) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.get('/api/dashboard/recent-transactions', {
-        params: { limit },
-      });
-      return data;
+      const { data } = await apiClient.get('/api/dashboard/summary');
+      const list = Array.isArray(data?.recentTransactions) ? data.recentTransactions : [];
+      return list.slice(0, limit);
     }
     await delay();
     const db = loadMockDb();
@@ -1584,8 +1693,18 @@ export const dashboardService = {
 
   async getProactiveNotifications() {
     if (!USE_MOCK) {
-      const { data } = await apiClient.get('/api/notifications/proactive');
-      return data;
+      const { data } = await apiClient.get('/api/dashboard/summary');
+      const snoozes = loadClientSnoozes();
+      const rawAlerts = Array.isArray(data?.alerts) ? data.alerts : [];
+      const alerts = rawAlerts.filter(
+        (a) => !snoozes.some((s) => s.type === a.type && s.entityId === a.entityId),
+      );
+      return {
+        alerts,
+        infoCards: [],
+        badgeCount: alerts.length,
+        badges: data?.badges || null,
+      };
     }
     await delay();
     const db = loadMockDb();
@@ -1594,8 +1713,8 @@ export const dashboardService = {
 
   async snoozeNotification({ type, entityId }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/notifications/snooze', { type, entityId });
-      return data;
+      saveClientSnooze({ type, entityId });
+      return { ok: true };
     }
     await delay(180);
     const db = loadMockDb();
@@ -1669,7 +1788,7 @@ export const productService = {
 
   async checkSimilar(query) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.get('/api/products/check-similar', {
+      const { data } = await apiClient.get('/api/products/similar', {
         params: { q: query },
       });
       return data;
@@ -1856,11 +1975,20 @@ export const productService = {
   async listOpnameSessions() {
     if (!USE_MOCK) {
       const { data } = await apiClient.get('/api/stock-opname');
-      return data;
+      return Array.isArray(data) ? groupOpnameRowsIntoSessions(data) : [];
     }
     await delay();
     const db = loadMockDb();
     return db.stockOpnameSessions || [];
+  },
+
+  async submitStockOpname({ items = [], source = 'manual' } = {}) {
+    if (!USE_MOCK) {
+      const { data } = await apiClient.post('/api/stock-opname', { items, source });
+      return data;
+    }
+    const session = await this.startOpname({ category: 'Semua' });
+    return this.submitOpname(session.id, { items });
   },
 
   async startOpname({ category = 'Semua' } = {}) {
@@ -2145,7 +2273,11 @@ export const transactionService = {
 
   async createSale({ items = [], note = '' }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/transactions/sale', { items, note });
+      const { data } = await apiClient.post('/api/transactions', {
+        paymentMethod: 'tunai',
+        items,
+        notes: note || '',
+      });
       return data;
     }
     await delay();
@@ -2218,7 +2350,7 @@ export const transactionService = {
 
   async correct(id, { items, amount, reason = '' }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post(`/api/transactions/${id}/correct`, {
+      const { data } = await apiClient.patch(`/api/transactions/${id}/correct`, {
         items,
         amount,
         reason,
@@ -2437,9 +2569,13 @@ export const kasbonService = {
       .slice(0, 8);
   },
 
-  async updateCustomer(customerId, { name, phone }) {
+  async updateCustomer(customerId, { name, phone, notes }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.patch(`/api/customers/${customerId}`, { name, phone });
+      const { data } = await apiClient.patch(`/api/customers/${customerId}`, {
+        name,
+        phone,
+        ...(notes !== undefined ? { notes } : {}),
+      });
       return data;
     }
     await delay();
@@ -2470,16 +2606,23 @@ export const kasbonService = {
 
   async createKasbon({ customerId, customerName, customerPhone, type, items = [], amount = 0, note = '' }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/kasbon', {
-        customerId,
+      const { data } = await apiClient.post('/api/transactions', {
+        paymentMethod: 'kasbon',
+        customerId: customerId || null,
         customerName,
         customerPhone,
-        type,
-        items,
-        amount,
-        note,
+        items: type === 'items' ? items : [],
+        amount: type === 'money' ? Number(amount) : 0,
+        notes: note || '',
       });
-      return data;
+      return {
+        customer: data?.customer || {
+          id: data?.customerId || customerId || null,
+          name: data?.customerName || customerName || '',
+          phone: customerPhone || '',
+        },
+        transaction: data,
+      };
     }
     await delay();
     const db = loadMockDb();
@@ -2590,7 +2733,10 @@ export const kasbonService = {
 
   async pay(customerId, { amount, note = '' }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post(`/api/kasbon/${customerId}/pay`, { amount, note });
+      const { data } = await apiClient.post(`/api/kasbon/${customerId}/payments`, {
+        amount,
+        notes: note || '',
+      });
       return data;
     }
     await delay();
@@ -2654,11 +2800,48 @@ export const kasbonService = {
 
   async draftReminders({ customerId = null, overdueOnly = true } = {}) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/kasbon/draft-reminders', {
-        customerId,
-        overdueOnly,
-      });
-      return data;
+      const [kasbonRes, settingsRes] = await Promise.all([
+        apiClient.get('/api/kasbon', { params: { filter: 'all' } }),
+        apiClient.get('/api/settings').catch(() => ({ data: null })),
+      ]);
+      const allCustomers = Array.isArray(kasbonRes?.data?.customers)
+        ? kasbonRes.data.customers
+        : [];
+      const storeName = settingsRes?.data?.storeName || 'Warung Anda';
+      const candidates = customerId
+        ? allCustomers.filter((c) => c.id === customerId)
+        : allCustomers.filter(
+            (c) =>
+              Number(c.remainingBalance ?? c.balance ?? 0) > 0 &&
+              (!overdueOnly || Boolean(c.isOverdue || Number(c.ageDays || 0) > 7)),
+          );
+
+      const drafts = [];
+      const skipped = [];
+      for (const c of candidates) {
+        const balance = Number(c.remainingBalance ?? c.balance ?? 0);
+        const ageDays = Number(c.overdueDays || c.ageDays || 0);
+        if (!c.phone) {
+          skipped.push({
+            customerId: c.id,
+            customerName: c.name,
+            balance,
+            ageDays,
+            reason: 'Nomor WA belum ada',
+          });
+          continue;
+        }
+        drafts.push({
+          customerId: c.id,
+          customerName: c.name,
+          phone: c.phone,
+          balance,
+          ageDays,
+          reasoning: `Utang ${c.name} sebesar Rp ${balance.toLocaleString('id-ID')} sudah berjalan ${ageDays} hari.`,
+          message: `Assalamualaikum ${c.name}, izin mengingatkan catatan kasbon di ${storeName} sebesar Rp ${balance.toLocaleString('id-ID')}. Jika sudah sempat bisa mampir ke warung ya. Terima kasih banyak.`,
+        });
+      }
+      return { drafts, skipped };
     }
     await delay();
     const db = loadMockDb();
@@ -2697,8 +2880,18 @@ export const kasbonService = {
 
   async sendReminders({ drafts = [], pin }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/kasbon/send-reminders', { drafts, pin });
-      return data;
+      const results = [];
+      for (const d of drafts) {
+        const { data } = await apiClient.post(`/api/kasbon/${d.customerId}/remind`, {
+          message: d.message || '',
+        });
+        results.push({
+          customerId: data?.customerId || d.customerId,
+          customerName: data?.customerName || d.customerName,
+          status: data?.status || 'sent_simulated',
+        });
+      }
+      return { results };
     }
     await delay();
     const db = loadMockDb();
@@ -2796,8 +2989,31 @@ export const restockService = {
 
   async createPurchaseOrders({ orders = [], pin }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/purchase-orders', { orders, pin });
-      return data;
+      const created = [];
+      for (const ord of orders) {
+        const { data: draftPo } = await apiClient.post('/api/purchase-orders', {
+          supplierId: ord.supplierId,
+          items: (ord.items || []).map((it) => ({
+            productId: it.productId,
+            qtyPacks: Number(it.qtyOrdered ?? it.qtyPacks ?? 1),
+          })),
+          waMessageDraft: ord.waMessage || ord.waMessageDraft || '',
+        });
+        try {
+          const { data: sentPo } = await apiClient.post(
+            `/api/purchase-orders/${draftPo.id}/send`,
+            { pin },
+          );
+          created.push(sentPo);
+        } catch (sendErr) {
+          // Hindari draf PO yatim saat verifikasi PIN ditolak
+          await apiClient
+            .post(`/api/purchase-orders/${draftPo.id}/cancel`)
+            .catch(() => {});
+          throw sendErr;
+        }
+      }
+      return { orders: created };
     }
     await delay();
     const db = loadMockDb();
@@ -2874,6 +3090,24 @@ export const restockService = {
 
     saveMockDb(db);
     return { orders: created };
+  },
+
+  async updateDraft(poId, payload) {
+    if (!USE_MOCK) {
+      const { data } = await apiClient.patch(`/api/purchase-orders/${poId}`, payload);
+      return data;
+    }
+    await delay();
+    return { id: poId, ...payload };
+  },
+
+  async sendDraft(poId, { pin }) {
+    if (!USE_MOCK) {
+      const { data } = await apiClient.post(`/api/purchase-orders/${poId}/send`, { pin });
+      return data;
+    }
+    await delay();
+    return { id: poId, status: 'waiting' };
   },
 
   async updateQuote(poId, { quotedTotal }) {
@@ -3110,9 +3344,33 @@ export const restockService = {
 
 // ── 8. REPORT & ANALYTICS SERVICE (READ-ONLY) ───────────────────────────
 export const reportService = {
-  async getSummary({ period = 'today' } = {}) {
+  async getReport({ period = 'today' } = {}) {
+    const normalizedPeriod = normalizeReportPeriodParam(period);
     if (!USE_MOCK) {
-      const { data } = await apiClient.get('/api/reports/summary', { params: { period } });
+      const { data } = await apiClient.get('/api/reports', {
+        params: { period: normalizedPeriod },
+      });
+      return data;
+    }
+    await delay();
+    const db = loadMockDb();
+    const summary = computeReportSummary(db, normalizedPeriod);
+    const products = computeReportProducts(db, normalizedPeriod);
+    return {
+      ...summary,
+      topProducts: products.topSelling,
+      topSelling: products.topSelling,
+      deadStock: products.deadStock,
+      agentNote: products.agentNote,
+    };
+  },
+
+  async getSummary({ period = 'today' } = {}) {
+    const normalizedPeriod = normalizeReportPeriodParam(period);
+    if (!USE_MOCK) {
+      const { data } = await apiClient.get('/api/reports', {
+        params: { period: normalizedPeriod },
+      });
       return data;
     }
     await delay();
@@ -3121,9 +3379,16 @@ export const reportService = {
   },
 
   async getProducts({ period = 'today' } = {}) {
+    const normalizedPeriod = normalizeReportPeriodParam(period);
     if (!USE_MOCK) {
-      const { data } = await apiClient.get('/api/reports/products', { params: { period } });
-      return data;
+      const { data } = await apiClient.get('/api/reports', {
+        params: { period: normalizedPeriod },
+      });
+      return {
+        topSelling: data?.topSelling || data?.topProducts || [],
+        deadStock: data?.deadStock || [],
+        agentNote: data?.agentNote || '',
+      };
     }
     await delay();
     const db = loadMockDb();
@@ -3135,34 +3400,76 @@ export const reportService = {
 export const agentService = {
   async transcribeAudio(audioBlob) {
     if (!USE_MOCK) {
+      if (!audioBlob || audioBlob.size === 0) {
+        throw new Error('Rekaman suara kosong. Silakan coba bicara lagi.');
+      }
+      const mime = String(audioBlob.type || 'audio/webm').toLowerCase();
+      let ext = 'webm';
+      if (mime.includes('mp4') || mime.includes('m4a')) ext = 'm4a';
+      else if (mime.includes('mpeg') || mime.includes('mp3')) ext = 'mp3';
+      else if (mime.includes('ogg')) ext = 'ogg';
+      else if (mime.includes('wav')) ext = 'wav';
+
       const formData = new FormData();
-      formData.append('audio', audioBlob, 'recording.webm');
-      const { data } = await apiClient.post('/api/voice/stt', formData, {
+      formData.append('audio', audioBlob, `recording.${ext}`);
+      const { data } = await apiClient.post('/api/voice/transcribe', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 30000,
       });
-      return data;
+      const text = String(data?.text ?? data?.transcript ?? '').trim();
+      return {
+        text,
+        transcript: text,
+        durationMs: Number(data?.durationMs || 0),
+      };
     }
     await delay(280);
-    return { transcript: 'Nabati keju satu, teh pucuk satu' };
+    return {
+      text: 'Nabati keju satu, teh pucuk satu',
+      transcript: 'Nabati keju satu, teh pucuk satu',
+      durationMs: 280,
+    };
   },
 
   async synthesizeSpeech(text) {
     if (!USE_MOCK) {
+      const cleanText = String(text || '').trim();
+      if (!cleanText) return null;
       const response = await apiClient.post(
         '/api/voice/tts',
-        { text },
-        { responseType: 'blob' },
+        { text: cleanText },
+        { responseType: 'blob', timeout: 15000 },
       );
-      return response.data;
+      const contentType = String(
+        response.headers?.['content-type'] || response.data?.type || '',
+      ).toLowerCase();
+      if (
+        contentType.includes('audio/') &&
+        response.data instanceof Blob &&
+        response.data.size > 0
+      ) {
+        return response.data;
+      }
+      // Backend mengembalikan JSON { fallback: 'webspeech', text }
+      return null;
     }
     await delay(150);
-    // Mock mode menggunakan fallback Web Speech API (window.speechSynthesis id-ID)
     return null;
   },
 
-  async chat({ message, triggerType = 'text' }) {
+  async chat({ message, triggerType = 'text', inputSource, history = [] }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/agent/chat', { message, triggerType });
+      const resolvedSource =
+        inputSource || (triggerType === 'voice' ? 'voice' : 'text');
+      const { data } = await apiClient.post(
+        '/api/agent/chat',
+        {
+          message,
+          inputSource: resolvedSource,
+          history,
+        },
+        { timeout: 45000 },
+      );
       return data;
     }
     await delay(300);
@@ -3175,7 +3482,7 @@ export const agentService = {
   async getPending() {
     if (!USE_MOCK) {
       const { data } = await apiClient.get('/api/agent/pending');
-      return data;
+      return Array.isArray(data?.pending) ? data.pending : [];
     }
     await delay(120);
     const db = loadMockDb();
@@ -3208,15 +3515,27 @@ export const agentService = {
     return valid;
   },
 
+  async reject(toolCallId) {
+    if (!USE_MOCK) {
+      const { data } = await apiClient.post(`/api/agent/actions/${toolCallId}/reject`);
+      return data;
+    }
+    return this.approve({ toolCallId, decision: 'reject', approvalMethod: 'screen' });
+  },
+
   async approve({ toolCallId, decision, approvalMethod = 'screen', pin = '', editedArgs = null }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/agent/approve', {
-        toolCallId,
-        decision,
-        approvalMethod,
-        pin,
-        editedArgs,
-      });
+      if (decision === 'reject') {
+        return this.reject(toolCallId);
+      }
+      const payload = {
+        approvalMethod: approvalMethod === 'voice_ok' ? 'voice_ok' : 'direct_click',
+      };
+      if (pin) payload.pin = String(pin);
+      const { data } = await apiClient.post(
+        `/api/agent/actions/${toolCallId}/approve`,
+        payload,
+      );
       return data;
     }
     await delay(260);
@@ -3474,8 +3793,15 @@ export const agentService = {
 
   async getLogsSummary({ period = '7d' } = {}) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.get('/api/agent-logs/summary', { params: { period } });
-      return data;
+      const { data } = await apiClient.get('/api/agent-logs', { params: { period } });
+      return (
+        data?.summary || {
+          total: 0,
+          approved: 0,
+          cancelled: 0,
+          pending: 0,
+        }
+      );
     }
     await delay(180);
     const db = loadMockDb();
@@ -3490,23 +3816,36 @@ export const agentService = {
     };
   },
 
-  async getLogs({ search = '', riskLevel = 'Semua', status = 'Semua', period = '7d' } = {}) {
+  async getLogs({ search = '', risk = '', riskLevel = 'Semua', status = 'Semua', period = '7d' } = {}) {
     if (!USE_MOCK) {
+      const resolvedRisk = risk || (riskLevel && riskLevel !== 'Semua' ? riskLevel : 'all');
+      const resolvedStatus = status && status !== 'Semua' ? status : 'all';
       const { data } = await apiClient.get('/api/agent-logs', {
-        params: { search, riskLevel, status, period },
+        params: {
+          search,
+          risk: resolvedRisk,
+          status: resolvedStatus,
+          period,
+        },
       });
-      return data;
+      return {
+        summary: data?.summary || { total: 0, approved: 0, cancelled: 0, pending: 0 },
+        logs: Array.isArray(data?.logs) ? data.logs : [],
+      };
     }
     await delay();
     const db = loadMockDb();
     const q = search.trim().toLowerCase();
     const maxDays = period === 'today' ? 0 : period === '30d' ? 30 : 7;
 
-    return db.agentAuditLogs
+    const logs = db.agentAuditLogs
       .filter((l) => {
         if (period === 'today' && !isSameWIBDay(l.createdAt, 0)) return false;
         if (period !== 'today' && daysBetween(l.createdAt) > maxDays) return false;
-        if (riskLevel !== 'Semua' && l.riskLevel !== riskLevel) return false;
+        const effectiveRisk = risk && risk !== 'all' ? risk : riskLevel;
+        if (effectiveRisk && effectiveRisk !== 'Semua' && effectiveRisk !== 'all' && l.riskLevel !== effectiveRisk) {
+          return false;
+        }
         if (status === 'Berhasil' && l.status !== 'approved') return false;
         if (status === 'Ditolak' && l.status !== 'rejected' && l.status !== 'expired') return false;
         if (status === 'Gagal' && l.status !== 'failed') return false;
@@ -3518,6 +3857,16 @@ export const agentService = {
         );
       })
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    return {
+      summary: {
+        total: logs.length,
+        approved: logs.filter((l) => l.status === 'approved').length,
+        cancelled: logs.filter((l) => l.status !== 'approved').length,
+        pending: 0,
+      },
+      logs,
+    };
   },
 
   async getLogDetail(id) {
@@ -3538,7 +3887,10 @@ export const settingsService = {
   async get() {
     if (!USE_MOCK) {
       const { data } = await apiClient.get('/api/settings');
-      return data;
+      return {
+        ...data,
+        ttsProvider: normalizeTtsProvider(data?.ttsProvider),
+      };
     }
     await delay(180);
     const db = loadMockDb();
@@ -3561,7 +3913,7 @@ export const settingsService = {
 
   async updateProfile({ storeName, ownerName, address }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.patch('/api/settings/profile', {
+      const { data } = await apiClient.patch('/api/settings/store', {
         storeName,
         ownerName,
         address,
@@ -3681,7 +4033,7 @@ export const settingsService = {
 
   async updateWhatsapp({ waMode, testWaNumber = '', adminWaNumber }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.patch('/api/settings/whatsapp', {
+      const { data } = await apiClient.patch('/api/settings/wa', {
         waMode,
         testWaNumber,
         adminWaNumber,
@@ -3725,7 +4077,7 @@ export const settingsService = {
 
   async getWhatsappSandboxLogs() {
     if (!USE_MOCK) {
-      const { data } = await apiClient.get('/api/settings/whatsapp-sandbox-logs');
+      const { data } = await apiClient.get('/api/wa-sandbox');
       return data;
     }
     await delay(180);
@@ -3735,8 +4087,11 @@ export const settingsService = {
 
   async updatePreferences({ ttsProvider, isMuted }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.patch('/api/settings/preferences', { ttsProvider, isMuted });
-      return data;
+      const { data } = await apiClient.patch('/api/settings/tts', { ttsProvider, isMuted });
+      return {
+        ...data,
+        ttsProvider: normalizeTtsProvider(data?.ttsProvider),
+      };
     }
     await delay(150);
     const db = loadMockDb();

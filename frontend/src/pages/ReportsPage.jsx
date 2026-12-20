@@ -83,16 +83,18 @@ export function ReportsPage() {
 
   React.useEffect(() => {
     let active = true;
-    Promise.all([
-      reportService.getSummary({ period }),
-      reportService.getProducts({ period }),
-    ])
-      .then(([summaryRes, productsRes]) => {
+    reportService
+      .getReport({ period })
+      .then((res) => {
         if (!active) return;
         setReportState({
           loadedKey: `${period}-${dataVersion}`,
-          summary: summaryRes,
-          products: productsRes,
+          summary: res,
+          products: {
+            topSelling: res?.topSelling || res?.topProducts || [],
+            deadStock: res?.deadStock || [],
+            agentNote: res?.agentNote || '',
+          },
         });
       })
       .catch(() => {

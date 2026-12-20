@@ -86,7 +86,7 @@ function getRiskBadge(riskLevel) {
 
 function getStatusBadge(log) {
   if (log.status === 'approved') {
-    if (log.approvalMethod === 'pin') {
+    if (log.approvalMethod === 'pin' || log.approvalMethod === 'pin_verified') {
       return { variant: 'safe', label: 'Disetujui + PIN' };
     }
     return { variant: 'safe', label: 'Disetujui' };
@@ -94,16 +94,22 @@ function getStatusBadge(log) {
   if (log.status === 'failed') {
     return { variant: 'critical', label: 'Gagal' };
   }
+  if (log.status === 'pending') {
+    return { variant: 'warning', label: 'Menunggu' };
+  }
   return { variant: 'neutral', label: 'Dibatalkan' };
 }
 
 function getVerificationLabel(approvalMethod) {
-  if (approvalMethod === 'pin') return 'Verifikasi PIN 6 Digit';
+  if (approvalMethod === 'pin' || approvalMethod === 'pin_verified') {
+    return 'Verifikasi PIN 6 Digit';
+  }
   if (approvalMethod === 'voice_ok') return 'Konfirmasi Lisan "OK"';
   return 'Konfirmasi Langsung';
 }
 
-function getReferenceCode(payload) {
+function getReferenceCode(payload, fallbackCode = '') {
+  if (fallbackCode) return fallbackCode;
   if (!payload || typeof payload !== 'object') return '';
   return payload.poCode || payload.transactionCode || payload.sku || '';
 }
@@ -279,6 +285,7 @@ function PayloadDetailRows({ payload }) {
 export function AgentHistoryPage() {
   const { dataVersion, showToast } = useJarvis();
   const [logs, setLogs] = React.useState([]);
+  const [summary, setSummary] = React.useState(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [period, setPeriod] = React.useState('30d');
@@ -291,7 +298,13 @@ export function AgentHistoryPage() {
       .getLogs({ period })
       .then((res) => {
         if (!active) return;
-        setLogs(Array.isArray(res) ? res : []);
+        if (Array.isArray(res)) {
+          setLogs(res);
+          setSummary(null);
+        } else {
+          setLogs(Array.isArray(res?.logs) ? res.logs : []);
+          setSummary(res?.summary || null);
+        }
       })
       .catch(() => {
         if (!active) return;
@@ -307,11 +320,18 @@ export function AgentHistoryPage() {
   }, [dataVersion, period, showToast]);
 
   const metrics = React.useMemo(() => {
+    if (summary) {
+      return {
+        total: Number(summary.total ?? logs.length),
+        approved: Number(summary.approved ?? 0),
+        cancelled: Number(summary.cancelled ?? summary.rejectedOrFailed ?? 0),
+      };
+    }
     const total = logs.length;
     const approved = logs.filter((l) => l.status === 'approved').length;
     const cancelled = logs.filter((l) => l.status !== 'approved').length;
     return { total, approved, cancelled };
-  }, [logs]);
+  }, [logs, summary]);
 
   const filteredLogs = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -322,7 +342,7 @@ export function AgentHistoryPage() {
       if (activeFilter === 'cancelled' && log.status === 'approved') return false;
 
       if (!q) return true;
-      const refCode = getReferenceCode(log.actionPayload).toLowerCase();
+      const refCode = getReferenceCode(log.actionPayload, log.referenceCode).toLowerCase();
       return (
         (log.summary || '').toLowerCase().includes(q) ||
         (log.inputTranscript || '').toLowerCase().includes(q) ||
@@ -494,7 +514,7 @@ export function AgentHistoryPage() {
             const TriggerIcon = trigger.icon;
             const riskBadge = getRiskBadge(log.riskLevel);
             const statusBadge = getStatusBadge(log);
-            const refCode = getReferenceCode(log.actionPayload);
+            const refCode = getReferenceCode(log.actionPayload, log.referenceCode);
             const relatedLink = getRelatedLink(log);
             const isExpanded = Boolean(expandedIds[log.id]);
 
@@ -530,7 +550,7 @@ export function AgentHistoryPage() {
                       </span>
                       <span>·</span>
                       <span className="inline-flex items-center gap-1">
-                        {log.approvalMethod === 'pin' ? (
+                        {log.approvalMethod === 'pin' || log.approvalMethod === 'pin_verified' ? (
                           <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         ) : (
                           <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

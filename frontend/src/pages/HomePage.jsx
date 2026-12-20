@@ -31,10 +31,11 @@ const HOME_QUICK_PROMPTS = [
 ];
 
 function summarizeTransaction(trx) {
-  if (trx.type === 'kasbon_payment') {
+  const displayType = trx.displayType || trx.type;
+  if (displayType === 'kasbon_payment') {
     return `Pelunasan kasbon · ${trx.customerName || 'Pelanggan'}`;
   }
-  if (trx.type === 'kasbon_money') {
+  if (displayType === 'kasbon_money') {
     return `Pinjam uang · ${trx.customerName || 'Pelanggan'}`;
   }
   if (Array.isArray(trx.items) && trx.items.length > 0) {
@@ -46,13 +47,15 @@ function summarizeTransaction(trx) {
 }
 
 function getPaymentBadge(trx) {
-  if (trx.status === 'cancelled') {
+  const displayType = trx.displayType || trx.type;
+  const displayStatus = trx.displayStatus || trx.status;
+  if (displayStatus === 'cancelled') {
     return { variant: 'neutral', label: 'Dibatalkan' };
   }
-  if (trx.type === 'sale_kasbon' || trx.type === 'kasbon_money') {
+  if (displayType === 'sale_kasbon' || displayType === 'kasbon_money') {
     return { variant: 'warning', label: 'Kasbon' };
   }
-  if (trx.type === 'kasbon_payment') {
+  if (displayType === 'kasbon_payment') {
     return { variant: 'safe', label: 'Lunas' };
   }
   return { variant: 'safe', label: 'Tunai' };
@@ -142,16 +145,17 @@ export function HomePage() {
 
   React.useEffect(() => {
     let active = true;
-    Promise.all([
-      dashboardService.getSummary(),
-      dashboardService.getRecentTransactions(5),
-      dashboardService.getProactiveNotifications(),
-    ])
-      .then(([summaryRes, trxRes, notifRes]) => {
+    dashboardService
+      .getSummary()
+      .then((summaryRes) => {
         if (!active) return;
         setMetrics(summaryRes);
-        setRecentTransactions(Array.isArray(trxRes) ? trxRes : []);
-        setAlerts(Array.isArray(notifRes?.alerts) ? notifRes.alerts : []);
+        setRecentTransactions(
+          Array.isArray(summaryRes?.recentTransactions)
+            ? summaryRes.recentTransactions.slice(0, 5)
+            : [],
+        );
+        setAlerts(Array.isArray(summaryRes?.alerts) ? summaryRes.alerts : []);
         setLoadError('');
       })
       .catch((err) => {
@@ -537,8 +541,11 @@ export function HomePage() {
             <Card className="divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-card">
               {recentTransactions.slice(0, 5).map((trx) => {
                 const badge = getPaymentBadge(trx);
+                const displayStatus = trx.displayStatus || trx.status;
                 const canCorrect =
-                  trx.status !== 'cancelled' && Array.isArray(trx.items) && trx.items.length > 0;
+                  displayStatus !== 'cancelled' &&
+                  Array.isArray(trx.items) &&
+                  trx.items.length > 0;
 
                 return (
                   <div
@@ -553,7 +560,7 @@ export function HomePage() {
                         <Badge variant={badge.variant} className="shrink-0">
                           {badge.label}
                         </Badge>
-                        {trx.status === 'corrected' ? (
+                        {displayStatus === 'corrected' || trx.isCorrected ? (
                           <Badge variant="neutral" className="shrink-0">
                             Dikoreksi
                           </Badge>

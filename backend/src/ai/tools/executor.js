@@ -1,0 +1,491 @@
+import { and, eq } from 'drizzle-orm';
+import { db } from '../../db/index.js';
+import { agentAuditLogs } from '../../db/schema.js';
+import {
+  recordKasbonPayment,
+  sendKasbonReminder,
+} from '../../services/kasbon.service.js';
+import { recordStockOpname } from '../../services/opname.service.js';
+import {
+  createPurchaseOrder,
+  directReceivePurchaseOrder,
+  receivePurchaseOrder,
+  sendPurchaseOrder,
+  updatePurchaseOrderDraft,
+} from '../../services/po.service.js';
+import {
+  createProduct,
+  softDeleteProduct,
+  updateProduct,
+} from '../../services/product.service.js';
+import {
+  updateStoreProfile,
+  updateTtsSettings,
+  updateWaSettings,
+} from '../../services/settings.service.js';
+import {
+  createSupplier,
+  softDeleteSupplier,
+  updateSupplier,
+} from '../../services/supplier.service.js';
+import { updateCustomer } from '../../services/kasbon.service.js';
+import {
+  cancelTransaction,
+  correctTransaction,
+  createTransaction,
+} from '../../services/transaction.service.js';
+import {
+  assertValidUuid,
+  createHttpError,
+  formatRupiahPlain,
+} from '../../utils/serializers.js';
+import { serializeHitlCard } from './hitl-card.js';
+
+const inFlightActionIds = new Set();
+
+export async function getPendingActionById(storeId, actionId) {
+  const safeId = assertValidUuid(actionId, 'actionId');
+  const [row] = await db
+    .select()
+    .from(agentAuditLogs)
+    .where(and(eq(agentAuditLogs.id, safeId), eq(agentAuditLogs.storeId, storeId)))
+    .limit(1);
+  return row || null;
+}
+
+/**
+ * Mengeksekusi actionPayload tersimpan di DB (BUKAN body dari klien!)
+ * melalui service layer asli backend/src/services/*.service.js.
+ */
+export async function executePendingAction(
+  storeId,
+  actionRow,
+  { approvalMethod = 'direct_click' } = {},
+) {
+  if (!actionRow) {
+    throw createHttpError(404, 'ACTION_NOT_FOUND', 'Aksi HITL tidak ditemukan.');
+  }
+  if (actionRow.status !== 'pending') {
+    throw createHttpError(
+      409,
+      'ACTION_ALREADY_PROCESSED',
+      `Aksi ini sudah diproses sebelumnya (status: ${actionRow.status}).`,
+    );
+  }
+  if (actionRow.expiresAt && new Date(actionRow.expiresAt).getTime() <= Date.now()) {
+    await db
+      .update(agentAuditLogs)
+      .set({
+        status: 'cancelled',
+        payloadAfter: {
+          expired: true,
+          expiredAt: new Date().toISOString(),
+          executionResult: 'Sudah lewat 15 menit tanpa tindakan.',
+        },
+      })
+      .where(
+        and(eq(agentAuditLogs.id, actionRow.id), eq(agentAuditLogs.storeId, storeId)),
+      );
+    throw createHttpError(
+      410,
+      'ACTION_EXPIRED',
+      'Kartu persetujuan sudah kedaluwarsa (lebih dari 15 menit). Silakan ulangi perintah.',
+    );
+  }
+
+  if (inFlightActionIds.has(actionRow.id)) {
+    throw createHttpError(
+      409,
+      'ACTION_IN_PROGRESS',
+      'Aksi sedang diproses, mohon tunggu sebentar.',
+    );
+  }
+
+  inFlightActionIds.add(actionRow.id);
+  try {
+    const payload = actionRow.actionPayload || {};
+    const toolName = actionRow.toolName || payload.toolName || '';
+    const source = actionRow.inputSource === 'voice' ? 'voice' : 'manual';
+
+    let executionResult = 'Berhasil dieksekusi.';
+    let referenceCode = actionRow.referenceCode || null;
+    let relatedEntityType = null;
+    let relatedEntityId = null;
+    let resultSnapshot = null;
+
+    if (toolName === 'recordSale') {
+      const trx = await createTransaction(storeId, {
+        paymentMethod: payload.paymentMethod || 'tunai',
+        items: payload.items || [],
+        customerId: payload.customerId || null,
+        customerName: payload.customerName || '',
+        source,
+        notes: payload.notes || '',
+      });
+      referenceCode = trx.transactionCode;
+      relatedEntityType = 'transaction';
+      relatedEntityId = trx.id;
+      resultSnapshot = {
+        transactionCode: trx.transactionCode,
+        totalAmount: trx.totalAmount,
+        paymentMethod: trx.paymentMethod,
+      };
+      executionResult =
+        trx.paymentMethod === 'kasbon'
+          ? `Kasbon ${trx.customerName || ''} ${trx.transactionCode} sebesar ${formatRupiahPlain(trx.totalAmount)} tersimpan.`
+          : `Penjualan ${trx.transactionCode} sebesar ${formatRupiahPlain(trx.totalAmount)} tersimpan.`;
+    } else if (toolName === 'recordKasbonPayment') {
+      const res = await recordKasbonPayment(storeId, payload.customerId, {
+        amount: Number(payload.amount),
+        source,
+        notes: payload.notes || 'Pembayaran kasbon via Jarvis',
+      });
+      referenceCode = res.paymentTransaction?.transactionCode || null;
+      relatedEntityType = 'customer';
+      relatedEntityId = payload.customerId;
+      const paid = Number(res.paidAmount ?? payload.amount);
+      const remaining = Number(res.remainingBalance ?? payload.afterBalance ?? 0);
+      resultSnapshot = {
+        paidAmount: paid,
+        remainingBalance: remaining,
+      };
+      executionResult = `Pembayaran kasbon ${payload.customerName} ${formatRupiahPlain(paid)} tercatat. Sisa ${formatRupiahPlain(remaining)}.`;
+    } else if (toolName === 'prepareStockOpname') {
+      const res = await recordStockOpname(storeId, {
+        items: payload.items || [],
+        source,
+      });
+      relatedEntityType = 'stock_opname';
+      relatedEntityId = res.items?.[0]?.id || null;
+      resultSnapshot = {
+        count: res.count,
+        items: (res.items || []).map((it) => ({
+          productId: it.productId,
+          productName: it.productName,
+          systemStock: it.systemStock,
+          physicalStock: it.physicalStock,
+          difference: it.difference,
+        })),
+      };
+      executionResult = `Stok opname untuk ${res.count} produk berhasil disimpan.`;
+    } else if (toolName === 'prepareTransactionCorrection') {
+      const trx = await correctTransaction(storeId, payload.transactionId, {
+        items: payload.items,
+        paymentMethod: payload.paymentMethod,
+        customerId: payload.customerId,
+        customerName: payload.customerName,
+        notes: payload.notes,
+        reason: payload.reason,
+      });
+      referenceCode = trx.transactionCode;
+      relatedEntityType = 'transaction';
+      relatedEntityId = trx.id;
+      resultSnapshot = {
+        transactionCode: trx.transactionCode,
+        totalAmount: trx.totalAmount,
+        paymentMethod: trx.paymentMethod,
+      };
+      executionResult = `Transaksi ${trx.transactionCode} berhasil dikoreksi menjadi ${formatRupiahPlain(trx.totalAmount)}.`;
+    } else if (toolName === 'draftPurchaseOrder') {
+      const po = await createPurchaseOrder(storeId, {
+        supplierId: payload.supplierId,
+        items: payload.items || [],
+        waMessageDraft: payload.waMessageDraft || '',
+      });
+      referenceCode = po.poCode;
+      relatedEntityType = 'purchase_order';
+      relatedEntityId = po.id;
+      resultSnapshot = {
+        poCode: po.poCode,
+        supplierName: po.supplierName,
+        estimatedTotal: po.estimatedTotal,
+        status: po.status,
+      };
+      executionResult = `Draf pesanan ${po.poCode} untuk ${po.supplierName} berhasil disimpan.`;
+    } else if (toolName === 'sendPurchaseOrderWA') {
+      if (payload.waMessageOverride) {
+        await updatePurchaseOrderDraft(storeId, payload.purchaseOrderId, {
+          waMessageDraft: payload.waMessageOverride,
+        });
+      }
+      const res = await sendPurchaseOrder(storeId, payload.purchaseOrderId);
+      const effectiveWaMode = res.waModeUsed || res.waMode || 'sandbox';
+      referenceCode = res.poCode || payload.poCode || null;
+      relatedEntityType = 'purchase_order';
+      relatedEntityId = payload.purchaseOrderId;
+      resultSnapshot = {
+        poCode: referenceCode,
+        waMode: effectiveWaMode,
+        status: res.status,
+      };
+      executionResult =
+        effectiveWaMode === 'real'
+          ? `Pesan WA PO ${referenceCode} berhasil dikirim ke ${payload.supplierName}.`
+          : `Pesan WA PO ${referenceCode} disimulasikan terkirim ke ${payload.supplierName} (mode Sandbox).`;
+    } else if (toolName === 'sendKasbonReminderWA') {
+      const res = await sendKasbonReminder(storeId, payload.customerId, {
+        customMessage: payload.customMessage || '',
+      });
+      relatedEntityType = 'customer';
+      relatedEntityId = payload.customerId;
+      resultSnapshot = {
+        customerName: res.customerName,
+        remainingBalance: res.remainingBalance,
+        waMode: res.waMode,
+        status: res.status,
+      };
+      executionResult =
+        res.waMode === 'real'
+          ? `Pengingat kasbon WA berhasil dikirim ke ${res.customerName}.`
+          : `Pengingat kasbon WA untuk ${res.customerName} tercatat di Sandbox.`;
+    } else if (toolName === 'deleteProduct') {
+      const res = await softDeleteProduct(storeId, payload.productId);
+      referenceCode = payload.sku || res.product?.sku || null;
+      relatedEntityType = 'product';
+      relatedEntityId = payload.productId;
+      resultSnapshot = {
+        productId: payload.productId,
+        isActive: false,
+      };
+      executionResult = res.message || `Produk ${payload.productName} berhasil dinonaktifkan.`;
+    } else if (toolName === 'cancelTransaction') {
+      const trx = await cancelTransaction(storeId, payload.transactionId, {
+        reason: payload.reason || 'Dibatalkan via Jarvis',
+      });
+      referenceCode = trx.transactionCode;
+      relatedEntityType = 'transaction';
+      relatedEntityId = trx.id;
+      resultSnapshot = {
+        transactionCode: trx.transactionCode,
+        status: trx.status,
+        totalAmount: trx.totalAmount,
+      };
+      executionResult = `Transaksi ${trx.transactionCode} dibatalkan dan stok barang telah dikembalikan.`;
+    } else if (toolName === 'manageSupplier') {
+      const action = payload.action;
+      if (action === 'create') {
+        const created = await createSupplier(storeId, {
+          name: payload.name,
+          whatsappNumber: payload.whatsappNumber,
+          specialtyCategories: payload.specialtyCategories || [],
+          notes: payload.notes || null,
+        });
+        referenceCode = created.whatsappNumber;
+        relatedEntityType = 'supplier';
+        relatedEntityId = created.id;
+        resultSnapshot = {
+          supplierId: created.id,
+          name: created.name,
+          whatsappNumber: created.whatsappNumber,
+        };
+        executionResult = `Supplier ${created.name} (${created.whatsappNumber}) berhasil ditambahkan.`;
+      } else if (action === 'update') {
+        const updated = await updateSupplier(
+          storeId,
+          payload.supplierId,
+          payload.updates || {},
+        );
+        referenceCode = updated.whatsappNumber;
+        relatedEntityType = 'supplier';
+        relatedEntityId = updated.id;
+        resultSnapshot = {
+          supplierId: updated.id,
+          name: updated.name,
+          whatsappNumber: updated.whatsappNumber,
+        };
+        executionResult = `Data supplier ${updated.name} berhasil diperbarui (${updated.whatsappNumber}).`;
+      } else if (action === 'delete') {
+        const res = await softDeleteSupplier(storeId, payload.supplierId);
+        referenceCode = payload.whatsappNumber || null;
+        relatedEntityType = 'supplier';
+        relatedEntityId = payload.supplierId;
+        resultSnapshot = {
+          supplierId: payload.supplierId,
+          isActive: false,
+          detachedProductsCount: res.detachedProductsCount,
+        };
+        executionResult = res.message || `Supplier ${payload.supplierName} berhasil dinonaktifkan.`;
+      } else {
+        throw createHttpError(400, 'INVALID_ACTION', `Aksi supplier "${action}" tidak dikenali.`);
+      }
+    } else if (toolName === 'manageProduct') {
+      const action = payload.action;
+      if (action === 'create') {
+        const created = await createProduct(storeId, payload.productData || {});
+        referenceCode = created.sku;
+        relatedEntityType = 'product';
+        relatedEntityId = created.id;
+        resultSnapshot = {
+          productId: created.id,
+          sku: created.sku,
+          name: created.name,
+          sellPrice: created.sellPrice,
+        };
+        executionResult = `Produk baru ${created.name} (${formatRupiahPlain(created.sellPrice)}) berhasil ditambahkan.`;
+      } else if (action === 'update') {
+        const updated = await updateProduct(
+          storeId,
+          payload.productId,
+          payload.updates || {},
+        );
+        referenceCode = updated.sku;
+        relatedEntityType = 'product';
+        relatedEntityId = updated.id;
+        resultSnapshot = {
+          productId: updated.id,
+          sku: updated.sku,
+          name: updated.name,
+          sellPrice: updated.sellPrice,
+          costPrice: updated.costPrice,
+          minStock: updated.minStock,
+        };
+        executionResult = `Data produk ${updated.name} berhasil diperbarui.`;
+      } else {
+        throw createHttpError(400, 'INVALID_ACTION', `Aksi produk "${action}" tidak dikenali.`);
+      }
+    } else if (toolName === 'manageCustomer') {
+      const updated = await updateCustomer(
+        storeId,
+        payload.customerId,
+        payload.updates || {},
+      );
+      referenceCode = updated.phone || null;
+      relatedEntityType = 'customer';
+      relatedEntityId = updated.id;
+      resultSnapshot = {
+        customerId: updated.id,
+        name: updated.name,
+        phone: updated.phone,
+      };
+      executionResult = `Kontak pelanggan ${updated.name} berhasil diperbarui${updated.phone ? ` (${updated.phone})` : ''}.`;
+    } else if (toolName === 'receivePurchaseOrder') {
+      if (payload.mode === 'po') {
+        const res = await receivePurchaseOrder(storeId, payload.purchaseOrderId, {
+          items: payload.items || [],
+          actualTotal: payload.actualTotal,
+        });
+        referenceCode = res.poCode;
+        relatedEntityType = 'purchase_order';
+        relatedEntityId = res.id;
+        resultSnapshot = {
+          poCode: res.poCode,
+          status: res.status,
+          priceHistoryRecorded: res.priceHistoryRecorded,
+        };
+        executionResult = `Penerimaan barang PO ${res.poCode} tercatat (${res.status === 'received' ? 'lengkap' : 'sebagian'}), stok dan harga referensi diperbarui.`;
+      } else if (payload.mode === 'direct') {
+        const res = await directReceivePurchaseOrder(storeId, {
+          supplierId: payload.supplierId || null,
+          items: payload.items || [],
+          actualTotal: payload.actualTotal || 0,
+          notes: payload.notes || '',
+        });
+        referenceCode = res.poCode;
+        relatedEntityType = 'purchase_order';
+        relatedEntityId = res.id;
+        resultSnapshot = {
+          poCode: res.poCode,
+          status: res.status,
+          actualTotal: res.actualTotal,
+        };
+        executionResult = `Barang masuk langsung ${res.poCode} berhasil dicatat dan stok telah bertambah.`;
+      } else {
+        throw createHttpError(400, 'INVALID_MODE', `Mode penerimaan "${payload.mode}" tidak dikenali.`);
+      }
+    } else if (toolName === 'updateStoreSettings') {
+      const updatedParts = [];
+      if (payload.profileUpdates && Object.keys(payload.profileUpdates).length > 0) {
+        await updateStoreProfile(storeId, payload.profileUpdates);
+        updatedParts.push('profil warung');
+      }
+      if (payload.waUpdates && Object.keys(payload.waUpdates).length > 0) {
+        await updateWaSettings(storeId, payload.waUpdates);
+        updatedParts.push(`mode WA (${payload.waUpdates.waMode})`);
+      }
+      if (payload.ttsUpdates && Object.keys(payload.ttsUpdates).length > 0) {
+        await updateTtsSettings(storeId, payload.ttsUpdates);
+        updatedParts.push('preferensi suara TTS');
+      }
+      relatedEntityType = 'settings';
+      resultSnapshot = {
+        profileUpdates: payload.profileUpdates || null,
+        waUpdates: payload.waUpdates || null,
+        ttsUpdates: payload.ttsUpdates || null,
+      };
+      executionResult = `Pengaturan ${updatedParts.join(', ') || 'warung'} berhasil diperbarui.`;
+    } else {
+      throw createHttpError(
+        400,
+        'UNKNOWN_TOOL',
+        `Tipe aksi "${toolName}" tidak dikenali untuk eksekusi HITL.`,
+      );
+    }
+
+    const executedAt = new Date().toISOString();
+    const [updatedRow] = await db
+      .update(agentAuditLogs)
+      .set({
+        status: 'approved',
+        approvalMethod,
+        referenceCode,
+        payloadAfter: {
+          executedAt,
+          executionResult,
+          relatedEntityType,
+          relatedEntityId,
+          result: resultSnapshot,
+        },
+      })
+      .where(
+        and(eq(agentAuditLogs.id, actionRow.id), eq(agentAuditLogs.storeId, storeId)),
+      )
+      .returning();
+
+    return {
+      status: 'approved',
+      approvalMethod,
+      referenceCode,
+      executionResult,
+      relatedEntityType,
+      relatedEntityId,
+      card: serializeHitlCard(updatedRow),
+    };
+  } finally {
+    inFlightActionIds.delete(actionRow.id);
+  }
+}
+
+export async function rejectPendingAction(storeId, actionRow) {
+  if (!actionRow) {
+    throw createHttpError(404, 'ACTION_NOT_FOUND', 'Aksi HITL tidak ditemukan.');
+  }
+  if (actionRow.status !== 'pending') {
+    throw createHttpError(
+      409,
+      'ACTION_ALREADY_PROCESSED',
+      `Aksi ini sudah diproses sebelumnya (status: ${actionRow.status}).`,
+    );
+  }
+
+  const cancelledAt = new Date().toISOString();
+  const [updatedRow] = await db
+    .update(agentAuditLogs)
+    .set({
+      status: 'cancelled',
+      approvalMethod: 'none',
+      payloadAfter: {
+        cancelledAt,
+        executionResult: 'Dibatalkan oleh pemilik warung.',
+      },
+    })
+    .where(
+      and(eq(agentAuditLogs.id, actionRow.id), eq(agentAuditLogs.storeId, storeId)),
+    )
+    .returning();
+
+  return {
+    status: 'cancelled',
+    reply: 'Oke, tindakan dibatalkan.',
+    card: serializeHitlCard(updatedRow),
+  };
+}

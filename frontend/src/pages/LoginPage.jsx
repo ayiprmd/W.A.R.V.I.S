@@ -1096,6 +1096,22 @@ export function LoginPage({ initialMode }) {
               >
                 {renderRegisterForm('reg-mobile')}
 
+                <div className="mt-4">
+                  <div className="relative flex items-center">
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                    <span className="px-3 text-caption text-[#66645E]">Atau daftar dengan</span>
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                  </div>
+                  <div className="mt-3">
+                    <GoogleAuthSection
+                      label="Daftar dengan Google"
+                      disabled={anyBusy}
+                      iconPosition="left"
+                      buttonClassName="auth-press-outline min-h-[48px] rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                    />
+                  </div>
+                </div>
+
                 <p className="mt-4 text-center text-body-sm text-[#66645E]">
                   Sudah punya akun?{' '}
                   <button
@@ -1176,6 +1192,21 @@ export function LoginPage({ initialMode }) {
                 </div>
 
                 {renderRegisterForm('reg-desktop')}
+
+                <div className="mt-4">
+                  <div className="relative flex items-center">
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                    <span className="px-3 text-caption text-[#66645E]">Atau daftar dengan</span>
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                  </div>
+                  <div className="mt-3">
+                    <GoogleAuthSection
+                      label="Daftar dengan Google"
+                      disabled={anyBusy}
+                      buttonClassName="auth-press-outline h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
+                    />
+                  </div>
+                </div>
 
                 <p className="mt-4 text-center text-body-sm text-[#66645E] lg:mt-5">
                   Sudah punya akun warung?{' '}

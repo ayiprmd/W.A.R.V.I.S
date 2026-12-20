@@ -37,6 +37,7 @@ export function HITLCard({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [pinModalOpen, setPinModalOpen] = React.useState(false);
   const [localError, setLocalError] = React.useState('');
+  const isSubmittingRef = React.useRef(false);
 
   // State edit lokal yang otomatis terikat pada card.toolCallId aktif (tanpa setState-in-effect)
   const [editSession, setEditSession] = React.useState({
@@ -134,7 +135,8 @@ export function HITLCard({
   };
 
   const executeApprove = async (pin = '') => {
-    if (!onApprove || isSubmitting) return;
+    if (!onApprove || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     setLocalError('');
     try {
@@ -150,12 +152,14 @@ export function HITLCard({
         throw err;
       }
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   const handlePrimaryClick = () => {
-    if (!isPending || disabled || isSubmitting) return;
+    if (!isPending || disabled || isSubmittingRef.current || isSubmitting) return;
+    setLocalError('');
     if (riskLevel === 'high') {
       if (typeof card.args?.waMessage === 'string' && !editedWaMessage.trim()) {
         setLocalError('Pesan WhatsApp tidak boleh kosong.');
@@ -168,7 +172,8 @@ export function HITLCard({
   };
 
   const handleRejectClick = async () => {
-    if (!onReject || !isPending || disabled || isSubmitting) return;
+    if (!onReject || !isPending || disabled || isSubmittingRef.current || isSubmitting) return;
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     setLocalError('');
     try {
@@ -176,6 +181,7 @@ export function HITLCard({
     } catch (err) {
       setLocalError(err?.message || 'Gagal membatalkan tindakan.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -188,7 +194,7 @@ export function HITLCard({
         ) || card.args?.estimatedTotal
       : card.toolName === 'recordKasbonPayment'
         ? card.args?.amount
-        : card.toolName === 'sendKasbonReminders'
+        : card.toolName === 'sendKasbonReminders' || card.toolName === 'sendKasbonReminderWA'
           ? card.args?.amount
           : editedItems.reduce(
               (sum, it) => sum + Number(it.subtotal ?? Number(it.qty || 1) * Number(it.sellPrice || 0)),
@@ -386,6 +392,49 @@ export function HITLCard({
           </div>
         ) : null}
 
+        {/* Tabel Perubahan Field Sebelum -> Sesudah (Supplier, Produk, Pelanggan, Pengaturan) */}
+        {Array.isArray(card.args?.fieldChanges) && card.args.fieldChanges.length > 0 ? (
+          <div className="overflow-x-auto rounded-sm border border-border">
+            <table className="w-full min-w-[260px] border-collapse text-body-sm">
+              <thead>
+                <tr className="bg-muted text-left text-caption font-semibold text-muted-foreground">
+                  <th className="px-3 py-2">Data</th>
+                  <th className="px-3 py-2">Sebelum</th>
+                  <th className="px-3 py-2">Sesudah</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border bg-card">
+                {card.args.fieldChanges.map((fc, idx) => {
+                  const isNumericField = /whatsapp|telepon|hp|harga|stok|total/i.test(
+                    String(fc.label || ''),
+                  );
+                  return (
+                    <tr key={`${fc.label}-${idx}`}>
+                      <td className="px-3 py-2 font-medium text-foreground">{fc.label}</td>
+                      <td
+                        className={cn(
+                          'break-words px-3 py-2 text-muted-foreground',
+                          isNumericField && 'font-mono-code text-caption tabular-nums',
+                        )}
+                      >
+                        {fc.before ?? '-'}
+                      </td>
+                      <td
+                        className={cn(
+                          'break-words px-3 py-2 font-semibold text-foreground',
+                          isNumericField && 'font-mono-code text-caption tabular-nums',
+                        )}
+                      >
+                        {fc.after ?? '-'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+
         {/* Dampak Perubahan (Risiko Sedang) */}
         {Array.isArray(card.args?.impacts) && card.args.impacts.length > 0 ? (
           <div className="rounded-sm bg-muted p-3 text-body-sm">
@@ -440,8 +489,8 @@ export function HITLCard({
           </div>
         ) : null}
 
-        {/* Pesan Error Lokal */}
-        {localError ? (
+        {/* Pesan Error Lokal (hanya tampil saat kartu masih menunggu tindakan) */}
+        {isPending && localError ? (
           <p role="alert" className="text-body-sm font-medium text-destructive">
             {localError}
           </p>
@@ -518,6 +567,9 @@ export function HITLCard({
                     {rejectLabel}
                   </Button>
                 </div>
+                <p className="text-center text-caption text-muted-foreground">
+                  atau ucapkan "OK"
+                </p>
               </>
             ) : null}
 

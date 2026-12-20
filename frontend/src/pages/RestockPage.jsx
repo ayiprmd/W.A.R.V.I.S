@@ -47,13 +47,16 @@ const PO_STATUS_FILTERS = [
 ];
 
 function getPoStatusBadge(status) {
-  if (status === 'waiting') {
+  if (status === 'draft') {
+    return { variant: 'neutral', label: 'Draf PO' };
+  }
+  if (status === 'waiting' || status === 'sent') {
     return { variant: 'selected', label: 'Terkirim ke Supplier' };
   }
   if (status === 'partial') {
     return { variant: 'warning', label: 'Diterima Sebagian' };
   }
-  if (status === 'completed') {
+  if (status === 'completed' || status === 'received') {
     return { variant: 'safe', label: 'Selesai' };
   }
   return { variant: 'neutral', label: 'Dibatalkan' };
@@ -225,23 +228,36 @@ export function RestockPage() {
   ]);
 
   const activePoList = React.useMemo(
-    () => purchaseOrders.filter((po) => po.status === 'waiting' || po.status === 'partial'),
+    () =>
+      purchaseOrders.filter((po) => {
+        const s = po.displayStatus || po.status;
+        return s === 'waiting' || s === 'partial' || s === 'draft';
+      }),
     [purchaseOrders],
   );
 
   const visiblePurchaseOrders = React.useMemo(() => {
+    const isPoActive = (po) => {
+      const s = po.displayStatus || po.status;
+      return s === 'waiting' || s === 'partial' || s === 'draft';
+    };
+    const isPoDone = (po) => {
+      const s = po.displayStatus || po.status;
+      return s === 'completed' || s === 'cancelled';
+    };
+
     const sorted = [...purchaseOrders].sort((a, b) => {
-      const aActive = a.status === 'waiting' || a.status === 'partial' ? 0 : 1;
-      const bActive = b.status === 'waiting' || b.status === 'partial' ? 0 : 1;
+      const aActive = isPoActive(a) ? 0 : 1;
+      const bActive = isPoActive(b) ? 0 : 1;
       if (aActive !== bActive) return aActive - bActive;
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
 
     if (poFilter === 'active') {
-      return sorted.filter((po) => po.status === 'waiting' || po.status === 'partial');
+      return sorted.filter(isPoActive);
     }
     if (poFilter === 'completed') {
-      return sorted.filter((po) => po.status === 'completed' || po.status === 'cancelled');
+      return sorted.filter(isPoDone);
     }
     return sorted;
   }, [purchaseOrders, poFilter]);
@@ -493,8 +509,9 @@ export function RestockPage() {
       });
       const code = receiveTarget.code;
       setReceiveTarget(null);
+      const updatedStatus = updatedPo?.displayStatus || updatedPo?.status;
       showToast(
-        updatedPo.status === 'completed'
+        updatedStatus === 'completed' || updatedStatus === 'received'
           ? `Barang masuk untuk ${code} tersimpan. Stok produk otomatis bertambah.`
           : `Penerimaan sebagian ${code} tersimpan. Menunggu sisa kiriman supplier.`,
         'success',
@@ -960,8 +977,9 @@ export function RestockPage() {
           ) : (
             <div className="flex flex-col gap-3">
               {visiblePurchaseOrders.map((po) => {
-                const statusBadge = getPoStatusBadge(po.status);
-                const isActivePo = po.status === 'waiting' || po.status === 'partial';
+                const poStatus = po.displayStatus || po.status;
+                const statusBadge = getPoStatusBadge(poStatus);
+                const isActivePo = poStatus === 'waiting' || poStatus === 'partial';
                 const displayTotal = po.actualTotal || po.quotedTotal || po.estimatedTotal || 0;
 
                 return (

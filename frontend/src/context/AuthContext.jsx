@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  AUTH_ONBOARDING_REQUIRED_EVENT,
   AUTH_UNAUTHORIZED_EVENT,
   authService,
   dashboardService,
@@ -95,7 +96,7 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Dengarkan event 401 Unauthorized dari apiClient agar sesi dibersihkan tanpa crash
+  // Dengarkan event 401 Unauthorized & 403 ONBOARDING_REQUIRED dari apiClient
   React.useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const handleUnauthorized = () => {
@@ -107,9 +108,29 @@ export function AuthProvider({ children }) {
       setStoredToken('');
       setStoredSession(null);
     };
+    const handleOnboardingRequired = () => {
+      setStore(null);
+      setUser((prev) => {
+        if (!prev) return prev;
+        const nextUser = {
+          ...prev,
+          storeId: null,
+          storeName: '',
+          needsStoreSetup: true,
+          needsOnboarding: true,
+        };
+        const currentToken = getStoredToken();
+        if (currentToken) {
+          setStoredSession({ token: currentToken, user: nextUser, store: null });
+        }
+        return nextUser;
+      });
+    };
     window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    window.addEventListener(AUTH_ONBOARDING_REQUIRED_EVENT, handleOnboardingRequired);
     return () => {
       window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+      window.removeEventListener(AUTH_ONBOARDING_REQUIRED_EVENT, handleOnboardingRequired);
     };
   }, []);
 

@@ -617,6 +617,7 @@ export function AppShell({ children }) {
   const moreCloseTimerRef = React.useRef(null);
   const [notifSheetOpen, setNotifSheetOpen] = React.useState(false);
   const [alerts, setAlerts] = React.useState([]);
+  const [badges, setBadges] = React.useState(null);
   const [infoCards, setInfoCards] = React.useState([]);
   const [snoozingId, setSnoozingId] = React.useState('');
 
@@ -710,12 +711,17 @@ export function AppShell({ children }) {
   }, [closeMoreMenu, isMoreMenuOpen]);
 
   const restockAlertCount = React.useMemo(
-    () => alerts.filter((a) => a.type === 'low_stock').length,
-    [alerts],
+    () =>
+      badges?.restockRecommendationCount ??
+      badges?.lowStockCount ??
+      alerts.filter((a) => a.type === 'low_stock').length,
+    [alerts, badges],
   );
   const kasbonAlertCount = React.useMemo(
-    () => alerts.filter((a) => a.type === 'kasbon').length,
-    [alerts],
+    () =>
+      badges?.overdueKasbonCount ??
+      alerts.filter((a) => a.type === 'kasbon').length,
+    [alerts, badges],
   );
   const totalAlertCount = alerts.length;
 
@@ -728,6 +734,7 @@ export function AppShell({ children }) {
         if (!active || !res) return;
         setAlerts(Array.isArray(res.alerts) ? res.alerts : []);
         setInfoCards(Array.isArray(res.infoCards) ? res.infoCards : []);
+        setBadges(res.badges || null);
       })
       .catch(() => {});
     return () => {

@@ -494,19 +494,20 @@ export function ProductsPage() {
 
     setSubmittingOpname(true);
     try {
-      const session = await productService.startOpname({ category: 'Semua' });
-      const payloadItems = products.map((p) => {
-        const physical =
-          physicalCounts[p.id] !== undefined ? Number(physicalCounts[p.id]) : p.stock;
-        return {
-          productId: p.id,
-          physicalStock: physical,
-          reason: opnameReason,
-          recordAsSale: opnameReason === 'forgot_sale' && recordAsSale,
-        };
-      });
+      const reasonMeta = OPNAME_REASONS.find((r) => r.value === opnameReason);
+      const reasonLabel = reasonMeta?.label || opnameReason;
+      const reasonText =
+        opnameReason === 'forgot_sale' && recordAsSale
+          ? `${reasonLabel} (catat selisih jual)`
+          : reasonLabel;
 
-      await productService.submitOpname(session.id, { items: payloadItems });
+      const payloadItems = opnameDiscrepancies.map((row) => ({
+        productId: row.product.id,
+        physicalStock: row.physicalStock,
+        reason: reasonText,
+      }));
+
+      await productService.submitStockOpname({ items: payloadItems, source: 'manual' });
       showToast(
         `Stok opname selesai. ${opnameDiscrepancies.length} produk diperbarui.`,
         'success',
