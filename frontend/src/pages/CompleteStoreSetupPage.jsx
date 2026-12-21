@@ -93,14 +93,16 @@ export function CompleteStoreSetupPage() {
             N
           </span>
           <div className="min-w-0">
-            <h1 className="text-title font-bold text-[#202022]">Notara</h1>
+            <h1 className="font-heading text-title font-semibold tracking-[-0.02em] text-[#202022]">
+              Notara
+            </h1>
             <p className="text-caption text-[#66645E]">Asisten Usaha</p>
           </div>
         </header>
 
         <Card className="border-[#E5E2DC] bg-[#FFFFFF]">
           <CardHeader className="p-5 pb-0">
-            <CardTitle className="text-section font-bold text-[#202022]">
+            <CardTitle className="font-heading text-2xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022]">
               Lengkapi Data Toko
             </CardTitle>
             <CardDescription className="text-body-sm text-[#66645E]">
@@ -110,9 +112,11 @@ export function CompleteStoreSetupPage() {
 
           <CardContent className="p-5">
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {/* Ringkasan Akun Google (Read-only) */}
+              {/* Ringkasan Akun Terdaftar (Read-only) */}
               <div className="rounded-md bg-[#F2EFE9] p-3.5 text-body-sm">
-                <p className="text-caption font-semibold text-[#66645E]">Akun Google</p>
+                <p className="text-caption font-semibold text-[#66645E]">
+                  {user?.authProvider === 'google' ? 'Akun Google' : 'Akun Terdaftar'}
+                </p>
                 <p className="mt-1 truncate font-semibold text-[#202022]">
                   {user?.name || 'Pemilik Warung'}
                 </p>

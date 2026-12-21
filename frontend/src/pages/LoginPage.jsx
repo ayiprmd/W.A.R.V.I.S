@@ -1,9 +1,10 @@
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, Eye, EyeOff, Mail } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Download, Eye, EyeOff, Mail } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { useTypewriter } from '@/hooks/useTypewriter';
 import { authService } from '@/services/api';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -17,39 +18,42 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { GoogleAuthSection } from '@/components/auth/GoogleAuthSection';
+import {
+  GoogleAuthButton,
+  GoogleAuthProviderWrapper,
+} from '@/components/auth/GoogleAuthButton';
+import { HoneypotField } from '@/components/auth/HoneypotField';
+import { TypewriterHeadline } from '@/components/auth/TypewriterHeadline';
 import { JarvisMascot } from '@/components/global/JarvisMascot';
 import { AppShellSkeleton } from '@/components/ui/PageSkeleton';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const GENERIC_FORM_BLOCK_MESSAGE = 'Permintaan tidak dapat diproses saat ini. Silakan coba lagi.';
+
 const PROMO_SLIDES = [
   {
-    titleLine1: 'Bicara Saja,',
-    titleLine2: 'Warung Siap Dicatat.',
+    title: 'Bicara saja, warung siap dicatat.',
     subtitle: 'Sebut barang terjual, cukup konfirmasi "OK" untuk potong stok dan catat omzet.',
   },
   {
-    titleLine1: 'Stok Menipis,',
-    titleLine2: 'Notara Urus Restock.',
+    title: 'Stok menipis, Notara urus restock.',
     subtitle: 'Hitung kecepatan jual, cocokkan supplier sektor, dan susun draf WA pesanan.',
   },
   {
-    titleLine1: 'Buku Kasbon Rapi,',
-    titleLine2: 'Tagih Tanpa Sungkan.',
+    title: 'Buku kasbon rapi, tagih tanpa sungkan.',
     subtitle: 'Catat utang barang atau uang, pantau jatuh tempo, dan kirim tagihan WA sopan.',
   },
   {
-    titleLine1: 'Pantau Untung',
-    titleLine2: '& Cek Stok Terpandu.',
+    title: 'Pantau untung & cek stok terpandu.',
     subtitle: 'Tanya omzet, produk terlaris, stok mengendap, hingga stok opname lewat suara.',
   },
   {
-    titleLine1: 'Notara Membantu,',
-    titleLine2: 'Kendali Tetap di Anda.',
+    title: 'Notara membantu, kendali tetap di Anda.',
     subtitle: 'Aksi penting selalu butuh persetujuan Anda, terlindungi pratinjau & PIN 6 digit.',
   },
 ];
 
-const EXTENDED_SLIDES = [...PROMO_SLIDES, PROMO_SLIDES[0]];
+const PROMO_TITLES = PROMO_SLIDES.map((slide) => slide.title);
 
 // == Helper Matematika Kurva Organic Morphing Blob (Normalized objectBoundingBox 0..1) ==
 const BLOB_MORPH_DURATION_MS = 940;
@@ -137,12 +141,11 @@ function formatEdgeToClosedBlobPath(L, R) {
 /**
  * Menghasilkan path SVG tertutup untuk efek liquid/organic blob morphing antara sisi Kiri (u=0)
  * dan sisi Kanan (u=1). Saat bergerak, tepi depan meluncur lebih dulu sementara tepi belakang
- * meregang kental (efek melt) sebelum menyatu halus di sisi seberang.
+ * meregang kental sebelum menyatu halus di sisi seberang.
  */
 function buildMorphingBlobPath(fromU, toU, rawProgress, isTrail = false) {
   const p = isTrail ? clamp01((rawProgress - 0.075) / 0.925) : clamp01(rawProgress);
 
-  // Kondisi diam (awal atau selesai transisi)
   if (p >= 0.999 || Math.abs(toU - fromU) < 0.001) {
     const settledRight = toU >= 0.5;
     if (!settledRight) {
@@ -158,7 +161,6 @@ function buildMorphingBlobPath(fromU, toU, rawProgress, isTrail = false) {
   const movingRight = toU > fromU;
 
   if (movingRight) {
-    // Login (Kiri) -> Register (Kanan): kedua tepi berakselerasi lembut dari kecepatan 0 (tanpa hentakan awal)
     const pLead = easeInOutCubic(clamp01(p / 0.84));
     const pTrail = easeInOutQuart(clamp01((p - 0.14) / 0.86));
     const tLead = lerp(fromU, toU, pLead);
@@ -173,7 +175,6 @@ function buildMorphingBlobPath(fromU, toU, rawProgress, isTrail = false) {
     return formatEdgeToClosedBlobPath(L, R);
   }
 
-  // Register (Kanan) -> Login (Kiri): cermin simetris dengan akselerasi & deselerasi lembut
   const pLead = easeInOutCubic(clamp01(p / 0.84));
   const pTrail = easeInOutQuart(clamp01((p - 0.14) / 0.86));
   const tLead = lerp(1 - fromU, 1 - toU, pLead);
@@ -224,48 +225,79 @@ export function LoginPage({ initialMode }) {
   const routeMode = location.pathname === '/register' ? 'register' : 'login';
   const authMode = initialMode || routeMode;
   const isRegister = authMode === 'register';
+  const incomingRegisteredEmail =
+    typeof location.state?.registeredEmail === 'string' ? location.state.registeredEmail : '';
 
   // Refs animasi SVG clipPath Organic Blob Morphing (60fps tanpa re-render React)
   const mainBlobPathRef = React.useRef(null);
   const trailBlobPathRef = React.useRef(null);
   const blobPosRef = React.useRef(isRegister ? 1 : 0);
 
-  // State Login
-  const [identifier, setIdentifier] = React.useState('');
+  // Refs auto-focus untuk Step 2 form Email Login
+  const desktopLoginEmailRef = React.useRef(null);
+  const mobileLoginEmailRef = React.useRef(null);
+
+  // State Masuk (2 langkah: 'methods' -> 'email')
+  const [loginStep, setLoginStep] = React.useState(incomingRegisteredEmail ? 'email' : 'methods');
+  const [registeredBanner, setRegisteredBanner] = React.useState(
+    incomingRegisteredEmail ? 'Akun berhasil dibuat. Silakan masuk dengan email Anda.' : '',
+  );
+  const [identifier, setIdentifier] = React.useState(incomingRegisteredEmail);
   const [password, setPassword] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
+  const [loginHoneypot, setLoginHoneypot] = React.useState('');
   const [fieldErrors, setFieldErrors] = React.useState({});
   const [submitError, setSubmitError] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isEnteringDemo, setIsEnteringDemo] = React.useState(false);
   const [loginSuccess, setLoginSuccess] = React.useState(false);
 
-  // State Register
-  const [ownerName, setOwnerName] = React.useState('');
-  const [storeName, setStoreName] = React.useState('');
-  const [regIdentifier, setRegIdentifier] = React.useState('');
+  // State Daftar (ringkas: Email, Kata Sandi, Konfirmasi Sandi + Honeypot)
+  const [regEmail, setRegEmail] = React.useState('');
   const [regPassword, setRegPassword] = React.useState('');
   const [regConfirmPassword, setRegConfirmPassword] = React.useState('');
-  const [regPin, setRegPin] = React.useState('');
   const [showRegPassword, setShowRegPassword] = React.useState(false);
+  const [showRegConfirmPassword, setShowRegConfirmPassword] = React.useState(false);
+  const [regHoneypot, setRegHoneypot] = React.useState('');
   const [regFieldErrors, setRegFieldErrors] = React.useState({});
   const [regSubmitError, setRegSubmitError] = React.useState('');
   const [isRegSubmitting, setIsRegSubmitting] = React.useState(false);
 
-  // Tampilan mobile: 3 tombol bersih dulu pada tab Masuk, buka sheet email/register via GPU slide-up
-  const [mobileEmailOpen, setMobileEmailOpen] = React.useState(false);
-
-  // Carousel otomatis looping untuk slogan/promosi (desktop & mobile)
-  const [trackIndex, setTrackIndex] = React.useState(0);
-  const [enableSlideTransition, setEnableSlideTransition] = React.useState(true);
-  const [isSliderPaused, setIsSliderPaused] = React.useState(false);
-  const [isDuckTalking, setIsDuckTalking] = React.useState(false);
+  // Animasi Typewriter untuk judul dinamis Auth (desktop & mobile)
+  const [isTypewriterPaused, setIsTypewriterPaused] = React.useState(false);
+  const {
+    displayText: typewriterTitle,
+    fullText: typewriterFullTitle,
+    activeIndex: activeSlideIndex,
+    isTyping: isTypewriterTyping,
+    prefersReducedMotion: isReducedMotion,
+  } = useTypewriter(PROMO_TITLES, {
+    typeSpeed: 52,
+    deleteSpeed: 30,
+    holdDuration: 2000,
+    paused: isTypewriterPaused,
+  });
+  const activePromoSubtitle = PROMO_SLIDES[activeSlideIndex]?.subtitle ?? PROMO_SLIDES[0].subtitle;
 
   // Sheet Lupa Kata Sandi
   const [forgotOpen, setForgotOpen] = React.useState(false);
   const [forgotEmail, setForgotEmail] = React.useState('');
   const [forgotStatus, setForgotStatus] = React.useState('');
   const [forgotLoading, setForgotLoading] = React.useState(false);
+
+  const isEmailLoginOpen = !isRegister && loginStep === 'email';
+
+  // Auto-focus input email saat Step 2 Login dibuka
+  React.useEffect(() => {
+    if (!isEmailLoginOpen) return undefined;
+    const timer = setTimeout(() => {
+      const isDesktop =
+        typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px)').matches;
+      const target = isDesktop ? desktopLoginEmailRef.current : mobileLoginEmailRef.current;
+      target?.focus();
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [isEmailLoginOpen]);
 
   // Animasi morphing liquid blob saat berpindah antara Login (0) dan Register (1) di Desktop
   React.useEffect(() => {
@@ -324,41 +356,42 @@ export function LoginPage({ initialMode }) {
     };
   }, [isRegister]);
 
-  React.useEffect(() => {
-    if (isSliderPaused) return undefined;
-    let talkTimer = null;
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      setEnableSlideTransition(true);
-      setTrackIndex((prev) => (prev >= PROMO_SLIDES.length ? 0 : prev + 1));
-      setIsDuckTalking(true);
-      if (talkTimer) clearTimeout(talkTimer);
-      talkTimer = setTimeout(() => setIsDuckTalking(false), 950);
-    }, 3800);
-    return () => {
-      clearInterval(interval);
-      if (talkTimer) clearTimeout(talkTimer);
-    };
-  }, [isSliderPaused]);
-
-  const handleSlideTransitionEnd = (event) => {
-    if (event && event.target !== event.currentTarget) return;
-    if (trackIndex === PROMO_SLIDES.length) {
-      setEnableSlideTransition(false);
-      setTrackIndex(0);
+  const switchAuthMode = (targetMode, options = {}) => {
+    setSubmitError('');
+    setRegSubmitError('');
+    setFieldErrors({});
+    setRegFieldErrors({});
+    if (targetMode === 'register') {
+      setLoginStep('methods');
+      setRegisteredBanner('');
+      if (location.pathname !== '/register') navigate('/register');
+    } else {
+      const nextStep = options.openEmailStep ? 'email' : 'methods';
+      setLoginStep(nextStep);
+      if (options.prefillEmail) {
+        setIdentifier(options.prefillEmail);
+        setPassword('');
+      }
+      setRegisteredBanner(options.bannerMessage || '');
+      if (location.pathname !== '/login') {
+        navigate('/login', {
+          state: options.prefillEmail ? { registeredEmail: options.prefillEmail } : undefined,
+        });
+      }
     }
   };
 
-  const switchAuthMode = (targetMode) => {
+  const openEmailLoginStep = () => {
     setSubmitError('');
-    setRegSubmitError('');
-    if (targetMode === 'register') {
-      setMobileEmailOpen(false);
-      if (location.pathname !== '/register') navigate('/register');
-    } else {
-      setMobileEmailOpen(false);
-      if (location.pathname !== '/login') navigate('/login');
-    }
+    setFieldErrors({});
+    setLoginStep('email');
+  };
+
+  const backToLoginMethods = () => {
+    setLoginStep('methods');
+    setSubmitError('');
+    setFieldErrors({});
+    setRegisteredBanner('');
   };
 
   const clearRegFieldError = (key) => {
@@ -381,12 +414,21 @@ export function LoginPage({ initialMode }) {
 
   const handleManualLogin = async (event) => {
     event.preventDefault();
-    const nextErrors = {};
-    const cleanId = identifier.trim();
 
-    if (!cleanId) {
-      nextErrors.identifier = 'Email atau nomor HP wajib diisi.';
+    if (loginHoneypot.trim() !== '') {
+      setSubmitError(GENERIC_FORM_BLOCK_MESSAGE);
+      return;
     }
+
+    const nextErrors = {};
+    const cleanEmail = identifier.trim();
+
+    if (!cleanEmail) {
+      nextErrors.identifier = 'Email wajib diisi.';
+    } else if (!EMAIL_REGEX.test(cleanEmail)) {
+      nextErrors.identifier = 'Format email tidak valid.';
+    }
+
     if (!password) {
       nextErrors.password = 'Kata sandi wajib diisi.';
     }
@@ -399,7 +441,11 @@ export function LoginPage({ initialMode }) {
     setIsSubmitting(true);
     setSubmitError('');
     try {
-      const result = await loginManual({ email: cleanId, password });
+      const result = await loginManual({
+        email: cleanEmail.toLowerCase(),
+        password,
+        website_url: loginHoneypot,
+      });
       if (result?.needsStoreSetup || result?.needsOnboarding) {
         navigate('/lengkapi-toko', { replace: true });
       } else {
@@ -416,27 +462,31 @@ export function LoginPage({ initialMode }) {
 
   const handleRegisterSubmit = async (event) => {
     event.preventDefault();
-    const nextErrors = {};
 
-    if (!ownerName.trim()) {
-      nextErrors.ownerName = 'Nama pemilik wajib diisi.';
+    if (regHoneypot.trim() !== '') {
+      setRegSubmitError(GENERIC_FORM_BLOCK_MESSAGE);
+      return;
     }
-    if (!storeName.trim()) {
-      nextErrors.storeName = 'Nama warung wajib diisi.';
+
+    const nextErrors = {};
+    const cleanEmail = regEmail.trim();
+
+    if (!cleanEmail) {
+      nextErrors.email = 'Email wajib diisi.';
+    } else if (!EMAIL_REGEX.test(cleanEmail)) {
+      nextErrors.email = 'Masukkan alamat email yang valid.';
     }
-    if (!regIdentifier.trim()) {
-      nextErrors.identifier = 'Email atau nomor HP wajib diisi.';
-    }
+
     if (!regPassword) {
       nextErrors.password = 'Kata sandi wajib diisi.';
     } else if (regPassword.length < 8) {
       nextErrors.password = 'Kata sandi minimal 8 karakter.';
     }
-    if (regConfirmPassword !== regPassword) {
-      nextErrors.confirmPassword = 'Konfirmasi kata sandi tidak sama.';
-    }
-    if (!/^\d{6}$/.test(regPin)) {
-      nextErrors.pin = 'PIN keamanan harus terdiri dari tepat 6 digit angka.';
+
+    if (!regConfirmPassword) {
+      nextErrors.confirmPassword = 'Konfirmasi sandi wajib diisi.';
+    } else if (regConfirmPassword !== regPassword) {
+      nextErrors.confirmPassword = 'Konfirmasi sandi harus sama dengan kata sandi.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -447,17 +497,40 @@ export function LoginPage({ initialMode }) {
     setIsRegSubmitting(true);
     setRegSubmitError('');
     try {
-      await registerManual({
-        ownerName: ownerName.trim(),
-        storeName: storeName.trim(),
-        email: regIdentifier.trim(),
+      const normalizedEmail = cleanEmail.toLowerCase();
+      const result = await registerManual({
+        email: normalizedEmail,
         password: regPassword,
-        pin: regPin,
+        website_url: regHoneypot,
       });
-      showToast('Akun warung berhasil dibuat.', 'success');
-      navigate('/', { replace: true });
+
+      if (result?.needsStoreSetup || result?.needsOnboarding) {
+        showToast('Akun berhasil dibuat. Lengkapi data warung Anda.', 'success');
+        navigate('/lengkapi-toko', { replace: true });
+      } else if (result?.token && result?.user) {
+        showToast('Akun warung berhasil dibuat.', 'success');
+        navigate('/', { replace: true });
+      } else {
+        showToast('Akun berhasil dibuat. Silakan masuk.', 'success');
+        switchAuthMode('login', {
+          openEmailStep: true,
+          prefillEmail: normalizedEmail,
+          bannerMessage: 'Akun berhasil dibuat. Silakan masuk dengan email Anda.',
+        });
+      }
     } catch (err) {
-      setRegSubmitError(err?.message || 'Gagal membuat akun warung. Silakan coba lagi.');
+      const rawMsg = String(err?.message || '');
+      const isLegacyRequiredFieldsError =
+        err?.status === 400 &&
+        /nama pemilik|nama warung|pin keamanan|ownername|storename/i.test(rawMsg);
+
+      if (isLegacyRequiredFieldsError) {
+        setRegSubmitError(
+          'Server pendaftaran saat ini masih mewajibkan nama pemilik, nama warung, dan PIN. Sesuaikan endpoint /api/auth/register di backend atau daftar lewat Google.',
+        );
+      } else {
+        setRegSubmitError(rawMsg || 'Gagal membuat akun. Silakan coba lagi.');
+      }
     } finally {
       setIsRegSubmitting(false);
     }
@@ -484,36 +557,98 @@ export function LoginPage({ initialMode }) {
   };
 
   const mascotVariant = loginSuccess ? 'happy' : 'idle';
-  const mobileMascotVariant = loginSuccess ? 'happy' : isDuckTalking ? 'speaking' : 'idle';
+  const mobileMascotVariant = loginSuccess ? 'happy' : isTypewriterTyping ? 'speaking' : 'idle';
   const anyBusy = isSubmitting || isRegSubmitting || isEnteringDemo;
 
   const initialTargetU = isRegister ? 1 : 0;
   const initialMainPath = buildMorphingBlobPath(initialTargetU, initialTargetU, 1, false);
   const initialTrailPath = buildMorphingBlobPath(initialTargetU, initialTargetU, 1, true);
 
-  const renderLoginForm = (isDesktopView = false) => (
-    <form onSubmit={handleManualLogin} className="space-y-3.5" noValidate>
+  const renderLoginMethodStep = () => (
+    <div className="w-full space-y-3">
+      <GoogleAuthButton label="Lanjutkan dengan Google" disabled={anyBusy} />
+
+      <Button
+        type="button"
+        variant="default"
+        disabled={anyBusy}
+        onClick={openEmailLoginStep}
+        className="auth-press-dark h-12 w-full rounded-full bg-[#202022] px-5 text-body-sm font-semibold text-white hover:bg-[#363639]"
+      >
+        <Mail className="h-5 w-5" aria-hidden="true" />
+        <span>Lanjutkan dengan Email</span>
+      </Button>
+
+      <div className="relative flex items-center py-1">
+        <div className="flex-1 border-t border-[#E5E2DC]" />
+        <span className="px-3 text-caption text-[#66645E]">Atau coba dulu</span>
+        <div className="flex-1 border-t border-[#E5E2DC]" />
+      </div>
+
+      <Button
+        type="button"
+        variant="outline"
+        loading={isEnteringDemo}
+        disabled={isSubmitting || isRegSubmitting}
+        onClick={handleDemoLogin}
+        className="auth-press-outline h-12 w-full rounded-full border-[#E5E2DC] bg-[#FFFFFF] px-5 text-body-sm font-semibold text-[#202022] hover:bg-[#FBFAF6]"
+      >
+        {!isEnteringDemo ? <MiniDuckIcon className="text-[#202022]" /> : null}
+        <span>Mode Demo</span>
+      </Button>
+
+      <p className="text-center text-caption text-[#66645E]">
+        PIN Mode Demo: <span className="font-mono-code font-semibold text-[#202022]">123456</span>
+      </p>
+
+      {submitError && loginStep === 'methods' ? (
+        <p role="alert" className="text-center text-body-sm font-medium text-destructive">
+          {submitError}
+        </p>
+      ) : null}
+    </div>
+  );
+
+  const renderLoginEmailForm = (isDesktopView = false) => (
+    <form onSubmit={handleManualLogin} className="relative space-y-4" noValidate>
+      <HoneypotField
+        id={isDesktopView ? 'login-desktop-website-url' : 'login-mobile-website-url'}
+        value={loginHoneypot}
+        onChange={(e) => setLoginHoneypot(e.target.value)}
+      />
+
+      {registeredBanner ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-[#166534]/20 bg-[#EAF6EE] px-3.5 py-2.5 text-body-sm text-[#166534]"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{registeredBanner}</span>
+        </div>
+      ) : null}
+
       <div className="space-y-1.5">
         <Label
-          htmlFor={isDesktopView ? 'login-identifier-desktop' : 'login-identifier-mobile'}
-          className="md:sr-only"
+          htmlFor={isDesktopView ? 'login-email-desktop' : 'login-email-mobile'}
+          className="text-caption font-semibold text-[#202022]"
         >
-          Email atau Nomor HP
+          Email
         </Label>
         <Input
-          id={isDesktopView ? 'login-identifier-desktop' : 'login-identifier-mobile'}
-          type="text"
+          ref={isDesktopView ? desktopLoginEmailRef : mobileLoginEmailRef}
+          id={isDesktopView ? 'login-email-desktop' : 'login-email-mobile'}
+          type="email"
           value={identifier}
           onChange={(e) => {
             setIdentifier(e.target.value);
             setFieldErrors((prev) => ({ ...prev, identifier: '' }));
             setSubmitError('');
           }}
-          placeholder="Email atau nomor HP"
+          placeholder="nama@email.com"
           error={Boolean(fieldErrors.identifier)}
-          autoComplete="username"
+          autoComplete="email"
           disabled={anyBusy}
-          className="h-12 rounded-xl bg-white"
+          className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF]"
         />
         {fieldErrors.identifier ? (
           <p role="alert" className="text-body-sm text-destructive">
@@ -525,7 +660,7 @@ export function LoginPage({ initialMode }) {
       <div className="space-y-1.5">
         <Label
           htmlFor={isDesktopView ? 'login-password-desktop' : 'login-password-mobile'}
-          className="md:sr-only"
+          className="text-caption font-semibold text-[#202022]"
         >
           Kata Sandi
         </Label>
@@ -539,11 +674,11 @@ export function LoginPage({ initialMode }) {
               setFieldErrors((prev) => ({ ...prev, password: '' }));
               setSubmitError('');
             }}
-            placeholder="Kata sandi"
+            placeholder="Masukkan kata sandi"
             error={Boolean(fieldErrors.password)}
             autoComplete="current-password"
             disabled={anyBusy}
-            className="h-12 rounded-xl bg-white pr-12"
+            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12"
           />
           <button
             type="button"
@@ -603,7 +738,7 @@ export function LoginPage({ initialMode }) {
         variant="brand"
         loading={isSubmitting}
         disabled={isEnteringDemo || isRegSubmitting}
-        className="auth-press-brand h-12 w-full rounded-xl text-body"
+        className="auth-press-brand h-12 w-full rounded-full bg-[#F55814] text-body-sm font-bold text-white hover:bg-[#D9480A]"
       >
         Masuk ke Toko
       </Button>
@@ -611,177 +746,114 @@ export function LoginPage({ initialMode }) {
   );
 
   const renderRegisterForm = (prefix = 'reg') => (
-    <form onSubmit={handleRegisterSubmit} className="space-y-3" noValidate>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor={`${prefix}-owner`} className="text-caption text-[#66645E]">
-            Nama Pemilik
-          </Label>
-          <Input
-            id={`${prefix}-owner`}
-            type="text"
-            value={ownerName}
-            onChange={(e) => {
-              setOwnerName(e.target.value);
-              clearRegFieldError('ownerName');
-            }}
-            placeholder="Pak Budi"
-            error={Boolean(regFieldErrors.ownerName)}
-            autoComplete="name"
-            disabled={anyBusy}
-            className="h-11 rounded-xl bg-white text-body-sm"
-          />
-          {regFieldErrors.ownerName ? (
-            <p role="alert" className="text-[11px] leading-tight text-destructive">
-              {regFieldErrors.ownerName}
-            </p>
-          ) : null}
-        </div>
+    <form onSubmit={handleRegisterSubmit} className="relative space-y-3.5" noValidate>
+      <HoneypotField
+        id={`${prefix}-website-url`}
+        value={regHoneypot}
+        onChange={(e) => setRegHoneypot(e.target.value)}
+      />
 
-        <div className="space-y-1">
-          <Label htmlFor={`${prefix}-store`} className="text-caption text-[#66645E]">
-            Nama Warung
-          </Label>
-          <Input
-            id={`${prefix}-store`}
-            type="text"
-            value={storeName}
-            onChange={(e) => {
-              setStoreName(e.target.value);
-              clearRegFieldError('storeName');
-            }}
-            placeholder="Warung Berkah"
-            error={Boolean(regFieldErrors.storeName)}
-            autoComplete="organization"
-            disabled={anyBusy}
-            className="h-11 rounded-xl bg-white text-body-sm"
-          />
-          {regFieldErrors.storeName ? (
-            <p role="alert" className="text-[11px] leading-tight text-destructive">
-              {regFieldErrors.storeName}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor={`${prefix}-identifier`} className="text-caption text-[#66645E]">
-          Email atau Nomor HP
+      <div className="space-y-1.5">
+        <Label htmlFor={`${prefix}-email`} className="text-caption font-semibold text-[#202022]">
+          Email
         </Label>
         <Input
-          id={`${prefix}-identifier`}
-          type="text"
-          value={regIdentifier}
+          id={`${prefix}-email`}
+          type="email"
+          value={regEmail}
           onChange={(e) => {
-            setRegIdentifier(e.target.value);
-            clearRegFieldError('identifier');
+            setRegEmail(e.target.value);
+            clearRegFieldError('email');
           }}
-          placeholder="nama@email.com atau 0812..."
-          error={Boolean(regFieldErrors.identifier)}
-          autoComplete="username"
+          placeholder="nama@email.com"
+          error={Boolean(regFieldErrors.email)}
+          autoComplete="email"
           disabled={anyBusy}
-          className="h-11 rounded-xl bg-white text-body-sm"
+          className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF]"
         />
-        {regFieldErrors.identifier ? (
-          <p role="alert" className="text-[11px] leading-tight text-destructive">
-            {regFieldErrors.identifier}
+        {regFieldErrors.email ? (
+          <p role="alert" className="text-body-sm text-destructive">
+            {regFieldErrors.email}
           </p>
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor={`${prefix}-password`} className="text-caption text-[#66645E]">
-            Kata Sandi
-          </Label>
-          <div className="relative">
-            <Input
-              id={`${prefix}-password`}
-              type={showRegPassword ? 'text' : 'password'}
-              value={regPassword}
-              onChange={(e) => {
-                setRegPassword(e.target.value);
-                clearRegFieldError('password');
-              }}
-              placeholder="Min. 8 karakter"
-              error={Boolean(regFieldErrors.password)}
-              autoComplete="new-password"
-              disabled={anyBusy}
-              className="h-11 rounded-xl bg-white pr-11 text-body-sm"
-            />
-            <button
-              type="button"
-              onClick={() => setShowRegPassword((prev) => !prev)}
-              aria-label={showRegPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-              className="auth-press-subtle absolute top-0 right-0 inline-flex h-11 w-11 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022]"
-            >
-              {showRegPassword ? (
-                <EyeOff className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Eye className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-          {regFieldErrors.password ? (
-            <p role="alert" className="text-[11px] leading-tight text-destructive">
-              {regFieldErrors.password}
-            </p>
-          ) : null}
+      <div className="space-y-1.5">
+        <Label htmlFor={`${prefix}-password`} className="text-caption font-semibold text-[#202022]">
+          Kata Sandi
+        </Label>
+        <div className="relative">
+          <Input
+            id={`${prefix}-password`}
+            type={showRegPassword ? 'text' : 'password'}
+            value={regPassword}
+            onChange={(e) => {
+              setRegPassword(e.target.value);
+              clearRegFieldError('password');
+            }}
+            placeholder="Minimal 8 karakter"
+            error={Boolean(regFieldErrors.password)}
+            autoComplete="new-password"
+            disabled={anyBusy}
+            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12"
+          />
+          <button
+            type="button"
+            onClick={() => setShowRegPassword((prev) => !prev)}
+            aria-label={showRegPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {showRegPassword ? (
+              <EyeOff className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Eye className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
         </div>
+        {regFieldErrors.password ? (
+          <p role="alert" className="text-body-sm text-destructive">
+            {regFieldErrors.password}
+          </p>
+        ) : null}
+      </div>
 
-        <div className="space-y-1">
-          <Label htmlFor={`${prefix}-confirm`} className="text-caption text-[#66645E]">
-            Konfirmasi Sandi
-          </Label>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${prefix}-confirm`} className="text-caption font-semibold text-[#202022]">
+          Konfirmasi Sandi
+        </Label>
+        <div className="relative">
           <Input
             id={`${prefix}-confirm`}
-            type={showRegPassword ? 'text' : 'password'}
+            type={showRegConfirmPassword ? 'text' : 'password'}
             value={regConfirmPassword}
             onChange={(e) => {
               setRegConfirmPassword(e.target.value);
               clearRegFieldError('confirmPassword');
             }}
-            placeholder="Ulangi sandi"
+            placeholder="Ulangi kata sandi"
             error={Boolean(regFieldErrors.confirmPassword)}
             autoComplete="new-password"
             disabled={anyBusy}
-            className="h-11 rounded-xl bg-white text-body-sm"
+            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12"
           />
-          {regFieldErrors.confirmPassword ? (
-            <p role="alert" className="text-[11px] leading-tight text-destructive">
-              {regFieldErrors.confirmPassword}
-            </p>
-          ) : null}
+          <button
+            type="button"
+            onClick={() => setShowRegConfirmPassword((prev) => !prev)}
+            aria-label={
+              showRegConfirmPassword ? 'Sembunyikan konfirmasi sandi' : 'Tampilkan konfirmasi sandi'
+            }
+            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {showRegConfirmPassword ? (
+              <EyeOff className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Eye className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
         </div>
-      </div>
-
-      <div className="space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={`${prefix}-pin`} className="text-caption text-[#66645E]">
-            PIN Keamanan 6 Digit
-          </Label>
-          <span className="text-[11px] text-[#66645E]">Untuk konfirmasi WA &amp; hapus data</span>
-        </div>
-        <Input
-          id={`${prefix}-pin`}
-          type="password"
-          inputMode="numeric"
-          maxLength={6}
-          value={regPin}
-          onChange={(e) => {
-            const numericOnly = e.target.value.replace(/\D/g, '').slice(0, 6);
-            setRegPin(numericOnly);
-            clearRegFieldError('pin');
-          }}
-          placeholder="••••••"
-          error={Boolean(regFieldErrors.pin)}
-          autoComplete="new-password"
-          disabled={anyBusy}
-          className="h-11 rounded-xl bg-white font-mono-code text-body-sm tracking-widest"
-        />
-        {regFieldErrors.pin ? (
-          <p role="alert" className="text-[11px] leading-tight text-destructive">
-            {regFieldErrors.pin}
+        {regFieldErrors.confirmPassword ? (
+          <p role="alert" className="text-body-sm text-destructive">
+            {regFieldErrors.confirmPassword}
           </p>
         ) : null}
       </div>
@@ -797,15 +869,15 @@ export function LoginPage({ initialMode }) {
         variant="brand"
         loading={isRegSubmitting}
         disabled={isEnteringDemo || isSubmitting}
-        className="auth-press-brand mt-1.5 h-12 w-full rounded-xl text-body"
+        className="auth-press-brand mt-1 h-12 w-full rounded-full bg-[#F55814] text-body-sm font-bold text-white hover:bg-[#D9480A]"
       >
-        Daftar &amp; Buka Toko
+        Buat Akun
       </Button>
     </form>
   );
 
   const pwaInstallBanner = canInstall ? (
-    <div className="mt-4 flex w-full max-w-[430px] items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-3.5 py-2.5">
+    <div className="mt-4 flex w-full max-w-[400px] items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-3.5 py-2.5">
       <p className="truncate text-caption font-medium text-[#202022]">
         Pasang aplikasi di layar utama
       </p>
@@ -817,7 +889,7 @@ export function LoginPage({ initialMode }) {
           const accepted = await promptInstall();
           if (accepted) showToast('Aplikasi dipasang ke layar utama.', 'success');
         }}
-        className="auth-press-outline shrink-0 rounded-lg"
+        className="auth-press-outline shrink-0 rounded-full"
       >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
         Pasang
@@ -826,12 +898,12 @@ export function LoginPage({ initialMode }) {
   ) : null;
 
   return (
-    <>
+    <GoogleAuthProviderWrapper>
       <main className="min-h-dvh w-full bg-white text-foreground">
         {/* =====================================================================
             1. TAMPILAN MOBILE (< 768px / md:hidden):
                - Penuh layar (edge-to-edge)
-               - Register & Email memakai GPU-composited Slide-Up Sheet (60fps, tanpa reflow kaku)
+               - Step 1 menampilkan metode masuk pil; Step 2 & Daftar via Slide-Up Sheet
            ===================================================================== */}
         <div className="relative flex min-h-dvh w-full flex-col justify-between overflow-hidden bg-white md:hidden">
           {/* Hero Atas Mobile */}
@@ -844,11 +916,11 @@ export function LoginPage({ initialMode }) {
               className="login-hero-gradient pointer-events-none absolute inset-0 z-0"
             />
 
-            <header className="relative z-10 mx-auto grid w-full max-w-[480px] grid-cols-3 items-center">
+            <header className="relative z-10 mx-auto grid w-full max-w-[400px] grid-cols-3 items-center">
               <span className="justify-self-start text-body-sm font-semibold text-white/95">
                 ID
               </span>
-              <span className="text-center text-[20px] font-bold tracking-tight text-white">
+              <span className="text-center font-heading text-[20px] font-semibold tracking-[-0.02em] text-white">
                 Notara
               </span>
               <div aria-hidden="true" />
@@ -856,8 +928,8 @@ export function LoginPage({ initialMode }) {
 
             <div
               className={cn(
-                'relative z-10 mx-auto my-auto flex w-full max-w-[480px] items-center gap-4 py-8 will-change-[transform,opacity] transition-all duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
-                isRegister || mobileEmailOpen
+                'relative z-10 mx-auto my-auto flex w-full max-w-[400px] items-center gap-4 py-8 will-change-[transform,opacity] transition-all duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
+                isRegister || isEmailLoginOpen
                   ? '-translate-y-6 scale-[0.92] opacity-65'
                   : 'translate-y-0 scale-100 opacity-100',
               )}
@@ -886,7 +958,7 @@ export function LoginPage({ initialMode }) {
                     strokeWidth="2.4"
                     strokeLinecap="round"
                     className={
-                      isDuckTalking
+                      isTypewriterTyping
                         ? 'opacity-100 transition-opacity duration-300'
                         : 'opacity-45 transition-opacity duration-300'
                     }
@@ -894,107 +966,55 @@ export function LoginPage({ initialMode }) {
                 </svg>
               </div>
 
-              <div className="min-w-0 flex-1 overflow-hidden">
-                <div
-                  onTransitionEnd={handleSlideTransitionEnd}
-                  style={{ transform: `translate3d(-${trackIndex * 100}%, 0, 0)` }}
-                  className={cn(
-                    'flex w-full',
-                    enableSlideTransition &&
-                      'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                  )}
-                >
-                  {EXTENDED_SLIDES.map((slide, idx) => (
-                    <div
-                      key={`mobile-${slide.titleLine1}-${idx}`}
-                      aria-hidden={idx !== trackIndex}
-                      className="w-full shrink-0 pl-1 text-left select-none"
-                    >
-                      <p className="text-[22px] leading-[1.16] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] sm:text-[26px]">
-                        {slide.titleLine1}
-                        <br />
-                        {slide.titleLine2}
-                      </p>
-                      <p className="mt-2 text-[13px] leading-relaxed font-medium text-white/90 sm:text-[14px]">
-                        {slide.subtitle}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+              <div className="min-w-0 flex-1 pl-1 text-left select-none">
+                <TypewriterHeadline
+                  text={typewriterTitle}
+                  fullText={typewriterFullTitle}
+                  prefersReducedMotion={isReducedMotion}
+                  cursorClassName="bg-white/95"
+                  className="min-h-[2.45em] text-[19px] font-semibold text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] sm:text-[22px] sm:font-medium"
+                />
+                <p className="mt-2.5 min-h-[60px] text-[13px] leading-relaxed font-medium text-white/90 transition-opacity duration-300 sm:text-[14px]">
+                  {activePromoSubtitle}
+                </p>
               </div>
             </div>
           </section>
 
-          {/* Sheet Putih Dasar Mobile (3 Tombol Utama — selalu terpasang agar keluar-masuk halus) */}
+          {/* Sheet Putih Dasar Mobile (Step 1: Pilih Metode Masuk) */}
           <section
             aria-label="Pilihan masuk akun warung mobile"
-            aria-hidden={isRegister || mobileEmailOpen}
-            inert={isRegister || mobileEmailOpen ? true : undefined}
+            aria-hidden={isRegister || isEmailLoginOpen}
+            inert={isRegister || isEmailLoginOpen ? true : undefined}
             className={cn(
               'relative z-20 -mt-6 flex flex-col rounded-t-[28px] bg-white px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(32,32,34,0.06)] will-change-[transform,opacity] transition-all duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
-              isRegister || mobileEmailOpen
+              isRegister || isEmailLoginOpen
                 ? 'pointer-events-none translate-y-6 scale-[0.98] opacity-0'
                 : 'translate-y-0 scale-100 opacity-100',
             )}
           >
-            <div className="mx-auto flex w-full max-w-[480px] flex-col gap-3">
-              <Button
-                type="button"
-                variant="default"
-                loading={isEnteringDemo}
-                disabled={isSubmitting || isRegSubmitting}
-                onClick={handleDemoLogin}
-                className="auth-press-dark relative min-h-[52px] w-full rounded-2xl bg-[#202022] px-12 text-body font-semibold text-white hover:bg-[#363639]"
-              >
-                {!isEnteringDemo ? (
-                  <span className="absolute left-4 inline-flex items-center justify-center text-white">
-                    <MiniDuckIcon />
-                  </span>
-                ) : null}
-                <span>Masuk Mode Demo</span>
-              </Button>
-
-              <GoogleAuthSection
-                label="Lanjutkan dengan Google"
-                disabled={anyBusy}
-                iconPosition="left"
-                buttonClassName="auth-press-outline min-h-[52px] rounded-2xl border-[#E5E2DC] bg-white text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-              />
-
-              <Button
-                type="button"
-                variant="outline"
-                disabled={anyBusy}
-                onClick={() => setMobileEmailOpen(true)}
-                className="auth-press-outline relative min-h-[52px] w-full rounded-2xl border-[#E5E2DC] bg-white px-12 text-body font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-              >
-                <span className="absolute left-4 inline-flex items-center justify-center text-[#202022]">
-                  <Mail className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span>Lanjutkan dengan Email</span>
-              </Button>
-
-              {submitError ? (
-                <p role="alert" className="pt-1 text-center text-body-sm text-destructive">
-                  {submitError}
-                </p>
-              ) : null}
-
-              <div className="mt-3 space-y-1.5 text-center">
-                <p className="text-body-sm text-[#66645E]">
-                  Belum punya akun?{' '}
-                  <button
-                    type="button"
-                    onClick={() => switchAuthMode('register')}
-                    className="auth-press-subtle font-semibold text-[#F55814] hover:underline"
-                  >
-                    Daftar Toko
-                  </button>
-                </p>
-                <p className="text-caption text-[#66645E]/80">
-                  PIN Mode Demo: <span className="font-mono-code">123456</span>
+            <div className="mx-auto flex w-full max-w-[400px] flex-col">
+              <div className="mb-4">
+                <h1 className="font-heading text-[24px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022]">
+                  Masuk ke toko
+                </h1>
+                <p className="mt-1 text-body-sm text-[#66645E]">
+                  Kelola transaksi &amp; stok warung Anda.
                 </p>
               </div>
+
+              {renderLoginMethodStep()}
+
+              <p className="mt-5 text-center text-body-sm text-[#66645E]">
+                Belum punya akun?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchAuthMode('register')}
+                  className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A]"
+                >
+                  Daftar sekarang
+                </button>
+              </p>
 
               {pwaInstallBanner}
             </div>
@@ -1005,85 +1025,81 @@ export function LoginPage({ initialMode }) {
             aria-hidden="true"
             onClick={() => {
               if (isRegister) switchAuthMode('login');
-              else if (mobileEmailOpen) {
-                setMobileEmailOpen(false);
-                setSubmitError('');
-              }
+              else if (isEmailLoginOpen) backToLoginMethods();
             }}
             className={cn(
               'fixed inset-0 z-25 bg-[#202022]/18 transition-opacity duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
-              isRegister || mobileEmailOpen
+              isRegister || isEmailLoginOpen
                 ? 'pointer-events-auto opacity-100'
                 : 'pointer-events-none opacity-0',
             )}
           />
 
-          {/* GPU Slide-Up Sheet Mobile: Masuk dengan Email */}
+          {/* GPU Slide-Up Sheet Mobile: Step 2 Masuk dengan Email */}
           <section
             aria-label="Masuk dengan email mobile"
-            aria-hidden={!mobileEmailOpen || isRegister}
-            inert={!mobileEmailOpen || isRegister ? true : undefined}
+            aria-hidden={!isEmailLoginOpen}
+            inert={!isEmailLoginOpen ? true : undefined}
             style={{
-              transform:
-                mobileEmailOpen && !isRegister
-                  ? 'translate3d(0, 0%, 0)'
-                  : 'translate3d(0, 105%, 0)',
+              transform: isEmailLoginOpen ? 'translate3d(0, 0%, 0)' : 'translate3d(0, 105%, 0)',
             }}
-            className="fixed inset-x-0 bottom-0 z-30 max-h-[82dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[480ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
+            className="fixed inset-x-0 bottom-0 z-30 max-h-[84dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[480ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
           >
-            <div className="mx-auto w-full max-w-[480px]">
+            <div className="mx-auto w-full max-w-[400px]">
               <div
                 aria-hidden="true"
                 className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E5E2DC]"
               />
 
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-4 flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setMobileEmailOpen(false);
-                    setSubmitError('');
-                  }}
+                  onClick={backToLoginMethods}
                   className="auth-press-subtle inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  Kembali
+                  Pilih metode masuk lain
                 </button>
-                <span className="text-body-sm font-semibold text-[#202022]">
-                  Masuk dengan Email
-                </span>
               </div>
 
-              {renderLoginForm(false)}
+              <div className="mb-4">
+                <h2 className="font-heading text-[22px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022]">
+                  Masuk dengan Email
+                </h2>
+                <p className="mt-1 text-body-sm text-[#66645E]">
+                  Masukkan email dan kata sandi akun warung Anda.
+                </p>
+              </div>
+
+              {renderLoginEmailForm(false)}
             </div>
           </section>
 
-          {/* GPU Slide-Up Sheet Mobile: Daftar Toko (Selalu terpasang — meluncur naik & turun 60fps) */}
+          {/* GPU Slide-Up Sheet Mobile: Buat Akun Notara */}
           <section
-            aria-label="Daftar toko baru mobile"
+            aria-label="Buat akun Notara mobile"
             aria-hidden={!isRegister}
             inert={!isRegister ? true : undefined}
             style={{
               transform: isRegister ? 'translate3d(0, 0%, 0)' : 'translate3d(0, 105%, 0)',
             }}
-            className="fixed inset-x-0 bottom-0 z-40 max-h-[86dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
+            className="fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
           >
-            <div className="mx-auto w-full max-w-[480px]">
+            <div className="mx-auto w-full max-w-[400px]">
               <div
                 aria-hidden="true"
                 className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E5E2DC]"
               />
 
-              <div className="mb-5 flex items-center justify-between">
+              <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => switchAuthMode('login')}
                   className="auth-press-subtle inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  Masuk
+                  Kembali ke Masuk
                 </button>
-                <span className="text-body-sm font-bold text-[#202022]">Daftar Toko</span>
               </div>
 
               <div
@@ -1094,6 +1110,15 @@ export function LoginPage({ initialMode }) {
                     : 'translate-y-3 opacity-0',
                 )}
               >
+                <div className="mb-4">
+                  <h1 className="font-heading text-[24px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022]">
+                    Buat akun Notara
+                  </h1>
+                  <p className="mt-1 text-body-sm text-[#66645E]">
+                    Daftar dengan email terlebih dahulu, lalu lengkapi data warung setelah masuk.
+                  </p>
+                </div>
+
                 {renderRegisterForm('reg-mobile')}
 
                 <div className="mt-4">
@@ -1103,12 +1128,7 @@ export function LoginPage({ initialMode }) {
                     <div className="flex-1 border-t border-[#E5E2DC]" />
                   </div>
                   <div className="mt-3">
-                    <GoogleAuthSection
-                      label="Daftar dengan Google"
-                      disabled={anyBusy}
-                      iconPosition="left"
-                      buttonClassName="auth-press-outline min-h-[48px] rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                    />
+                    <GoogleAuthButton label="Lanjutkan dengan Google" disabled={anyBusy} />
                   </div>
                 </div>
 
@@ -1117,9 +1137,9 @@ export function LoginPage({ initialMode }) {
                   <button
                     type="button"
                     onClick={() => switchAuthMode('login')}
-                    className="auth-press-subtle font-semibold text-[#F55814] hover:underline"
+                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A]"
                   >
-                    Masuk di sini
+                    Masuk
                   </button>
                 </p>
               </div>
@@ -1130,7 +1150,7 @@ export function LoginPage({ initialMode }) {
         {/* =====================================================================
             2. TAMPILAN TABLET / iPAD (md: >= 768px) & DESKTOP (lg: >= 1024px):
                - Organic Morphing Blob Reveal Transition responsif penuh di iPad & Desktop
-               - Form langsung di atas background putih + seluruh tombol dengan efek button press
+               - Lebar kolom form maksimal 400px agar tombol Google pil sejajar presisi
            ===================================================================== */}
         <div className="relative hidden min-h-dvh w-full overflow-hidden bg-white md:block">
           {/* Definisi SVG clipPath objectBoundingBox (0..1) untuk Shape Morphing / Mask Transition */}
@@ -1152,16 +1172,16 @@ export function LoginPage({ initialMode }) {
 
           {/* LAYER DASAR PUTIH BERSIH (z-10): Form Register & Login Langsung Tanpa Container Card */}
           <div className="relative z-10 grid min-h-dvh w-full grid-cols-2 bg-white">
-            {/* KOLOM KIRI: Form Register langsung di atas background putih */}
+            {/* KOLOM KIRI: Form Buat Akun (Register ringkas) */}
             <section
-              aria-label="Daftar toko baru"
+              aria-label="Buat akun Notara"
               aria-hidden={!isRegister}
               inert={!isRegister ? true : undefined}
               className="flex min-h-dvh flex-col items-center justify-center py-6 pr-10 pl-7 lg:py-8 lg:pr-14 lg:pl-10 xl:pr-20 xl:pl-14"
             >
               <div
                 className={cn(
-                  'w-full max-w-[340px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)] lg:max-w-[410px]',
+                  'w-full max-w-[340px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)] lg:max-w-[400px]',
                   isRegister
                     ? 'translate-x-0 opacity-100 duration-700 delay-[220ms]'
                     : 'pointer-events-none -translate-x-12 opacity-0 duration-300',
@@ -1174,16 +1194,16 @@ export function LoginPage({ initialMode }) {
                   )}
                 >
                   <div>
-                    <h1 className="text-[24px] leading-tight font-bold tracking-tight text-[#202022] lg:text-[30px]">
-                      Daftar toko baru
+                    <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] lg:text-[32px]">
+                      Buat akun Notara
                     </h1>
                     <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
-                      Siapkan nama warung &amp; PIN 6 digit.
+                      Daftar dengan email terlebih dahulu, lalu lengkapi data warung setelah masuk.
                     </p>
                   </div>
                   <div
                     className={cn(
-                      'transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      'shrink-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
                       isRegister ? 'translate-x-0 scale-100 delay-300' : '-translate-x-5 scale-90',
                     )}
                   >
@@ -1193,29 +1213,25 @@ export function LoginPage({ initialMode }) {
 
                 {renderRegisterForm('reg-desktop')}
 
-                <div className="mt-4">
+                <div className="mt-5">
                   <div className="relative flex items-center">
                     <div className="flex-1 border-t border-[#E5E2DC]" />
                     <span className="px-3 text-caption text-[#66645E]">Atau daftar dengan</span>
                     <div className="flex-1 border-t border-[#E5E2DC]" />
                   </div>
-                  <div className="mt-3">
-                    <GoogleAuthSection
-                      label="Daftar dengan Google"
-                      disabled={anyBusy}
-                      buttonClassName="auth-press-outline h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                    />
+                  <div className="mt-3.5">
+                    <GoogleAuthButton label="Lanjutkan dengan Google" disabled={anyBusy} />
                   </div>
                 </div>
 
-                <p className="mt-4 text-center text-body-sm text-[#66645E] lg:mt-5">
-                  Sudah punya akun warung?{' '}
+                <p className="mt-5 text-center text-body-sm text-[#66645E]">
+                  Sudah punya akun?{' '}
                   <button
                     type="button"
                     onClick={() => switchAuthMode('login')}
                     className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
                   >
-                    Masuk ke Toko
+                    Masuk
                   </button>
                 </p>
 
@@ -1223,7 +1239,7 @@ export function LoginPage({ initialMode }) {
               </div>
             </section>
 
-            {/* KOLOM KANAN: Form Login langsung di atas background putih */}
+            {/* KOLOM KANAN: Halaman Masuk 2 Langkah */}
             <section
               aria-label="Masuk ke akun warung"
               aria-hidden={isRegister}
@@ -1240,12 +1256,12 @@ export function LoginPage({ initialMode }) {
               >
                 <div
                   className={cn(
-                    'mb-5 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-6',
+                    'mb-6 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-7',
                     !isRegister ? 'translate-x-0 delay-[250ms]' : 'translate-x-6',
                   )}
                 >
                   <div>
-                    <h1 className="text-[24px] leading-tight font-bold tracking-tight text-[#202022] lg:text-[30px]">
+                    <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] lg:text-[32px]">
                       Masuk ke toko
                     </h1>
                     <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
@@ -1254,7 +1270,7 @@ export function LoginPage({ initialMode }) {
                   </div>
                   <div
                     className={cn(
-                      'transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      'shrink-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
                       !isRegister ? 'translate-x-0 scale-100 delay-300' : 'translate-x-5 scale-90',
                     )}
                   >
@@ -1262,52 +1278,35 @@ export function LoginPage({ initialMode }) {
                   </div>
                 </div>
 
-                {renderLoginForm(true)}
-
-                <div className="mt-5">
-                  <div className="relative flex items-center">
-                    <div className="flex-1 border-t border-[#E5E2DC]" />
-                    <span className="px-3 text-caption text-[#66645E]">
-                      Atau lanjutkan dengan
-                    </span>
-                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                {loginStep === 'methods' ? (
+                  <div key="login-step-methods" className="animate-auth-mobile-back">
+                    {renderLoginMethodStep()}
                   </div>
-
-                  <div className="mt-4 space-y-2.5">
-                    <GoogleAuthSection
-                      label="Lanjutkan dengan Google"
-                      disabled={anyBusy}
-                      buttonClassName="auth-press-outline h-11 rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                    />
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      loading={isEnteringDemo}
-                      disabled={isSubmitting || isRegSubmitting}
-                      onClick={handleDemoLogin}
-                      className="auth-press-outline h-11 w-full rounded-xl border-[#E5E2DC] bg-white text-body-sm font-semibold text-[#202022] hover:bg-[#F2EFE9]/60"
-                    >
-                      {!isEnteringDemo ? <MiniDuckIcon className="text-[#202022]" /> : null}
-                      <span>Mode Demo</span>
-                    </Button>
-                  </div>
-
-                  <p className="mt-3.5 text-center text-caption text-[#66645E]/80">
-                    PIN Mode Demo: <span className="font-mono-code">123456</span>
-                  </p>
-
-                  <p className="mt-4 text-center text-body-sm text-[#66645E]">
-                    Belum punya akun warung?{' '}
+                ) : (
+                  <div key="login-step-email" className="animate-auth-mobile-forward space-y-4">
                     <button
                       type="button"
-                      onClick={() => switchAuthMode('register')}
-                      className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
+                      onClick={backToLoginMethods}
+                      className="auth-press-subtle inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
                     >
-                      Daftar Toko
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>Pilih metode masuk lain</span>
                     </button>
-                  </p>
-                </div>
+
+                    {renderLoginEmailForm(true)}
+                  </div>
+                )}
+
+                <p className="mt-6 text-center text-body-sm text-[#66645E]">
+                  Belum punya akun?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchAuthMode('register')}
+                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
+                  >
+                    Daftar sekarang
+                  </button>
+                </p>
 
                 {!isRegister ? pwaInstallBanner : null}
               </div>
@@ -1358,81 +1357,48 @@ export function LoginPage({ initialMode }) {
                     >
                       N
                     </span>
-                    <span className="text-[18px] font-bold tracking-tight text-white lg:text-[20px]">
+                    <span className="font-heading text-[18px] font-semibold tracking-[-0.02em] text-white lg:text-[20px]">
                       Notara
                     </span>
                   </div>
                 </div>
               </header>
 
-              {/* Display Kata-Kata Slogan Otomatis: Staggered GPU Slide Kiri <-> Kanan (Responsif iPad & Desktop) */}
+              {/* Judul Dinamis Typewriter Satoshi: Meluncur Mulus Kiri <-> Kanan (Responsif iPad & Desktop) */}
               <div
-                onMouseEnter={() => setIsSliderPaused(true)}
-                onMouseLeave={() => setIsSliderPaused(false)}
-                className="pointer-events-auto my-auto w-full space-y-3 pb-10 lg:space-y-3.5 lg:pb-14"
+                onMouseEnter={() => setIsTypewriterPaused(true)}
+                onMouseLeave={() => setIsTypewriterPaused(false)}
+                className="pointer-events-auto my-auto flex w-full flex-col gap-3 pb-10 lg:pb-14"
               >
-                {/* Track Judul Slogan */}
+                {/* Judul Typewriter Satoshi dengan tinggi minimum pas 2 baris (cegah layout shift) */}
                 <div
                   style={{
                     transform: isRegister ? 'translate3d(55%, 0, 0)' : 'translate3d(0%, 0, 0)',
                   }}
                   className="w-full will-change-transform transition-transform duration-[900ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
                 >
-                  <div className="w-full max-w-[305px] overflow-hidden text-left lg:max-w-[440px]">
-                    <div
-                      onTransitionEnd={handleSlideTransitionEnd}
-                      style={{ transform: `translate3d(-${trackIndex * 100}%, 0, 0)` }}
-                      className={cn(
-                        'flex w-full',
-                        enableSlideTransition &&
-                          'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                      )}
-                    >
-                      {EXTENDED_SLIDES.map((slide, idx) => (
-                        <div
-                          key={`desktop-title-${slide.titleLine1}-${idx}`}
-                          aria-hidden={idx !== trackIndex}
-                          className="w-full shrink-0 pr-2 select-none lg:pr-3"
-                        >
-                          <p className="text-[26px] leading-[1.16] font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] lg:text-[34px] xl:text-[42px]">
-                            {slide.titleLine1}
-                            <br />
-                            {slide.titleLine2}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="w-full max-w-[310px] pr-2 text-left select-none lg:max-w-[430px] lg:pr-3 xl:max-w-[470px]">
+                    <TypewriterHeadline
+                      text={typewriterTitle}
+                      fullText={typewriterFullTitle}
+                      prefersReducedMotion={isReducedMotion}
+                      cursorClassName="bg-white/95"
+                      className="min-h-[2.45em] text-[24px] text-white drop-shadow-[0_2px_10px_rgba(160,44,0,0.16)] lg:text-[32px] xl:text-[36px]"
+                    />
                   </div>
                 </div>
 
-                {/* Track Subjudul Slogan (Meluncur menyusul dengan delay halus 75ms) */}
+                {/* Subjudul Pendamping (tinggi minimum tetap agar tidak bergeser) */}
                 <div
                   style={{
                     transform: isRegister ? 'translate3d(55%, 0, 0)' : 'translate3d(0%, 0, 0)',
                   }}
                   className="w-full will-change-transform transition-transform delay-75 duration-[950ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
                 >
-                  <div className="w-full max-w-[290px] overflow-hidden text-left lg:max-w-[400px]">
-                    <div
-                      style={{ transform: `translate3d(-${trackIndex * 100}%, 0, 0)` }}
-                      className={cn(
-                        'flex w-full',
-                        enableSlideTransition &&
-                          'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                      )}
-                    >
-                      {EXTENDED_SLIDES.map((slide, idx) => (
-                        <div
-                          key={`desktop-sub-${slide.titleLine1}-${idx}`}
-                          aria-hidden={idx !== trackIndex}
-                          className="w-full shrink-0 pr-2 select-none lg:pr-3"
-                        >
-                          <p className="max-w-[280px] text-[13.5px] leading-relaxed font-medium text-white/90 lg:max-w-[380px] lg:text-[15px] xl:text-[16px]">
-                            {slide.subtitle}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="min-h-[56px] w-full max-w-[290px] pr-2 text-left select-none lg:min-h-[64px] lg:max-w-[390px] lg:pr-3">
+                    <p className="text-[13.5px] leading-relaxed font-medium text-white/90 transition-opacity duration-300 lg:text-[15px] xl:text-[16px]">
+                      {activePromoSubtitle}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -1475,14 +1441,19 @@ export function LoginPage({ initialMode }) {
               ) : null}
             </SheetBody>
             <SheetFooter>
-              <Button type="submit" variant="default" loading={forgotLoading} className="w-full">
+              <Button
+                type="submit"
+                variant="default"
+                loading={forgotLoading}
+                className="w-full rounded-full"
+              >
                 Kirim Tautan Reset
               </Button>
             </SheetFooter>
           </form>
         </SheetContent>
       </Sheet>
-    </>
+    </GoogleAuthProviderWrapper>
   );
 }
 

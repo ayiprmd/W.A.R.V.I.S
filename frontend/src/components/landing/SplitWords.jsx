@@ -5,14 +5,17 @@ function extractText(node) {
   if (node == null || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(extractText).join('');
-  if (React.isValidElement(node)) return extractText(node.props?.children);
+  if (React.isValidElement(node)) {
+    if (node.type === 'br') return ' ';
+    return extractText(node.props?.children);
+  }
   return '';
 }
 
 /**
  * Memecah teks judul per kata ke dalam mask luar + span `.reveal-word`
- * untuk animasi GSAP tanpa plugin berbayar, sambil menjaga komponen anak
- * seperti `<RoughUnderline>` sebagai satu unit utuh.
+ * untuk animasi GSAP tanpa plugin berbayar, sambil menjaga elemen anak
+ * seperti aksen Instrument Serif Italic, `<RoughUnderline>`, dan `<br />` tetap utuh.
  */
 export function SplitWords({
   as: Component = 'span',
@@ -36,7 +39,7 @@ export function SplitWords({
           <span
             key={`word-${childIndex}-${tokenIndex}`}
             aria-hidden="true"
-            className="inline-block overflow-hidden align-bottom pb-[0.08em] -mb-[0.08em]"
+            className="inline-block overflow-hidden align-bottom pt-[0.04em] -mt-[0.04em] pb-[0.12em] -mb-[0.12em]"
           >
             <span className={cn('reveal-word inline-block will-change-transform', wordClassName)}>
               {token}
@@ -47,11 +50,15 @@ export function SplitWords({
     }
 
     if (React.isValidElement(child)) {
+      if (child.type === 'br') {
+        return <br key={`br-${childIndex}`} className={child.props?.className} />;
+      }
+
       return (
         <span
           key={`el-${childIndex}`}
           aria-hidden="true"
-          className="inline-block overflow-hidden align-bottom px-[6px] -mx-[6px] pb-[12px] -mb-[12px]"
+          className="inline-block overflow-hidden align-bottom px-[0.16em] -mx-[0.16em] pt-[0.06em] -mt-[0.06em] pb-[0.18em] -mb-[0.18em]"
         >
           <span className={cn('reveal-word inline-block will-change-transform', wordClassName)}>
             {child}

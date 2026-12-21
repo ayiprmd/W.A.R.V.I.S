@@ -204,17 +204,22 @@ export function LandingPage() {
             '-=0.35',
           );
 
-          heroTl.from(
-            '[data-hero-mockup]',
-            {
-              y: 20,
-              opacity: 0,
-              duration: 0.7,
-              ease: 'power3.out',
-              clearProps: 'transform',
-            },
-            '-=0.45',
-          );
+          const heroCards = pageRef.current?.querySelectorAll('[data-hero-card]');
+          if (heroCards?.length) {
+            heroTl.from(
+              heroCards,
+              {
+                y: 20,
+                opacity: 0,
+                scale: 0.96,
+                duration: 0.65,
+                stagger: 0.08,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity',
+              },
+              '-=0.4',
+            );
+          }
 
           // 2. Judul seksi di bawah Hero (reveal per kata saat di-scroll)
           gsap.utils.toArray('[data-scroll-heading]').forEach((heading) => {
@@ -360,12 +365,12 @@ export function LandingPage() {
               <SplitWords
                 as="h2"
                 data-scroll-heading
-                className="font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl"
+                className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] sm:text-4xl"
               >
                 Semua catatan warung beres dalam{' '}
                 <RoughUnderline
                   variant="highlight"
-                  className="font-sans font-bold tracking-tight text-[#202022]"
+                  className="font-editorial text-[1.08em] font-normal italic tracking-normal text-[#202022]"
                 >
                   satu suara
                 </RoughUnderline>
@@ -514,7 +519,7 @@ export function LandingPage() {
               <SplitWords
                 as="h2"
                 data-scroll-heading
-                className="font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl"
+                className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] sm:text-4xl"
               >
                 Tiga langkah ringan dari suara jadi laporan
               </SplitWords>
@@ -560,7 +565,7 @@ export function LandingPage() {
               <SplitWords
                 as="h2"
                 data-scroll-heading
-                className="font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl"
+                className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] sm:text-4xl"
               >
                 Pertanyaan yang sering ditanyakan
               </SplitWords>
@@ -593,7 +598,7 @@ export function LandingPage() {
               <SplitWords
                 as="h2"
                 data-scroll-heading
-                className="mx-auto max-w-2xl font-editorial text-3xl leading-tight font-normal tracking-[-0.02em] text-[#202022] sm:text-4xl"
+                className="mx-auto max-w-2xl font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] sm:text-4xl"
               >
                 Siap bereskan catatan warung hari ini?
               </SplitWords>
@@ -625,7 +630,9 @@ export function LandingPage() {
       <footer ref={footerRef} className="border-t border-[#E5E2DC] bg-[#FBFAF6] py-8">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:text-left">
           <div>
-            <p className="text-sm font-bold text-[#202022]">Notara · Asisten Usaha</p>
+            <p className="font-heading text-sm font-semibold tracking-[-0.02em] text-[#202022]">
+              Notara · Asisten Usaha
+            </p>
             <p className="mt-1 text-xs text-[#66645E]">
               Buku catatan warung harian berbasis suara.
             </p>

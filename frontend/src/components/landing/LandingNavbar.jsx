@@ -81,7 +81,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
             >
               <JarvisMascot variant="idle" size="xs" />
               <span className="min-w-0 leading-none">
-                <span className="block truncate text-sm font-bold tracking-tight text-[#202022] sm:text-[15px]">
+                <span className="block truncate font-heading text-sm font-semibold tracking-[-0.02em] text-[#202022] sm:text-[15px]">
                   Notara
                 </span>
                 <span className="block truncate text-[11px] leading-tight text-[#66645E]">
@@ -90,29 +90,29 @@ export function LandingNavbar({ onNavigateAnchor }) {
               </span>
             </a>
 
-            <div className="hidden items-center gap-6 md:flex">
+            <div className="hidden items-center gap-1.5 md:flex lg:gap-2">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
                   onClick={(event) => handleAnchorClick(event, link.href)}
-                  className="rounded-full px-1 py-1 text-sm font-medium text-[#66645E] transition-colors duration-150 hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+                  className="rounded-full px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
                 >
                   {link.label}
                 </a>
               ))}
             </div>
 
-            <div className="hidden shrink-0 items-center gap-1 sm:gap-2 md:flex">
+            <div className="hidden shrink-0 items-center gap-1.5 md:flex sm:gap-2">
               <Link
                 to="/login"
-                className="inline-flex min-h-10 items-center rounded-full px-2.5 py-2 text-xs font-medium text-[#202022] transition-colors duration-150 hover:text-[#F55814] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] sm:px-3 sm:text-sm"
+                className="inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
               >
                 Masuk
               </Link>
               <Link
                 to="/register"
-                className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#F55814] px-3.5 py-2 text-xs font-semibold text-white transition-all duration-150 hover:bg-[#D9480A] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 sm:px-4 sm:text-sm"
+                className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#F55814] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors duration-200 hover:bg-[#202022] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
               >
                 Daftar Toko
               </Link>
@@ -125,7 +125,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
               aria-label={isMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
               aria-expanded={isMenuOpen}
               aria-controls="landing-mobile-menu"
-              className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] transition-colors duration-150 hover:bg-[#FBFAF6] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 md:hidden"
+              className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] transition-colors duration-200 hover:border-[#202022] hover:bg-[#202022] hover:text-[#FFFFFF] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 md:hidden"
             >
               <Menu
                 className={cn(
@@ -162,7 +162,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
                   key={link.href}
                   href={link.href}
                   onClick={(event) => handleAnchorClick(event, link.href, { offset: -92 })}
-                  className="flex min-h-[44px] items-center rounded-xl px-3 py-2 text-sm font-medium text-[#202022] transition-colors duration-150 hover:bg-[#FBFAF6] active:bg-[#F2EFE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+                  className="flex min-h-[44px] items-center rounded-xl px-3.5 py-2 text-sm font-medium text-[#202022] transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] active:bg-[#202022] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
                 >
                   {link.label}
                 </a>
@@ -175,14 +175,14 @@ export function LandingNavbar({ onNavigateAnchor }) {
               <Link
                 to="/login"
                 onClick={() => setIsMenuOpen(false)}
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-4 py-2 text-sm font-semibold text-[#202022] transition-colors duration-150 hover:bg-[#FBFAF6] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#202022] transition-colors duration-200 hover:border-[#202022] hover:bg-[#202022] hover:text-[#FFFFFF] active:border-[#202022] active:bg-[#202022] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
               >
                 Masuk
               </Link>
               <Link
                 to="/register"
                 onClick={() => setIsMenuOpen(false)}
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#F55814] px-4 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#D9480A] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#F55814] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors duration-200 hover:bg-[#202022] active:bg-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
               >
                 Daftar Toko
               </Link>

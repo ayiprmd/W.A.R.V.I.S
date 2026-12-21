@@ -208,8 +208,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const loginManual = React.useCallback(
-    async ({ email, password }) => {
-      const result = await authService.login({ email, password });
+    async ({ email, password, website_url }) => {
+      const result = await authService.login({ email, password, website_url });
       applySession(result);
       return result;
     },
@@ -217,15 +217,18 @@ export function AuthProvider({ children }) {
   );
 
   const registerManual = React.useCallback(
-    async ({ ownerName, storeName, email, password, pin }) => {
+    async ({ ownerName, storeName, email, password, pin, website_url }) => {
       const result = await authService.register({
         ownerName,
         storeName,
         email,
         password,
         pin,
+        website_url,
       });
-      applySession(result);
+      if (result?.token && result?.user) {
+        applySession(result);
+      }
       return result;
     },
     [applySession],

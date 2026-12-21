@@ -132,12 +132,14 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Sistem Font Terkunci (DESIGN.md §3) + Editorial Serif untuk Landing Page */
-  --font-sans: "Arimo", ui-sans-serif, system-ui, -apple-system,
+  /* Sistem Font Modern Editorial: Satoshi (Heading), Instrument Serif (Aksen), Inter (UI), JetBrains Mono (Angka/Kode) */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Satoshi", "Inter", ui-sans-serif, system-ui, -apple-system,
+    sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, monospace;
-  --font-editorial: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-editorial: "Instrument Serif", Georgia, "Times New Roman", serif;
 
   /* Skala Tipografi (DESIGN.md §3.2) */
   --text-display: 2rem;      --text-display--line-height: 2.5rem;  --text-display--font-weight: 700;
@@ -203,6 +205,10 @@
       Consolas, monospace;
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+
+  .font-heading {
+    font-family: var(--font-heading);
   }
 
   .font-editorial {
@@ -385,27 +391,22 @@
   animation: warvis-speed-dial-backdrop-out 140ms ease-in forwards;
 }
 
-/* == 5a. Landing Page: Kanvas Gradasi Oranye-Putih & Rough Notation == */
+/* == 5a. Landing Page: Kanvas Gradasi Oranye-Putih Terpusat & Rough Notation == */
 .landing-hero-atmosphere {
   background-color: #FBFAF6;
   background-image:
     radial-gradient(
-      54% 50% at 52% 50%,
-      rgba(245, 88, 20, 0.20) 0%,
-      rgba(255, 184, 148, 0.25) 36%,
-      rgba(255, 226, 210, 0.22) 64%,
+      52% 48% at 50% 46%,
+      rgba(245, 88, 20, 0.22) 0%,
+      rgba(255, 184, 148, 0.28) 38%,
+      rgba(255, 226, 210, 0.22) 66%,
       rgba(251, 250, 246, 0) 100%
     ),
     radial-gradient(
-      40% 38% at 64% 52%,
-      rgba(245, 88, 20, 0.15) 0%,
-      rgba(255, 184, 148, 0.18) 46%,
+      36% 34% at 50% 50%,
+      rgba(245, 88, 20, 0.14) 0%,
+      rgba(255, 184, 148, 0.16) 48%,
       rgba(251, 250, 246, 0) 100%
-    ),
-    radial-gradient(
-      44% 38% at 36% 48%,
-      rgba(255, 226, 210, 0.24) 0%,
-      rgba(251, 250, 246, 0) 80%
     );
 }
 
@@ -649,6 +650,22 @@
   animation: auth-mobile-field-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) 135ms both;
 }
 
+/* Kursor ketik halus untuk judul Typewriter di halaman Auth */
+@keyframes typewriter-cursor-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-typewriter-cursor {
+  animation: typewriter-cursor-blink 1.05s ease-in-out infinite;
+}
+
 /* == 6. Animasi Ringan Maskot Bebek W.A.R.V.I.S (JarvisMascot) == */
 @keyframes mascot-float {
   0%,
@@ -814,7 +831,8 @@
   .animate-auth-mobile-back,
   .animate-auth-field-1,
   .animate-auth-field-2,
-  .animate-auth-field-3 {
+  .animate-auth-field-3,
+  .animate-typewriter-cursor {
     animation: none !important;
     transition: none !important;
   }

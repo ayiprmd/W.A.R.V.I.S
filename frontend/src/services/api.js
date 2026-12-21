@@ -1184,9 +1184,13 @@ function generateMockAgentResponse(db, rawText) {
 
 // ── 1. AUTH SERVICE ─────────────────────────────────────────────────────
 export const authService = {
-  async login({ email, password }) {
+  async login({ email, password, website_url }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/auth/login', { email, password });
+      const payload = { email, password };
+      if (website_url !== undefined) {
+        payload.website_url = website_url;
+      }
+      const { data } = await apiClient.post('/api/auth/login', payload);
       return persistRealAuthSession(data);
     }
     await delay();
@@ -1242,16 +1246,16 @@ export const authService = {
     return { token, user, store: db.store };
   },
 
-  async register({ ownerName, storeName, email, password, pin }) {
+  async register({ ownerName, storeName, email, password, pin, website_url }) {
     if (!USE_MOCK) {
-      const { data } = await apiClient.post('/api/auth/register', {
-        ownerName,
-        storeName,
-        email,
-        password,
-        pin,
-      });
-      return persistRealAuthSession(data);
+      const payload = { email, password };
+      if (ownerName?.trim()) payload.ownerName = ownerName.trim();
+      if (storeName?.trim()) payload.storeName = storeName.trim();
+      if (pin?.trim()) payload.pin = pin.trim();
+      if (website_url !== undefined) payload.website_url = website_url;
+
+      const { data } = await apiClient.post('/api/auth/register', payload);
+      return data?.token && data?.user ? persistRealAuthSession(data) : data;
     }
     await delay();
     const db = loadMockDb();
@@ -1261,22 +1265,28 @@ export const authService = {
       err.status = 409;
       throw err;
     }
-    if (!/^\d{6}$/.test(String(pin || ''))) {
+
+    const hasStoreProfile = Boolean(storeName?.trim() && pin?.trim());
+    if (hasStoreProfile && !/^\d{6}$/.test(String(pin || ''))) {
       const err = new Error('PIN keamanan harus terdiri dari tepat 6 digit angka.');
       err.status = 400;
       throw err;
     }
 
+    const fallbackName = normalizedEmail.split('@')[0]?.replace(/[._-]+/g, ' ').trim() || 'Pemilik Warung';
+    const resolvedName = ownerName?.trim() || fallbackName;
+    const needsStoreSetup = !hasStoreProfile;
+
     const newAccount = {
       id: uid('user'),
-      name: ownerName.trim(),
-      storeName: storeName.trim(),
+      name: resolvedName,
+      storeName: hasStoreProfile ? storeName.trim() : '',
       email: normalizedEmail,
       password,
-      pin: String(pin),
+      pin: hasStoreProfile ? String(pin) : '',
       role: 'owner',
       authProvider: 'email',
-      isOnboardingComplete: true,
+      isOnboardingComplete: !needsStoreSetup,
     };
     db.registeredUsers.push(newAccount);
 
@@ -1286,30 +1296,43 @@ export const authService = {
       name: newAccount.name,
       email: newAccount.email,
       role: 'owner',
-      storeId: uid('store'),
+      storeId: needsStoreSetup ? null : uid('store'),
       storeName: newAccount.storeName,
       isDemo: false,
-      needsOnboarding: false,
+      needsStoreSetup,
+      needsOnboarding: needsStoreSetup,
       hasPassword: true,
       authProvider: 'email',
     };
-    db.store = {
-      ...db.store,
-      id: user.storeId,
-      name: user.storeName,
-      ownerName: user.name,
-      email: user.email,
-      role: 'owner',
-      isDemo: false,
-      pin: String(pin),
-      waMode: 'sandbox',
-      hasPassword: true,
-    };
+
+    let nextStore = null;
+    if (!needsStoreSetup) {
+      db.store = {
+        ...db.store,
+        id: user.storeId,
+        name: user.storeName,
+        ownerName: user.name,
+        email: user.email,
+        role: 'owner',
+        isDemo: false,
+        pin: String(pin),
+        waMode: 'sandbox',
+        hasPassword: true,
+      };
+      nextStore = db.store;
+    }
+
     db.user = user;
     saveMockDb(db);
     setStoredToken(token);
-    setStoredSession({ token, user, store: db.store });
-    return { token, user, store: db.store };
+    setStoredSession({ token, user, store: nextStore });
+    return {
+      token,
+      user,
+      store: nextStore,
+      needsStoreSetup,
+      needsOnboarding: needsStoreSetup,
+    };
   },
 
   async loginWithGoogle({ idToken = 'mock-google-token', email, name, scenario = 'new_user' } = {}) {
