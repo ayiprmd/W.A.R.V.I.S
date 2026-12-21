@@ -1,9 +1,30 @@
 import * as React from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { OrangePushpinSvg } from '@/components/landing/OrangePushpinSvg';
 import { cn } from '@/lib/utils';
 
 gsap.registerPlugin(ScrollTrigger);
+
+// Variasi kemiringan, offset asimetris, dan letak pin agar 3 kertas notes tampak organik/abstrak
+// tanpa mengubah geometri garis S-curve SVG maupun posisi node 01/02/03.
+const ROADMAP_NOTE_STYLES = [
+  {
+    // Langkah 01: pin di pojok kanan atas
+    tilt: 'origin-[85%_0%] -rotate-[0.9deg] md:-rotate-[2.4deg] md:-translate-y-2 md:translate-x-2 hover:rotate-0 hover:-translate-y-3',
+    pinPosition: 'right-6 -rotate-6',
+  },
+  {
+    // Langkah 02: pin di pojok kiri atas
+    tilt: 'origin-[15%_0%] rotate-[0.8deg] md:rotate-[2.1deg] md:translate-y-2.5 md:-translate-x-2 hover:rotate-0 hover:translate-y-1',
+    pinPosition: 'left-6 rotate-12',
+  },
+  {
+    // Langkah 03: pin di tengah atas
+    tilt: 'origin-top -rotate-[0.7deg] md:-rotate-[1.6deg] md:-translate-y-1 md:-translate-x-3 hover:rotate-0 hover:-translate-y-2',
+    pinPosition: 'left-1/2 -translate-x-1/2 -rotate-3',
+  },
+];
 
 function subscribeReducedMotion(mediaQuery, handler) {
   if (typeof mediaQuery.addEventListener === 'function') {
@@ -304,9 +325,10 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
         />
       </svg>
 
-      <ol className="relative z-10 flex flex-col gap-y-8 md:gap-y-16 lg:gap-y-24">
+      <ol className="relative z-10 flex flex-col gap-y-10 md:gap-y-16 lg:gap-y-24">
         {steps.map((step, index) => {
           const isEven = index % 2 === 0;
+          const noteStyle = ROADMAP_NOTE_STYLES[index % ROADMAP_NOTE_STYLES.length];
           return (
             <li
               key={step.number}
@@ -333,27 +355,58 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
                 </span>
               </div>
 
-              <article
+              <div
                 ref={(el) => {
                   cardRefs.current[index] = el;
                 }}
                 data-roadmap-card={step.number}
                 data-active="false"
                 className={cn(
-                  'group col-start-2 row-start-1 flex flex-col gap-2.5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-5 transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-[#D5D0C7] hover:shadow-[0_12px_28px_rgba(32,32,34,0.07)] data-[active=true]:border-[#F55814]/35 data-[active=true]:hover:border-[#F55814]/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:border-[#2E2E32] dark:bg-[#1C1C1E] dark:hover:border-[#3E3E44] dark:hover:shadow-[0_12px_28px_rgba(0,0,0,0.38)] dark:data-[active=true]:border-[#F55814]/45 sm:p-6',
+                  'group relative col-start-2 row-start-1 drop-shadow-[0_10px_22px_rgba(32,32,34,0.07)] transition-[transform,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:drop-shadow-[0_16px_30px_rgba(32,32,34,0.11)] motion-reduce:transform-none motion-reduce:transition-none dark:drop-shadow-[0_12px_26px_rgba(0,0,0,0.42)] dark:hover:drop-shadow-[0_18px_34px_rgba(0,0,0,0.55)]',
                   isEven ? 'md:col-start-1 md:row-start-1' : 'md:col-start-3 md:row-start-1',
+                  noteStyle.tilt,
                 )}
               >
-                <span className="font-mono text-xs font-medium text-[#66645E] tabular-nums transition-colors duration-300 group-data-[active=true]:text-[#F55814] motion-reduce:transition-none dark:text-[#A09E97] dark:group-data-[active=true]:text-[#FF7338]">
-                  Langkah {step.number}
-                </span>
-                <h3 className="text-base font-semibold text-[#202022] dark:text-[#F5F4F0]">
-                  {step.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97]">
-                  {step.description}
-                </p>
-              </article>
+                {/* Pushpin oranye menancap di bagian atas kertas notes */}
+                <OrangePushpinSvg
+                  className={cn(
+                    'pointer-events-none absolute -top-5 z-20 h-10 w-8 drop-shadow-[0_3px_5px_rgba(32,32,34,0.22)] transition-transform duration-300 group-data-[active=true]:scale-105 motion-reduce:transition-none',
+                    noteStyle.pinPosition,
+                  )}
+                />
+
+                <article
+                  className="relative flex flex-col gap-2.5 overflow-hidden rounded-tl-[6px] rounded-tr-[6px] rounded-bl-[6px] border border-[#E5E2DC] bg-[#FFFDF8] px-5 pt-6 pb-6 transition-colors duration-200 group-data-[active=true]:border-[#F55814]/45 dark:border-[#2E2E32] dark:bg-[#1E1E21] dark:group-data-[active=true]:border-[#F55814]/50 sm:px-6 sm:pt-7 sm:pb-6"
+                  style={{
+                    clipPath:
+                      'polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%)',
+                  }}
+                >
+                  {/* Garis buku catatan halus */}
+                  <div
+                    aria-hidden="true"
+                    className="paper-note-lines pointer-events-none absolute inset-0 opacity-75"
+                  />
+
+                  <div className="relative z-10 flex flex-col gap-2 pr-3">
+                    <span className="border-b border-dashed border-[#E5E2DC] pb-1.5 font-mono text-xs font-medium text-[#66645E] tabular-nums transition-colors duration-300 group-data-[active=true]:text-[#F55814] motion-reduce:transition-none dark:border-[#2E2E32] dark:text-[#A09E97] dark:group-data-[active=true]:text-[#FF7338]">
+                      Langkah {step.number}
+                    </span>
+                    <h3 className="text-base font-semibold text-[#202022] dark:text-[#F5F4F0]">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97]">
+                      {step.description}
+                    </p>
+                  </div>
+
+                  {/* Lipatan sudut kertas kanan bawah (dog-ear note) */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-0 bottom-0 h-[22px] w-[22px] rounded-tl-[3px] border-t border-l border-[#DED9CE] bg-[#EFECE3] dark:border-[#3A3A40] dark:bg-[#2B2B30]"
+                  />
+                </article>
+              </div>
             </li>
           );
         })}
