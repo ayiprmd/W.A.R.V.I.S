@@ -206,23 +206,6 @@ export function LandingPage() {
             '-=0.35',
           );
 
-          const heroCards = pageRef.current?.querySelectorAll('[data-hero-card]');
-          if (heroCards?.length) {
-            heroTl.from(
-              heroCards,
-              {
-                y: 20,
-                opacity: 0,
-                scale: 0.96,
-                duration: 0.65,
-                stagger: 0.08,
-                ease: 'power3.out',
-                clearProps: 'transform,opacity',
-              },
-              '-=0.4',
-            );
-          }
-
           // 2. Judul seksi di bawah Hero (reveal per kata saat di-scroll)
           gsap.utils.toArray('[data-scroll-heading]').forEach((heading) => {
             const words = heading.querySelectorAll('.reveal-word');

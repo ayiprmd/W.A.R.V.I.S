@@ -1,9 +1,18 @@
 import * as React from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { HeroFloatingCards } from '@/components/landing/HeroFloatingCards';
 import { RoughUnderline } from '@/components/landing/RoughUnderline';
 import { SplitWords } from '@/components/landing/SplitWords';
 import { useTypewriter } from '@/hooks/useTypewriter';
+
+gsap.registerPlugin(ScrollTrigger);
+
+const FLOATING_CARD_COUNT = 4;
+
+// Sudut awal berlawanan dari rotasi akhir kartu (-3, +2, +3, -2) agar berangkat lurus dari balik judul
+const CARD_COUNTER_ROTATIONS = [3, -2, -3, 2];
 
 const HERO_VOICE_EXAMPLES = [
   '"Catat Aqua 600ml laku 5"',
@@ -14,6 +23,12 @@ const HERO_VOICE_EXAMPLES = [
 ];
 
 export function LandingHero({ onStartDemo, isEnteringDemo = false, onNavigateAnchor }) {
+  const heroSectionRef = React.useRef(null);
+  const titleRef = React.useRef(null);
+  const anchorRefs = React.useRef([]);
+  const scrollWrapperRefs = React.useRef([]);
+  const introWrapperRefs = React.useRef([]);
+
   const {
     displayText: voicePreviewText,
     fullText: voiceFullExample,
@@ -24,6 +39,108 @@ export function LandingHero({ onStartDemo, isEnteringDemo = false, onNavigateAnc
     holdDuration: 1800,
     nextPhraseDelay: 260,
   });
+
+  React.useLayoutEffect(() => {
+    const heroEl = heroSectionRef.current;
+    if (!heroEl) return undefined;
+
+    let isDisposed = false;
+    let mm = null;
+
+    const ctx = gsap.context(() => {
+      mm = gsap.matchMedia();
+
+      mm.add('(min-width: 1280px) and (prefers-reduced-motion: no-preference)', () => {
+        const anchorEls = anchorRefs.current.slice(0, FLOATING_CARD_COUNT);
+        const scrollEls = scrollWrapperRefs.current.slice(0, FLOATING_CARD_COUNT);
+        const introEls = introWrapperRefs.current.slice(0, FLOATING_CARD_COUNT);
+        const titleEl = titleRef.current || heroEl.querySelector('[data-hero-title]');
+
+        if (
+          anchorEls.some((el) => !el) ||
+          scrollEls.some((el) => !el) ||
+          introEls.some((el) => !el) ||
+          !titleEl
+        ) {
+          return undefined;
+        }
+
+        const getOffsetToTitle = (anchorEl) => {
+          const currentTitleEl = titleRef.current || heroEl.querySelector('[data-hero-title]');
+          if (!anchorEl || !currentTitleEl) return { x: 0, y: 0 };
+
+          const anchorRect = anchorEl.getBoundingClientRect();
+          const titleRect = currentTitleEl.getBoundingClientRect();
+
+          return {
+            x: titleRect.left + titleRect.width / 2 - (anchorRect.left + anchorRect.width / 2),
+            y: titleRect.top + titleRect.height / 2 - (anchorRect.top + anchorRect.height / 2),
+          };
+        };
+
+        // 1. Animasi awal saat halaman dibuka: fan-out dari balik pusat judul ke posisi diam
+        const introTween = gsap.fromTo(
+          introEls,
+          {
+            x: (index) => getOffsetToTitle(anchorEls[index]).x,
+            y: (index) => getOffsetToTitle(anchorEls[index]).y,
+            scale: 0.55,
+            opacity: 0,
+            rotation: (index) => CARD_COUNTER_ROTATIONS[index],
+          },
+          {
+            x: 0,
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            rotation: 0,
+            duration: 0.95,
+            delay: 0.15,
+            stagger: 0.07,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          },
+        );
+
+        // 2. Animasi scroll-linked: collapse kembali ke balik judul saat di-scroll ke bawah
+        gsap.set(scrollEls, { x: 0, y: 0, scale: 1, opacity: 1 });
+        const scrollTween = gsap.to(scrollEls, {
+          x: (index) => getOffsetToTitle(anchorEls[index]).x,
+          y: (index) => getOffsetToTitle(anchorEls[index]).y,
+          scale: 0.55,
+          opacity: 0,
+          ease: 'power1.inOut',
+          scrollTrigger: {
+            trigger: heroEl,
+            start: 'top top',
+            end: 'bottom 25%',
+            scrub: 0.8,
+            invalidateOnRefresh: true,
+          },
+        });
+
+        return () => {
+          introTween.kill();
+          scrollTween.scrollTrigger?.kill();
+          scrollTween.kill();
+        };
+      });
+    }, heroSectionRef);
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!isDisposed) {
+          ScrollTrigger.refresh();
+        }
+      });
+    }
+
+    return () => {
+      isDisposed = true;
+      mm?.revert();
+      ctx.revert();
+    };
+  }, []);
 
   const handleScrollToHowItWorks = (event) => {
     if (typeof onNavigateAnchor === 'function') {
@@ -46,17 +163,29 @@ export function LandingHero({ onStartDemo, isEnteringDemo = false, onNavigateAnc
 
   return (
     <section
+      ref={heroSectionRef}
       id="top"
-      className="landing-hero-atmosphere relative overflow-x-clip pt-16 pb-20 sm:pt-24 sm:pb-24 lg:pt-24 lg:pb-28"
+      className="relative isolate overflow-x-clip pt-16 pb-20 sm:pt-24 sm:pb-24 lg:pt-24 lg:pb-28"
     >
-      <div className="relative mx-auto flex max-w-[1360px] items-center justify-center px-4 sm:px-6 xl:min-h-[520px]">
-        {/* 4 Kartu Mini Melayang di Sisi Kiri & Kanan (Desktop >= 1280px) */}
-        <HeroFloatingCards />
+      {/* Latar gradasi oranye Hero (z-0) */}
+      <div
+        aria-hidden="true"
+        className="landing-hero-atmosphere pointer-events-none absolute inset-0 z-0"
+      />
 
-        {/* Konten Editorial Terpusat */}
-        <div className="relative z-10 mx-auto w-full max-w-3xl text-center xl:max-w-[680px] 2xl:max-w-3xl">
+      <div className="relative mx-auto flex max-w-[1360px] items-center justify-center px-4 sm:px-6 xl:min-h-[520px]">
+        {/* 4 Kartu Mini Melayang di Sisi Kiri & Kanan (Desktop >= 1280px, z-10) */}
+        <HeroFloatingCards
+          anchorRefs={anchorRefs}
+          scrollWrapperRefs={scrollWrapperRefs}
+          introWrapperRefs={introWrapperRefs}
+        />
+
+        {/* Konten Editorial Terpusat (z-20) */}
+        <div className="relative z-20 mx-auto w-full max-w-3xl text-center xl:max-w-[680px] 2xl:max-w-3xl">
           <SplitWords
             as="h1"
+            ref={titleRef}
             data-hero-title
             className="mx-auto max-w-[630px] font-heading text-4xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] [text-wrap:balance] dark:text-[#F5F4F0] sm:text-5xl lg:text-[62px]"
           >
