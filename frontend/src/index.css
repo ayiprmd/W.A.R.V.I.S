@@ -890,6 +890,104 @@
   animation: typewriter-cursor-blink 1.05s ease-in-out infinite;
 }
 
+/* == 5c. Motion Bubble untuk Tombol & Transisi Mode Gelap / Terang (ThemeToggle) == */
+@keyframes theme-bubble-expand {
+  from {
+    clip-path: circle(0px at var(--theme-bubble-x, 50%) var(--theme-bubble-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--theme-bubble-r, 150vmax) at var(--theme-bubble-x, 50%) var(--theme-bubble-y, 50%));
+  }
+}
+
+@keyframes theme-bubble-shrink {
+  from {
+    clip-path: circle(var(--theme-bubble-r, 150vmax) at var(--theme-bubble-x, 50%) var(--theme-bubble-y, 50%));
+  }
+  to {
+    clip-path: circle(0px at var(--theme-bubble-x, 50%) var(--theme-bubble-y, 50%));
+  }
+}
+
+html.theme-bubble-transition::view-transition-group(root),
+html.theme-bubble-transition::view-transition-old(root),
+html.theme-bubble-transition::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Terang -> Gelap: bubble gelap mengembang mulus dari pusat tombol ke seluruh layar */
+html.theme-bubble-transition:not(.theme-bubble-reverse)::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.theme-bubble-transition:not(.theme-bubble-reverse)::view-transition-new(root) {
+  z-index: 9999;
+  animation: theme-bubble-expand 680ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+/* Gelap -> Terang (reverse): lapisan gelap menyusut kembali ke pusat tombol tanpa kedip hitam di akhir */
+html.theme-bubble-transition.theme-bubble-reverse::view-transition-old(root) {
+  z-index: 9999;
+  animation: theme-bubble-shrink 680ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+html.theme-bubble-transition.theme-bubble-reverse::view-transition-new(root) {
+  z-index: 1;
+}
+
+@keyframes theme-bubble-pop {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(0.84);
+  }
+  68% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes theme-bubble-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+@keyframes theme-bubble-ring-reverse {
+  0% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+  25% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+
+.animate-theme-bubble-pop {
+  animation: theme-bubble-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.animate-theme-bubble-ring {
+  animation: theme-bubble-ring 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-theme-bubble-ring-reverse {
+  animation: theme-bubble-ring-reverse 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* == 6. Animasi Ringan Maskot Bebek W.A.R.V.I.S (JarvisMascot) == */
 @keyframes mascot-float {
   0%,
@@ -1055,7 +1153,10 @@
   .animate-auth-field-1,
   .animate-auth-field-2,
   .animate-auth-field-3,
-  .animate-typewriter-cursor {
+  .animate-typewriter-cursor,
+  .animate-theme-bubble-pop,
+  .animate-theme-bubble-ring,
+  .animate-theme-bubble-ring-reverse {
     animation: none !important;
     transition: none !important;
   }

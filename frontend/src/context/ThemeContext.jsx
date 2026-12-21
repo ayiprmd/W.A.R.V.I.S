@@ -1,6 +1,9 @@
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 
 const THEME_STORAGE_KEY = 'notara-theme';
+const THEME_BUBBLE_CLASS = 'theme-bubble-transition';
+const THEME_BUBBLE_REVERSE_CLASS = 'theme-bubble-reverse';
 
 const ThemeContext = React.createContext({
   theme: 'light',
@@ -34,8 +37,11 @@ function applyThemeToDocument(theme) {
 
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = React.useState(readStoredTheme);
+  const themeRef = React.useRef(theme);
+  const transitionIdRef = React.useRef(0);
 
   React.useLayoutEffect(() => {
+    themeRef.current = theme;
     applyThemeToDocument(theme);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
@@ -62,8 +68,69 @@ export function ThemeProvider({ children }) {
     });
   }, []);
 
-  const toggleTheme = React.useCallback(() => {
-    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const toggleTheme = React.useCallback((origin) => {
+    const switchTheme = () => {
+      setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    };
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const canAnimateBubble =
+      origin &&
+      typeof origin.x === 'number' &&
+      typeof origin.y === 'number' &&
+      typeof document !== 'undefined' &&
+      typeof document.startViewTransition === 'function' &&
+      !prefersReducedMotion;
+
+    if (!canAnimateBubble) {
+      switchTheme();
+      return;
+    }
+
+    const isReversingToLight = themeRef.current === 'dark';
+    const { x, y } = origin;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+
+    const root = document.documentElement;
+    const currentId = transitionIdRef.current + 1;
+    transitionIdRef.current = currentId;
+
+    root.style.setProperty('--theme-bubble-x', `${x}px`);
+    root.style.setProperty('--theme-bubble-y', `${y}px`);
+    root.style.setProperty('--theme-bubble-r', `${Math.ceil(endRadius)}px`);
+    root.classList.add(THEME_BUBBLE_CLASS);
+    root.classList.toggle(THEME_BUBBLE_REVERSE_CLASS, isReversingToLight);
+
+    const clearBubbleClasses = () => {
+      if (transitionIdRef.current === currentId) {
+        root.classList.remove(THEME_BUBBLE_CLASS, THEME_BUBBLE_REVERSE_CLASS);
+        root.style.removeProperty('--theme-bubble-x');
+        root.style.removeProperty('--theme-bubble-y');
+        root.style.removeProperty('--theme-bubble-r');
+      }
+    };
+
+    let transition;
+    try {
+      transition = document.startViewTransition(() => {
+        flushSync(() => {
+          switchTheme();
+        });
+      });
+    } catch {
+      clearBubbleClasses();
+      switchTheme();
+      return;
+    }
+
+    transition.finished.catch(() => {}).finally(clearBubbleClasses);
   }, []);
 
   const value = React.useMemo(

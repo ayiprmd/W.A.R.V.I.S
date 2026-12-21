@@ -8,7 +8,8 @@ gsap.registerPlugin(ScrollTrigger);
 const PATH_LENGTH = 300;
 
 /**
- * Komponen garis bawah SVG oranye bergaya editorial tanpa kotak latar belakang.
+ * Komponen garis bawah SVG bergaya editorial (hitam Matte Charcoal di Light Mode,
+ * oranye Signal Orange di Dark Mode) tanpa kotak latar belakang.
  * Animasi stroke-dashoffset (kiri ke kanan) terpicu otomatis saat awal masuk viewport
  * maupun setiap kali elemen masuk kembali saat scroll (onEnter & onEnterBack), serta
  * tampil penuh secara statis bila prefers-reduced-motion aktif.
@@ -169,23 +170,21 @@ export function RoughUnderline({
           d="M 3 10.5 Q 58 4.2, 114 8.2 T 217 6.5"
           pathLength={PATH_LENGTH}
           style={{ '--rough-len': PATH_LENGTH }}
-          stroke="#F55814"
           strokeWidth="3.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="rough-stroke-1"
+          className="rough-stroke-1 stroke-[#202022] dark:stroke-[#F55814]"
         />
         <path
           ref={stroke2Ref}
           d="M 8 15.8 Q 66 11.4, 128 14.4 T 212 12.6"
           pathLength={PATH_LENGTH}
           style={{ '--rough-len': PATH_LENGTH }}
-          stroke="#F55814"
           strokeOpacity="0.72"
           strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="rough-stroke-2"
+          className="rough-stroke-2 stroke-[#202022] dark:stroke-[#F55814]"
         />
       </svg>
     </span>

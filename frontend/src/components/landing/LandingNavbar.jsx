@@ -12,9 +12,49 @@ const NAV_LINKS = [
   { href: '#faq', label: 'FAQ' },
 ];
 
+const DARK_GRADIENT_PILL_CLASS =
+  'border border-[#3D3D43]/90 bg-gradient-to-b from-[#45454C] via-[#28282C] to-[#151517] shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_4px_12px_rgba(20,20,22,0.22)] dark:border-[#52525A]/85 dark:from-[#4C4C54] dark:via-[#2C2C31] dark:to-[#18181B] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_14px_rgba(0,0,0,0.48)]';
+
 export function LandingNavbar({ onNavigateAnchor }) {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  const [activeNavHref, setActiveNavHref] = React.useState(null);
+  const [hoverIndicator, setHoverIndicator] = React.useState({
+    left: 0,
+    width: 0,
+    visible: false,
+    glide: false,
+  });
   const menuButtonRef = React.useRef(null);
+  const navLinksRef = React.useRef(null);
+  const indicatorVisibleRef = React.useRef(false);
+
+  const showHoverIndicator = React.useCallback((href, targetEl) => {
+    if (!targetEl) return;
+    const shouldGlide = indicatorVisibleRef.current;
+    indicatorVisibleRef.current = true;
+    setActiveNavHref(href);
+    setHoverIndicator({
+      left: targetEl.offsetLeft,
+      width: targetEl.offsetWidth,
+      visible: true,
+      glide: shouldGlide,
+    });
+  }, []);
+
+  const hideHoverIndicator = React.useCallback(() => {
+    indicatorVisibleRef.current = false;
+    setActiveNavHref(null);
+    setHoverIndicator((prev) => (prev.visible ? { ...prev, visible: false, glide: false } : prev));
+  }, []);
+
+  const handleNavBlur = React.useCallback(
+    (event) => {
+      if (!navLinksRef.current?.contains(event.relatedTarget)) {
+        hideHoverIndicator();
+      }
+    },
+    [hideHoverIndicator],
+  );
 
   React.useEffect(() => {
     if (!isMenuOpen || typeof window === 'undefined') return undefined;
@@ -91,24 +131,55 @@ export function LandingNavbar({ onNavigateAnchor }) {
               </span>
             </a>
 
-            <div className="hidden items-center gap-1.5 md:flex lg:gap-2">
-              {NAV_LINKS.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  onClick={(event) => handleAnchorClick(event, link.href)}
-                  className="rounded-full px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0]/80 dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
-                >
-                  {link.label}
-                </a>
-              ))}
+            <div
+              ref={navLinksRef}
+              onMouseLeave={hideHoverIndicator}
+              onBlur={handleNavBlur}
+              className="relative hidden items-center gap-1 md:flex lg:gap-1.5"
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  transform: `translate3d(${hoverIndicator.left}px, 0, 0)`,
+                  width: `${hoverIndicator.width}px`,
+                }}
+                className={cn(
+                  'pointer-events-none absolute top-0 bottom-0 left-0 rounded-full will-change-[transform,width,opacity] motion-reduce:transition-none',
+                  DARK_GRADIENT_PILL_CLASS,
+                  hoverIndicator.glide
+                    ? 'transition-[transform,width,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : 'transition-opacity duration-150 ease-out',
+                  hoverIndicator.visible ? 'opacity-100' : 'opacity-0',
+                )}
+              />
+
+              {NAV_LINKS.map((link) => {
+                const isHovered = activeNavHref === link.href;
+                return (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    onMouseEnter={(event) => showHoverIndicator(link.href, event.currentTarget)}
+                    onFocus={(event) => showHoverIndicator(link.href, event.currentTarget)}
+                    onClick={(event) => handleAnchorClick(event, link.href)}
+                    className={cn(
+                      'relative z-10 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:focus-visible:ring-[#F5F4F0]',
+                      isHovered
+                        ? 'text-[#FFFFFF]'
+                        : 'text-[#202022]/80 dark:text-[#F5F4F0]/80',
+                    )}
+                  >
+                    {link.label}
+                  </a>
+                );
+              })}
             </div>
 
             <div className="hidden shrink-0 items-center gap-1.5 md:flex sm:gap-2">
               <ThemeToggle size="md" />
               <Link
                 to="/login"
-                className="inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0]/80 dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
+                className="inline-flex min-h-10 items-center rounded-full border border-transparent px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-[color,background,border-color,box-shadow] duration-200 hover:border-[#3D3D43]/90 hover:bg-gradient-to-b hover:from-[#45454C] hover:via-[#28282C] hover:to-[#151517] hover:text-[#FFFFFF] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_4px_12px_rgba(20,20,22,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0]/80 dark:hover:border-[#52525A]/85 dark:hover:from-[#4C4C54] dark:hover:via-[#2C2C31] dark:hover:to-[#18181B] dark:hover:text-[#FFFFFF] dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_14px_rgba(0,0,0,0.48)] dark:focus-visible:ring-[#F5F4F0]"
               >
                 Masuk
               </Link>
@@ -167,7 +238,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
                   key={link.href}
                   href={link.href}
                   onClick={(event) => handleAnchorClick(event, link.href, { offset: -92 })}
-                  className="flex min-h-[44px] items-center rounded-xl px-3.5 py-2 text-sm font-medium text-[#202022] transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] active:bg-[#202022] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0] dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:active:bg-[#F5F4F0] dark:active:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
+                  className="flex min-h-[44px] items-center rounded-xl border border-transparent px-3.5 py-2 text-sm font-medium text-[#202022] transition-[color,background,border-color,box-shadow] duration-200 hover:border-[#3D3D43]/90 hover:bg-gradient-to-b hover:from-[#45454C] hover:via-[#28282C] hover:to-[#151517] hover:text-[#FFFFFF] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] active:bg-gradient-to-b active:from-[#3A3A40] active:to-[#151517] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0] dark:hover:border-[#52525A]/85 dark:hover:from-[#4C4C54] dark:hover:via-[#2C2C31] dark:hover:to-[#18181B] dark:hover:text-[#FFFFFF] dark:active:from-[#4C4C54] dark:active:to-[#18181B] dark:focus-visible:ring-[#F5F4F0]"
                 >
                   {link.label}
                 </a>

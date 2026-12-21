@@ -189,11 +189,7 @@ export function LandingHero({ onStartDemo, isEnteringDemo = false, onNavigateAnc
             data-hero-title
             className="mx-auto max-w-[630px] font-heading text-4xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] [text-wrap:balance] dark:text-[#F5F4F0] sm:text-5xl lg:text-[62px]"
           >
-            Catat penjualan &amp; cek stok, cukup{' '}
-            <span className="font-editorial text-[1.07em] font-normal italic tracking-normal text-[#202022] dark:text-[#F5F4F0]">
-              ngomong
-            </span>{' '}
-            ke{' '}
+            Catat penjualan &amp; cek stok, cukup ngomong ke{' '}
             <RoughUnderline
               initialDelay={0.58}
               className="font-editorial text-[1.07em] font-normal italic tracking-normal text-[#F55814]"

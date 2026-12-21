@@ -370,11 +370,11 @@ export function LandingPage() {
             </div>
 
             <div data-reveal-group className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
-              {/* Kartu 1: Hero Gelap Matte Charcoal */}
+              {/* Kartu 1: Hero Gelap 3D Charcoal-Gray Gradient */}
               <div
                 data-reveal-item
                 className={cn(
-                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#202022] bg-[#202022] p-6 text-white dark:border-[#3A3A40] dark:bg-[#242428]',
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#424248]/90 bg-gradient-to-br from-[#43434A] via-[#26262A] to-[#141416] p-6 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_14px_32px_rgba(20,20,22,0.18)] dark:border-[#4D4D55]/85 dark:from-[#404047] dark:via-[#25252A] dark:to-[#151517] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_14px_34px_rgba(0,0,0,0.48)]',
                   DARK_CARD_HOVER_CLASS,
                 )}
               >
