@@ -417,39 +417,11 @@
     linear-gradient(180deg, rgba(255, 241, 235, 0.45) 0%, #FFFFFF 68%, #FFFFFF 100%);
 }
 
-@keyframes rough-stroke-draw {
-  from {
-    stroke-dashoffset: var(--rough-len, 300);
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes rough-highlight-wipe {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-.rough-stroke-1 {
-  stroke-dasharray: var(--rough-len, 300);
-  stroke-dashoffset: var(--rough-len, 300);
-  animation: rough-stroke-draw 680ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
-}
-
+/* Baseline untuk RoughUnderline (animasi stroke-dashoffset dikontrol GSAP ScrollTrigger) */
+.rough-stroke-1,
 .rough-stroke-2 {
   stroke-dasharray: var(--rough-len, 300);
   stroke-dashoffset: var(--rough-len, 300);
-  animation: rough-stroke-draw 620ms cubic-bezier(0.22, 1, 0.36, 1) 340ms forwards;
-}
-
-.rough-highlight-bar {
-  transform-origin: left center;
-  animation: rough-highlight-wipe 680ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
 }
 
 /* Lapisan background Kartu Komando Jarvis di Beranda (gradasi oranye lembut + dot grid) */
@@ -813,7 +785,6 @@
   .animate-speed-dial-backdrop-out,
   .rough-stroke-1,
   .rough-stroke-2,
-  .rough-highlight-bar,
   .nav-fluid-indicator,
   .mascot-float,
   .mascot-float-happy,
@@ -840,9 +811,5 @@
   .rough-stroke-1,
   .rough-stroke-2 {
     stroke-dashoffset: 0 !important;
-  }
-
-  .rough-highlight-bar {
-    transform: scaleX(1) !important;
   }
 }

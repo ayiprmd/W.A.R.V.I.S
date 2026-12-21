@@ -58,7 +58,7 @@ export function SplitWords({
         <span
           key={`el-${childIndex}`}
           aria-hidden="true"
-          className="inline-block overflow-hidden align-bottom px-[0.16em] -mx-[0.16em] pt-[0.06em] -mt-[0.06em] pb-[0.18em] -mb-[0.18em]"
+          className="inline-block overflow-hidden align-bottom px-[0.08em] -mx-[0.08em] pt-[0.06em] -mt-[0.06em] pb-[max(0.22em,12px)] -mb-[max(0.22em,12px)]"
         >
           <span className={cn('reveal-word inline-block will-change-transform', wordClassName)}>
             {child}

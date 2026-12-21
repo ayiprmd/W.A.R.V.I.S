@@ -1,9 +1,30 @@
 import * as React from 'react';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { HeroFloatingCards } from '@/components/landing/HeroFloatingCards';
+import { RoughUnderline } from '@/components/landing/RoughUnderline';
 import { SplitWords } from '@/components/landing/SplitWords';
+import { useTypewriter } from '@/hooks/useTypewriter';
+
+const HERO_VOICE_EXAMPLES = [
+  '"Catat Aqua 600ml laku 5"',
+  '"Bu Siti kasbon 25 ribu"',
+  '"Cek stok Indomie yang menipis"',
+  '"Berapa omzet hari ini?"',
+  '"Catat restock minyak 1 dus"',
+];
 
 export function LandingHero({ onStartDemo, isEnteringDemo = false, onNavigateAnchor }) {
+  const {
+    displayText: voicePreviewText,
+    fullText: voiceFullExample,
+    prefersReducedMotion: isReducedMotion,
+  } = useTypewriter(HERO_VOICE_EXAMPLES, {
+    typeSpeed: 48,
+    deleteSpeed: 28,
+    holdDuration: 1800,
+    nextPhraseDelay: 260,
+  });
+
   const handleScrollToHowItWorks = (event) => {
     if (typeof onNavigateAnchor === 'function') {
       event.preventDefault();
@@ -40,13 +61,16 @@ export function LandingHero({ onStartDemo, isEnteringDemo = false, onNavigateAnc
             className="mx-auto max-w-[630px] font-heading text-4xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] [text-wrap:balance] sm:text-5xl lg:text-[62px]"
           >
             Catat penjualan &amp; cek stok, cukup{' '}
-            <span className="font-editorial text-[1.07em] font-normal italic tracking-normal text-[#202022] underline decoration-[#F55814]/40 decoration-[2px] underline-offset-[0.14em]">
+            <span className="font-editorial text-[1.07em] font-normal italic tracking-normal text-[#202022]">
               ngomong
             </span>{' '}
             ke{' '}
-            <span className="font-editorial text-[1.07em] font-normal italic tracking-normal text-[#F55814]">
+            <RoughUnderline
+              initialDelay={0.58}
+              className="font-editorial text-[1.07em] font-normal italic tracking-normal text-[#F55814]"
+            >
               Notara.
-            </span>
+            </RoughUnderline>
           </SplitWords>
 
           <p
@@ -57,23 +81,33 @@ export function LandingHero({ onStartDemo, isEnteringDemo = false, onNavigateAnc
             mengetik, catatan langsung tersusun otomatis.
           </p>
 
-          {/* Action Bar Tengah (Interactive Pill Bar) */}
+          {/* Action Bar Tengah: Display Pil Non-Interaktif + Tombol Coba Demo */}
           <div data-hero-reveal className="mt-8 flex flex-col items-center">
-            <div className="group mx-auto flex w-full max-w-md items-center justify-between gap-2 rounded-full border border-[#E5E2DC] bg-[#FFFFFF] p-1.5 pl-5 shadow-[0_8px_28px_rgba(32,32,34,0.06)] transition-[border-color,box-shadow] duration-200 hover:border-[#D5D0C7] hover:shadow-[0_12px_32px_rgba(32,32,34,0.09)]">
-              <button
-                type="button"
-                onClick={onStartDemo}
-                disabled={isEnteringDemo}
-                className="min-w-0 flex-1 truncate rounded-full py-2 text-left text-sm text-[#66645E] transition-colors duration-150 hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] disabled:pointer-events-none disabled:opacity-70"
+            <div
+              data-hero-pill-bar
+              className="mx-auto flex w-full max-w-md cursor-default select-none items-center justify-between gap-2 rounded-full border border-[#E5E2DC] bg-[#FFFFFF] p-1.5 pl-4 shadow-[0_8px_28px_rgba(32,32,34,0.06)] sm:pl-5"
+            >
+              <div
+                data-hero-pill-display
+                className="flex min-h-[1.5rem] min-w-0 flex-1 cursor-default select-none items-center overflow-hidden whitespace-nowrap text-left text-[13px] text-[#66645E] sm:text-sm"
               >
-                &ldquo;Catat Aqua 600ml laku 5...&rdquo;
-              </button>
+                <span className="sr-only">{voiceFullExample}</span>
+                <span
+                  aria-hidden="true"
+                  className="inline-flex max-w-full items-center overflow-hidden whitespace-nowrap"
+                >
+                  <span className="truncate">{voicePreviewText}</span>
+                  {!isReducedMotion ? (
+                    <span className="animate-typewriter-cursor ml-0.5 inline-block h-[1em] w-[2px] shrink-0 rounded-full bg-[#F55814] align-middle" />
+                  ) : null}
+                </span>
+              </div>
 
               <button
                 type="button"
                 onClick={onStartDemo}
                 disabled={isEnteringDemo}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#F55814] px-5 py-2.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#202022] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-70"
+                className="group inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#F55814] px-4 py-2.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#202022] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-70 sm:px-5"
               >
                 <span>{isEnteringDemo ? 'Menyiapkan...' : 'Coba Demo'}</span>
                 <ArrowRight

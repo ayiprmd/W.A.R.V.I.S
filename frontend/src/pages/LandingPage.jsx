@@ -368,10 +368,7 @@ export function LandingPage() {
                 className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] sm:text-4xl"
               >
                 Semua catatan warung beres dalam{' '}
-                <RoughUnderline
-                  variant="highlight"
-                  className="font-editorial text-[1.08em] font-normal italic tracking-normal text-[#202022]"
-                >
+                <RoughUnderline className="font-editorial text-[1.08em] font-normal italic tracking-normal text-[#202022]">
                   satu suara
                 </RoughUnderline>
               </SplitWords>
