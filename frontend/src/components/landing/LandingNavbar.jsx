@@ -12,8 +12,7 @@ const NAV_LINKS = [
   { href: '#faq', label: 'FAQ' },
 ];
 
-const DARK_GRADIENT_PILL_CLASS =
-  'border border-[#3D3D43]/90 bg-gradient-to-b from-[#45454C] via-[#28282C] to-[#151517] shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_4px_12px_rgba(20,20,22,0.22)] dark:border-[#52525A]/85 dark:from-[#4C4C54] dark:via-[#2C2C31] dark:to-[#18181B] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_14px_rgba(0,0,0,0.48)]';
+const FLAT_PILL_INDICATOR_CLASS = 'bg-[#202022] dark:bg-[#F5F4F0]';
 
 export function LandingNavbar({ onNavigateAnchor }) {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
@@ -145,7 +144,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
                 }}
                 className={cn(
                   'pointer-events-none absolute top-0 bottom-0 left-0 rounded-full will-change-[transform,width,opacity] motion-reduce:transition-none',
-                  DARK_GRADIENT_PILL_CLASS,
+                  FLAT_PILL_INDICATOR_CLASS,
                   hoverIndicator.glide
                     ? 'transition-[transform,width,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]'
                     : 'transition-opacity duration-150 ease-out',
@@ -165,7 +164,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
                     className={cn(
                       'relative z-10 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:focus-visible:ring-[#F5F4F0]',
                       isHovered
-                        ? 'text-[#FFFFFF]'
+                        ? 'text-[#FFFFFF] dark:text-[#141415]'
                         : 'text-[#202022]/80 dark:text-[#F5F4F0]/80',
                     )}
                   >
@@ -179,7 +178,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
               <ThemeToggle size="md" />
               <Link
                 to="/login"
-                className="inline-flex min-h-10 items-center rounded-full border border-transparent px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-[color,background,border-color,box-shadow] duration-200 hover:border-[#3D3D43]/90 hover:bg-gradient-to-b hover:from-[#45454C] hover:via-[#28282C] hover:to-[#151517] hover:text-[#FFFFFF] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_4px_12px_rgba(20,20,22,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0]/80 dark:hover:border-[#52525A]/85 dark:hover:from-[#4C4C54] dark:hover:via-[#2C2C31] dark:hover:to-[#18181B] dark:hover:text-[#FFFFFF] dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_14px_rgba(0,0,0,0.48)] dark:focus-visible:ring-[#F5F4F0]"
+                className="inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0]/80 dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
               >
                 Masuk
               </Link>
@@ -238,7 +237,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
                   key={link.href}
                   href={link.href}
                   onClick={(event) => handleAnchorClick(event, link.href, { offset: -92 })}
-                  className="flex min-h-[44px] items-center rounded-xl border border-transparent px-3.5 py-2 text-sm font-medium text-[#202022] transition-[color,background,border-color,box-shadow] duration-200 hover:border-[#3D3D43]/90 hover:bg-gradient-to-b hover:from-[#45454C] hover:via-[#28282C] hover:to-[#151517] hover:text-[#FFFFFF] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] active:bg-gradient-to-b active:from-[#3A3A40] active:to-[#151517] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0] dark:hover:border-[#52525A]/85 dark:hover:from-[#4C4C54] dark:hover:via-[#2C2C31] dark:hover:to-[#18181B] dark:hover:text-[#FFFFFF] dark:active:from-[#4C4C54] dark:active:to-[#18181B] dark:focus-visible:ring-[#F5F4F0]"
+                  className="flex min-h-[44px] items-center rounded-xl px-3.5 py-2 text-sm font-medium text-[#202022] transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] active:bg-[#202022] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0] dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:active:bg-[#F5F4F0] dark:active:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
                 >
                   {link.label}
                 </a>
