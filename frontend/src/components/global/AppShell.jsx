@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/sheet';
 import { JarvisMicButton } from '@/components/global/JarvisMicButton';
 import { JarvisVoiceDrawer } from '@/components/global/JarvisVoiceDrawer';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { cn, formatRupiah } from '@/lib/utils';
 
 const ALL_NAV_ITEMS = [
@@ -308,9 +309,11 @@ function MobileFloatingPillNav({
   const renderSlotClass = (isActive) =>
     cn(
       'relative z-10 flex h-[50px] min-h-12 w-full touch-manipulation flex-col items-center justify-center gap-0.5 rounded-full px-1',
-      'transition-colors duration-200 active:bg-[#FFF1EB]/75',
+      'transition-colors duration-200 active:bg-[#FFF1EB]/75 dark:active:bg-[#F55814]/15',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-      isActive ? 'text-brand-hover' : 'text-muted-foreground hover:text-foreground',
+      isActive
+        ? 'text-brand-hover dark:text-[#FF8A54]'
+        : 'text-muted-foreground hover:text-foreground',
     );
 
   const isMoreMenuOpen = moreMenuPhase === 'open';
@@ -325,7 +328,7 @@ function MobileFloatingPillNav({
           aria-hidden="true"
           onClick={() => onCloseMore()}
           className={cn(
-            'fixed inset-0 z-30 bg-[#202022]/18 backdrop-blur-[2px] md:hidden',
+            'fixed inset-0 z-30 bg-[#202022]/18 backdrop-blur-[2px] dark:bg-black/50 md:hidden',
             isMoreMenuClosing
               ? 'pointer-events-none animate-speed-dial-backdrop-out'
               : 'animate-speed-dial-backdrop-in',
@@ -381,10 +384,10 @@ function MobileFloatingPillNav({
                   {/* Label Pil (Kiri) */}
                   <span
                     className={cn(
-                      'whitespace-nowrap rounded-full border border-[#E5E2DC] bg-[#FFFFFF]/95 px-3 py-1 text-xs shadow-[0_4px_12px_rgba(32,32,34,0.08)] transition-colors duration-150',
+                      'whitespace-nowrap rounded-full border border-border bg-card/95 px-3 py-1 text-xs shadow-[0_4px_12px_rgba(32,32,34,0.08)] transition-colors duration-150 dark:shadow-[0_4px_14px_rgba(0,0,0,0.4)]',
                       isActive
-                        ? 'font-semibold text-[#D9480A]'
-                        : 'font-medium text-[#202022] group-hover:bg-[#FBFAF6]',
+                        ? 'font-semibold text-[#D9480A] dark:text-[#FF8A54]'
+                        : 'font-medium text-foreground group-hover:bg-muted',
                     )}
                   >
                     {item.label}
@@ -393,17 +396,17 @@ function MobileFloatingPillNav({
                   {/* Tombol Lingkaran (Kanan) */}
                   <span
                     className={cn(
-                      'relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border shadow-[0_8px_20px_rgba(32,32,34,0.12)] transition-transform duration-150 group-active:scale-95',
+                      'relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border shadow-[0_8px_20px_rgba(32,32,34,0.12)] transition-transform duration-150 group-active:scale-95 dark:shadow-[0_8px_20px_rgba(0,0,0,0.45)]',
                       isActive
-                        ? 'border-[#F55814]/40 bg-[#FFF1EB] text-[#F55814]'
-                        : 'border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] group-hover:bg-[#FBFAF6]',
+                        ? 'border-[#F55814]/40 bg-brand-soft text-[#F55814] dark:text-[#FF7338]'
+                        : 'border-border bg-card text-foreground group-hover:bg-muted',
                     )}
                   >
                     <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                     {badgeCount > 0 ? (
                       <span
                         aria-hidden="true"
-                        className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-caption leading-none font-semibold text-white ring-2 ring-[#FFFFFF] tabular-nums"
+                        className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-caption leading-none font-semibold text-white ring-2 ring-card tabular-nums"
                       >
                         {badgeCount > 99 ? '99+' : badgeCount}
                       </span>
@@ -425,9 +428,8 @@ function MobileFloatingPillNav({
         >
           <path
             d={outerNotchPath}
-            fill="rgba(255, 255, 255, 0.96)"
-            stroke="#E5E2DC"
             strokeWidth="1"
+            className="fill-[#FFFFFF]/95 stroke-[#E5E2DC] dark:fill-[#1C1C1E]/95 dark:stroke-[#2E2E32]"
           />
         </svg>
 
@@ -442,7 +444,7 @@ function MobileFloatingPillNav({
         >
           <div
             ref={indicatorRef}
-            className="nav-fluid-indicator absolute top-[7px] bottom-[7px] left-0 rounded-full border border-[#F55814]/15 bg-[#FFE2D2]/75 opacity-0"
+            className="nav-fluid-indicator absolute top-[7px] bottom-[7px] left-0 rounded-full border border-[#F55814]/15 bg-[#FFE2D2]/75 opacity-0 dark:border-[#F55814]/30 dark:bg-[#F55814]/20"
           />
         </div>
 
@@ -459,14 +461,16 @@ function MobileFloatingPillNav({
             <House
               className={cn(
                 'h-[22px] w-[22px] shrink-0 transition-colors duration-200',
-                activeSlot === 'home' && 'text-brand',
+                activeSlot === 'home' && 'text-brand dark:text-[#FF7338]',
               )}
               aria-hidden="true"
             />
             <span
               className={cn(
                 'max-w-full truncate font-sans text-[10px] leading-3 transition-colors duration-200',
-                activeSlot === 'home' ? 'font-semibold text-brand-hover' : 'font-medium',
+                activeSlot === 'home'
+                  ? 'font-semibold text-brand-hover dark:text-[#FF8A54]'
+                  : 'font-medium',
               )}
             >
               Beranda
@@ -484,7 +488,7 @@ function MobileFloatingPillNav({
               <ReceiptText
                 className={cn(
                   'h-[22px] w-[22px] shrink-0 transition-colors duration-200',
-                  activeSlot === 'transactions' && 'text-brand',
+                  activeSlot === 'transactions' && 'text-brand dark:text-[#FF7338]',
                 )}
                 aria-hidden="true"
               />
@@ -493,7 +497,9 @@ function MobileFloatingPillNav({
                   aria-label="Ada kasbon lewat jatuh tempo"
                   className={cn(
                     'absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-destructive ring-2',
-                    activeSlot === 'transactions' ? 'ring-[#FFE9DD]' : 'ring-card',
+                    activeSlot === 'transactions'
+                      ? 'ring-[#FFE9DD] dark:ring-[#2A1D18]'
+                      : 'ring-card',
                   )}
                 />
               ) : null}
@@ -501,7 +507,9 @@ function MobileFloatingPillNav({
             <span
               className={cn(
                 'max-w-full truncate font-sans text-[10px] leading-3 transition-colors duration-200',
-                activeSlot === 'transactions' ? 'font-semibold text-brand-hover' : 'font-medium',
+                activeSlot === 'transactions'
+                  ? 'font-semibold text-brand-hover dark:text-[#FF8A54]'
+                  : 'font-medium',
               )}
             >
               Transaksi
@@ -532,14 +540,16 @@ function MobileFloatingPillNav({
             <Package
               className={cn(
                 'h-[22px] w-[22px] shrink-0 transition-colors duration-200',
-                activeSlot === 'products' && 'text-brand',
+                activeSlot === 'products' && 'text-brand dark:text-[#FF7338]',
               )}
               aria-hidden="true"
             />
             <span
               className={cn(
                 'max-w-full truncate font-sans text-[10px] leading-3 transition-colors duration-200',
-                activeSlot === 'products' ? 'font-semibold text-brand-hover' : 'font-medium',
+                activeSlot === 'products'
+                  ? 'font-semibold text-brand-hover dark:text-[#FF8A54]'
+                  : 'font-medium',
               )}
             >
               Produk
@@ -561,14 +571,14 @@ function MobileFloatingPillNav({
               <LayoutGrid
                 className={cn(
                   'h-[22px] w-[22px] shrink-0 transition-[opacity,transform,color] duration-200 motion-reduce:transition-none',
-                  activeSlot === 'more' && 'text-brand',
+                  activeSlot === 'more' && 'text-brand dark:text-[#FF7338]',
                   isMoreMenuOpen ? 'scale-75 rotate-45 opacity-0' : 'scale-100 rotate-0 opacity-100',
                 )}
                 aria-hidden="true"
               />
               <X
                 className={cn(
-                  'absolute h-[22px] w-[22px] shrink-0 text-brand transition-[opacity,transform] duration-200 motion-reduce:transition-none',
+                  'absolute h-[22px] w-[22px] shrink-0 text-brand transition-[opacity,transform] duration-200 motion-reduce:transition-none dark:text-[#FF7338]',
                   isMoreMenuOpen ? 'scale-100 rotate-0 opacity-100' : 'scale-75 -rotate-45 opacity-0',
                 )}
                 aria-hidden="true"
@@ -578,7 +588,9 @@ function MobileFloatingPillNav({
                   aria-label={`${restockAlertCount} peringatan restock aktif`}
                   className={cn(
                     'absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-destructive ring-2',
-                    activeSlot === 'more' ? 'ring-[#FFE9DD]' : 'ring-card',
+                    activeSlot === 'more'
+                      ? 'ring-[#FFE9DD] dark:ring-[#2A1D18]'
+                      : 'ring-card',
                   )}
                 />
               ) : null}
@@ -586,7 +598,9 @@ function MobileFloatingPillNav({
             <span
               className={cn(
                 'max-w-full truncate font-sans text-[10px] leading-3 transition-colors duration-200',
-                activeSlot === 'more' ? 'font-semibold text-brand-hover' : 'font-medium',
+                activeSlot === 'more'
+                  ? 'font-semibold text-brand-hover dark:text-[#FF8A54]'
+                  : 'font-medium',
               )}
             >
               Lainnya
@@ -864,7 +878,7 @@ export function AppShell({ children }) {
                       <Icon
                         className={cn(
                           'h-5 w-5 shrink-0',
-                          isActive ? 'text-brand' : 'text-muted-foreground',
+                          isActive ? 'text-brand dark:text-[#FF7338]' : 'text-muted-foreground',
                         )}
                         aria-hidden="true"
                       />
@@ -884,6 +898,10 @@ export function AppShell({ children }) {
             );
           })}
         </nav>
+
+        <div className="border-t border-border px-3 py-3">
+          <ThemeToggle showLabel />
+        </div>
       </aside>
 
       {/* Wrapper Area Utama */}
@@ -905,7 +923,9 @@ export function AppShell({ children }) {
             ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center">
+          <div className="flex shrink-0 items-center gap-0.5">
+            <ThemeToggle size="sm" />
+
             <button
               type="button"
               onClick={() => {

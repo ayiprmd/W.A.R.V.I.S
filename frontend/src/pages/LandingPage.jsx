@@ -31,10 +31,10 @@ import { cn } from '@/lib/utils';
 gsap.registerPlugin(ScrollTrigger);
 
 const LIGHT_CARD_HOVER_CLASS =
-  'transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-[#D5D0C7] hover:shadow-[0_12px_28px_rgba(32,32,34,0.07)] motion-reduce:transition-none motion-reduce:hover:translate-y-0';
+  'transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-[#D5D0C7] hover:shadow-[0_12px_28px_rgba(32,32,34,0.07)] dark:hover:border-[#3E3E44] dark:hover:shadow-[0_12px_28px_rgba(0,0,0,0.38)] motion-reduce:transition-none motion-reduce:hover:translate-y-0';
 
 const DARK_CARD_HOVER_CLASS =
-  'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(32,32,34,0.22)] motion-reduce:transition-none motion-reduce:hover:translate-y-0';
+  'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(32,32,34,0.22)] dark:hover:shadow-[0_16px_36px_rgba(0,0,0,0.5)] motion-reduce:transition-none motion-reduce:hover:translate-y-0';
 
 const BUSINESS_TYPES = [
   { label: 'Warung Kelontong', icon: Store },
@@ -123,15 +123,17 @@ function FaqAccordionItem({ item, isOpen, onToggle }) {
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => onToggle(item.id)}
-        className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-150 hover:bg-[#FBFAF6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#202022] sm:px-6"
+        className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-150 hover:bg-[#FBFAF6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#202022] dark:hover:bg-[#252528] dark:focus-visible:ring-[#F5F4F0] sm:px-6"
       >
-        <span className="text-[15px] leading-snug font-medium text-[#202022]">
+        <span className="text-[15px] leading-snug font-medium text-[#202022] dark:text-[#F5F4F0]">
           {item.question}
         </span>
         <ChevronRight
           className={cn(
             'h-4 w-4 shrink-0 transition-[transform,color] duration-200 motion-reduce:transition-none',
-            isOpen ? 'rotate-90 text-[#F55814]' : 'text-[#66645E]',
+            isOpen
+              ? 'rotate-90 text-[#F55814] dark:text-[#FF7338]'
+              : 'text-[#66645E] dark:text-[#A09E97]',
           )}
           aria-hidden="true"
         />
@@ -149,7 +151,7 @@ function FaqAccordionItem({ item, isOpen, onToggle }) {
         )}
       >
         <div className="overflow-hidden">
-          <div className="border-t border-[#E5E2DC]/60 bg-[#FBFAF6]/60 px-4 pt-3 pb-4 text-sm leading-relaxed text-[#66645E] sm:px-6">
+          <div className="border-t border-[#E5E2DC]/60 bg-[#FBFAF6]/60 px-4 pt-3 pb-4 text-sm leading-relaxed text-[#66645E] dark:border-[#2E2E32]/80 dark:bg-[#141415]/60 dark:text-[#A09E97] sm:px-6">
             {item.answer}
           </div>
         </div>
@@ -311,7 +313,10 @@ export function LandingPage() {
   };
 
   return (
-    <div ref={pageRef} className="min-h-dvh overflow-x-clip bg-[#FBFAF6] text-[#202022]">
+    <div
+      ref={pageRef}
+      className="min-h-dvh overflow-x-clip bg-[#FBFAF6] text-[#202022] dark:bg-[#141415] dark:text-[#F5F4F0]"
+    >
       {/* Bagian 1: Floating Pill Top Navbar */}
       <LandingNavbar onNavigateAnchor={scrollToAnchor} />
 
@@ -326,10 +331,10 @@ export function LandingPage() {
         {/* Bagian 3: Strip Jenis Usaha */}
         <section
           aria-label="Jenis usaha yang didukung"
-          className="border-y border-[#E5E2DC] bg-[#FFFFFF]/65 py-8 sm:py-10"
+          className="border-y border-[#E5E2DC] bg-[#FFFFFF]/65 py-8 dark:border-[#2E2E32] dark:bg-[#1C1C1E]/65 sm:py-10"
         >
           <div className="mx-auto max-w-5xl px-4">
-            <p className="text-center text-xs font-medium text-[#66645E] sm:text-sm">
+            <p className="text-center text-xs font-medium text-[#66645E] dark:text-[#A09E97] sm:text-sm">
               Dirancang khusus untuk operasional harian usaha mikro di Indonesia
             </p>
             <div
@@ -343,12 +348,15 @@ export function LandingPage() {
                     key={item.label}
                     data-reveal-item
                     className={cn(
-                      'flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E5E2DC]/80 bg-[#FFFFFF] px-3 py-2.5 text-center',
+                      'flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E5E2DC]/80 bg-[#FFFFFF] px-3 py-2.5 text-center dark:border-[#2E2E32] dark:bg-[#1C1C1E]',
                       LIGHT_CARD_HOVER_CLASS,
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0 text-[#66645E]" aria-hidden="true" />
-                    <span className="truncate text-xs font-medium text-[#202022]">
+                    <Icon
+                      className="h-4 w-4 shrink-0 text-[#66645E] dark:text-[#A09E97]"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate text-xs font-medium text-[#202022] dark:text-[#F5F4F0]">
                       {item.label}
                     </span>
                   </div>
@@ -365,14 +373,14 @@ export function LandingPage() {
               <SplitWords
                 as="h2"
                 data-scroll-heading
-                className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] sm:text-4xl"
+                className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] dark:text-[#F5F4F0] sm:text-4xl"
               >
                 Semua catatan warung beres dalam{' '}
-                <RoughUnderline className="font-editorial text-[1.08em] font-normal italic tracking-normal text-[#202022]">
+                <RoughUnderline className="font-editorial text-[1.08em] font-normal italic tracking-normal text-[#202022] dark:text-[#F5F4F0]">
                   satu suara
                 </RoughUnderline>
               </SplitWords>
-              <p className="mt-3 text-sm leading-relaxed text-[#66645E] sm:text-base">
+              <p className="mt-3 text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97] sm:text-base">
                 Dari penjualan tunai, buku kasbon, sampai pantau stok menipis tersusun rapi di
                 satu tempat.
               </p>
@@ -383,7 +391,7 @@ export function LandingPage() {
               <div
                 data-reveal-item
                 className={cn(
-                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#202022] bg-[#202022] p-6 text-white',
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#202022] bg-[#202022] p-6 text-white dark:border-[#3A3A40] dark:bg-[#242428]',
                   DARK_CARD_HOVER_CLASS,
                 )}
               >
@@ -391,10 +399,10 @@ export function LandingPage() {
                   <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-[#FFE2D2]">
                     Ringkasan Otomatis
                   </span>
-                  <h3 className="text-lg font-semibold text-white">
+                  <h3 className="text-lg font-semibold text-white dark:text-[#F5F4F0]">
                     Catat Penjualan &amp; Laba Otomatis
                   </h3>
-                  <p className="text-sm leading-relaxed text-[#B8B5AE]">
+                  <p className="text-sm leading-relaxed text-[#B8B5AE] dark:text-[#A09E97]">
                     Sebut barang yang laku, Notara langsung menghitung omzet, modal pokok, dan
                     margin harian.
                   </p>
@@ -403,12 +411,14 @@ export function LandingPage() {
                 <div className="rounded-xl border border-white/10 bg-white/5 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-xs font-medium text-[#B8B5AE]">Omzet Hari Ini</p>
-                      <p className="mt-1 font-mono text-xl font-bold text-white tabular-nums sm:text-2xl">
+                      <p className="text-xs font-medium text-[#B8B5AE] dark:text-[#A09E97]">
+                        Omzet Hari Ini
+                      </p>
+                      <p className="mt-1 font-mono text-xl font-bold text-white tabular-nums dark:text-[#F5F4F0] sm:text-2xl">
                         Rp 212.500
                       </p>
                     </div>
-                    <span className="inline-flex items-center rounded-full bg-[#FFF1EB] px-2.5 py-1 font-mono text-xs font-semibold text-[#B83B06] tabular-nums">
+                    <span className="inline-flex items-center rounded-full bg-[#FFF1EB] px-2.5 py-1 font-mono text-xs font-semibold text-[#B83B06] tabular-nums dark:bg-[#F55814]/20 dark:text-[#FF8A54]">
                       Margin 19,3%
                     </span>
                   </div>
@@ -419,25 +429,29 @@ export function LandingPage() {
               <div
                 data-reveal-item
                 className={cn(
-                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6',
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6 dark:border-[#2E2E32] dark:bg-[#1C1C1E]',
                   LIGHT_CARD_HOVER_CLASS,
                 )}
               >
                 <div className="space-y-2">
-                  <h3 className="text-lg font-semibold text-[#202022]">Kasbon Tercatat Rapi</h3>
-                  <p className="text-sm leading-relaxed text-[#66645E]">
+                  <h3 className="text-lg font-semibold text-[#202022] dark:text-[#F5F4F0]">
+                    Kasbon Tercatat Rapi
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97]">
                     Utang pelanggan tersimpan lengkap dengan tanggal jatuh tempo dan pengingat tagih
                     lewat WhatsApp.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-4 py-3 dark:border-[#2E2E32] dark:bg-[#141415]">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#202022]">
+                    <p className="truncate text-sm font-semibold text-[#202022] dark:text-[#F5F4F0]">
                       Bu Siti ·{' '}
                       <span className="font-mono tabular-nums">Rp 45.000</span>
                     </p>
-                    <p className="text-xs text-[#66645E]">Minyak Goreng Bimoli 1L, Gula</p>
+                    <p className="text-xs text-[#66645E] dark:text-[#A09E97]">
+                      Minyak Goreng Bimoli 1L, Gula
+                    </p>
                   </div>
                   <Badge variant="critical">Lewat 7 hari</Badge>
                 </div>
@@ -447,26 +461,26 @@ export function LandingPage() {
               <div
                 data-reveal-item
                 className={cn(
-                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6',
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6 dark:border-[#2E2E32] dark:bg-[#1C1C1E]',
                   LIGHT_CARD_HOVER_CLASS,
                 )}
               >
                 <div className="space-y-2">
-                  <h3 className="text-lg font-semibold text-[#202022]">
+                  <h3 className="text-lg font-semibold text-[#202022] dark:text-[#F5F4F0]">
                     Peringatan Stok Menipis
                   </h3>
-                  <p className="text-sm leading-relaxed text-[#66645E]">
+                  <p className="text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97]">
                     Stok berkurang otomatis tiap kali ada penjualan. Barang yang hampir habis
                     langsung ditandai lebih awal.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-4 py-3 dark:border-[#2E2E32] dark:bg-[#141415]">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#202022]">
+                    <p className="truncate text-sm font-semibold text-[#202022] dark:text-[#F5F4F0]">
                       Minyak Goreng Bimoli 1L
                     </p>
-                    <p className="text-xs text-[#66645E] tabular-nums">
+                    <p className="text-xs text-[#66645E] tabular-nums dark:text-[#A09E97]">
                       Sisa 4 pouch · Laku 3/hari
                     </p>
                   </div>
@@ -478,29 +492,32 @@ export function LandingPage() {
               <div
                 data-reveal-item
                 className={cn(
-                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6',
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-6 dark:border-[#2E2E32] dark:bg-[#1C1C1E]',
                   LIGHT_CARD_HOVER_CLASS,
                 )}
               >
                 <div className="space-y-2">
-                  <h3 className="text-lg font-semibold text-[#202022]">
+                  <h3 className="text-lg font-semibold text-[#202022] dark:text-[#F5F4F0]">
                     Draf Pesanan Supplier via WA
                   </h3>
-                  <p className="text-sm leading-relaxed text-[#66645E]">
+                  <p className="text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97]">
                     Notara menyiapkan draf pesan kulakan otomatis ke supplier, siap kirim setelah
                     Anda setujui dengan PIN.
                   </p>
                 </div>
 
-                <div className="space-y-2 rounded-xl bg-[#F2EFE9] p-3.5 text-xs text-[#202022]">
+                <div className="space-y-2 rounded-xl bg-[#F2EFE9] p-3.5 text-xs text-[#202022] dark:bg-[#252528] dark:text-[#F5F4F0]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#202022]">
-                      <MessageSquare className="h-3.5 w-3.5 text-[#F55814]" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#202022] dark:text-[#F5F4F0]">
+                      <MessageSquare
+                        className="h-3.5 w-3.5 text-[#F55814] dark:text-[#FF7338]"
+                        aria-hidden="true"
+                      />
                       <span>Agen Tirta Jaya</span>
                     </span>
                     <Badge variant="high">Butuh PIN</Badge>
                   </div>
-                  <p className="leading-relaxed text-[#66645E]">
+                  <p className="leading-relaxed text-[#66645E] dark:text-[#A09E97]">
                     Pesan Aqua 600ml 2 dus dan Teh Pucuk 350ml 1 dus untuk stok besok pagi.
                   </p>
                 </div>
@@ -516,11 +533,11 @@ export function LandingPage() {
               <SplitWords
                 as="h2"
                 data-scroll-heading
-                className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] sm:text-4xl"
+                className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] dark:text-[#F5F4F0] sm:text-4xl"
               >
                 Tiga langkah ringan dari suara jadi laporan
               </SplitWords>
-              <p className="mt-3 text-sm leading-relaxed text-[#66645E] sm:text-base">
+              <p className="mt-3 text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97] sm:text-base">
                 Tetap cepat saat melayani pembeli, tetap aman karena kontrol akhir ada di tangan
                 pemilik warung.
               </p>
@@ -531,19 +548,21 @@ export function LandingPage() {
             <div
               id="keamanan"
               data-reveal-single
-              className="mt-12 scroll-mt-24 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-5 sm:mt-16 sm:p-6"
+              className="mt-12 scroll-mt-24 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-5 dark:border-[#2E2E32] dark:bg-[#1C1C1E] sm:mt-16 sm:p-6"
             >
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {GUARDRAIL_ITEMS.map((item) => {
                   const Icon = item.icon;
                   return (
                     <div key={item.title} className="flex items-start gap-3">
-                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF1EB] text-[#F55814]">
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF1EB] text-[#F55814] dark:bg-[#F55814]/15 dark:text-[#FF7338]">
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-[#202022]">{item.title}</h3>
-                        <p className="mt-1 text-xs leading-relaxed text-[#66645E]">
+                        <h3 className="text-sm font-semibold text-[#202022] dark:text-[#F5F4F0]">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-[#66645E] dark:text-[#A09E97]">
                           {item.description}
                         </p>
                       </div>
@@ -562,18 +581,18 @@ export function LandingPage() {
               <SplitWords
                 as="h2"
                 data-scroll-heading
-                className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] sm:text-4xl"
+                className="font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] dark:text-[#F5F4F0] sm:text-4xl"
               >
                 Pertanyaan yang sering ditanyakan
               </SplitWords>
-              <p className="mt-3 text-sm text-[#66645E] sm:text-base">
+              <p className="mt-3 text-sm text-[#66645E] dark:text-[#A09E97] sm:text-base">
                 Ringkas dan jelas sebelum mencoba langsung di warung Anda.
               </p>
             </div>
 
             <div
               data-reveal-single
-              className="mt-8 divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF]"
+              className="mt-8 divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] dark:divide-[#2E2E32] dark:border-[#2E2E32] dark:bg-[#1C1C1E]"
             >
               {FAQ_ITEMS.map((item) => (
                 <FaqAccordionItem
@@ -590,30 +609,30 @@ export function LandingPage() {
             <div
               ref={ctaSectionRef}
               data-reveal-single
-              className="landing-cta-atmosphere rounded-3xl border border-[#E5E2DC] px-6 py-12 text-center sm:px-10 sm:py-16"
+              className="landing-cta-atmosphere rounded-3xl border border-[#E5E2DC] px-6 py-12 text-center dark:border-[#2E2E32] sm:px-10 sm:py-16"
             >
               <SplitWords
                 as="h2"
                 data-scroll-heading
-                className="mx-auto max-w-2xl font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] sm:text-4xl"
+                className="mx-auto max-w-2xl font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] dark:text-[#F5F4F0] sm:text-4xl"
               >
                 Siap bereskan catatan warung hari ini?
               </SplitWords>
-              <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#66645E] sm:text-base">
+              <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97] sm:text-base">
                 Buka akun toko baru dalam hitungan menit, atau masuk ke warung Anda sekarang.
               </p>
 
               <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
                 <Link
                   to="/register"
-                  className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#F55814] px-6 py-3 text-[15px] font-semibold text-white transition-all duration-150 hover:bg-[#D9480A] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
+                  className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#F55814] px-6 py-3 text-[15px] font-semibold text-white transition-all duration-150 hover:bg-[#D9480A] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:hover:bg-[#FF6A2B] dark:focus-visible:ring-[#F5F4F0]"
                 >
                   Daftar Toko
                 </Link>
 
                 <Link
                   to="/login"
-                  className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-6 py-3 text-[15px] font-semibold text-[#202022] transition-all duration-150 hover:bg-[#F2EFE9] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
+                  className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-6 py-3 text-[15px] font-semibold text-[#202022] transition-all duration-150 hover:bg-[#F2EFE9] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:border-[#2E2E32] dark:bg-[#252528] dark:text-[#F5F4F0] dark:hover:bg-[#2E2E32] dark:focus-visible:ring-[#F5F4F0]"
                 >
                   Masuk
                 </Link>
@@ -624,25 +643,28 @@ export function LandingPage() {
       </main>
 
       {/* Footer Minimalis */}
-      <footer ref={footerRef} className="border-t border-[#E5E2DC] bg-[#FBFAF6] py-8">
+      <footer
+        ref={footerRef}
+        className="border-t border-[#E5E2DC] bg-[#FBFAF6] py-8 dark:border-[#2E2E32] dark:bg-[#141415]"
+      >
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:text-left">
           <div>
-            <p className="font-heading text-sm font-semibold tracking-[-0.02em] text-[#202022]">
+            <p className="font-heading text-sm font-semibold tracking-[-0.02em] text-[#202022] dark:text-[#F5F4F0]">
               Notara · Asisten Usaha
             </p>
-            <p className="mt-1 text-xs text-[#66645E]">
+            <p className="mt-1 text-xs text-[#66645E] dark:text-[#A09E97]">
               Buku catatan warung harian berbasis suara.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-[#66645E]">
+          <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-[#66645E] dark:text-[#A09E97]">
             <a
               href="#fitur"
               onClick={(event) => {
                 event.preventDefault();
                 scrollToAnchor('#fitur');
               }}
-              className="hover:text-[#202022]"
+              className="hover:text-[#202022] dark:hover:text-[#F5F4F0]"
             >
               Fitur
             </a>
@@ -652,19 +674,19 @@ export function LandingPage() {
                 event.preventDefault();
                 scrollToAnchor('#cara-kerja');
               }}
-              className="hover:text-[#202022]"
+              className="hover:text-[#202022] dark:hover:text-[#F5F4F0]"
             >
               Cara Kerja
             </a>
-            <Link to="/login" className="hover:text-[#202022]">
+            <Link to="/login" className="hover:text-[#202022] dark:hover:text-[#F5F4F0]">
               Masuk
             </Link>
-            <Link to="/register" className="hover:text-[#202022]">
+            <Link to="/register" className="hover:text-[#202022] dark:hover:text-[#F5F4F0]">
               Daftar
             </Link>
           </div>
 
-          <p className="text-xs text-[#66645E]">2026 Notara</p>
+          <p className="text-xs text-[#66645E] dark:text-[#A09E97]">2026 Notara</p>
         </div>
       </footer>
 

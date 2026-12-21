@@ -9,7 +9,7 @@ const Input = React.forwardRef(
         type={type}
         aria-invalid={error ? 'true' : undefined}
         className={cn(
-          'flex min-h-12 w-full rounded-md border bg-card px-3 py-2 text-body text-foreground',
+          'flex min-h-12 w-full rounded-md border bg-card px-3 py-2 text-body text-foreground dark:bg-[#252528]',
           'placeholder:text-muted-foreground',
           'transition-[border-color,box-shadow] duration-150',
           'focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring',
@@ -33,7 +33,7 @@ const Textarea = React.forwardRef(({ className, error = false, ...props }, ref) 
       ref={ref}
       aria-invalid={error ? 'true' : undefined}
       className={cn(
-        'flex min-h-24 w-full rounded-md border bg-card px-3 py-3 text-body text-foreground',
+        'flex min-h-24 w-full rounded-md border bg-card px-3 py-3 text-body text-foreground dark:bg-[#252528]',
         'placeholder:text-muted-foreground',
         'transition-[border-color,box-shadow] duration-150',
         'focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring',

@@ -14,12 +14,12 @@ const STATE_CONFIG = {
   },
   processing: {
     ariaLabel: 'Notara sedang memproses',
-    buttonClass: 'bg-primary text-white cursor-wait',
+    buttonClass: 'bg-[#202022] dark:bg-[#2E2E32] text-white cursor-wait',
   },
   speaking: {
     ariaLabel: 'Hentikan suara Notara',
     buttonClass:
-      'bg-primary text-white ring-2 ring-brand ring-offset-2 ring-offset-card hover:bg-primary-hover',
+      'bg-[#202022] dark:bg-[#2E2E32] text-white ring-2 ring-brand ring-offset-2 ring-offset-card hover:bg-[#363639] dark:hover:bg-[#3A3A40]',
   },
 };
 

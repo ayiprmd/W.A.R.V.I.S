@@ -436,7 +436,7 @@ export function AgentHistoryPage() {
                     'inline-flex min-h-12 items-center justify-center rounded-md border px-3 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     selected
-                      ? 'border-primary bg-primary text-white'
+                      ? 'border-primary bg-primary text-primary-foreground'
                       : 'border-border bg-card text-foreground hover:bg-muted',
                   )}
                 >
@@ -465,7 +465,7 @@ export function AgentHistoryPage() {
                   'transition-all duration-150 ease-out active:scale-[0.98]',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                   isSelected
-                    ? 'border-primary bg-primary text-white'
+                    ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-foreground hover:bg-muted',
                 )}
               >

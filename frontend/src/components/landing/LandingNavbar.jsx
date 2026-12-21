@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { JarvisMascot } from '@/components/global/JarvisMascot';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { cn } from '@/lib/utils';
 
 const NAV_LINKS = [
@@ -64,7 +65,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
         <div
           aria-hidden="true"
           onClick={() => setIsMenuOpen(false)}
-          className="fixed inset-0 z-[45] bg-[#202022]/15 md:hidden"
+          className="fixed inset-0 z-[45] bg-[#202022]/15 dark:bg-black/50 md:hidden"
         />
       ) : null}
 
@@ -72,19 +73,19 @@ export function LandingNavbar({ onNavigateAnchor }) {
         <div className="relative mx-auto max-w-5xl">
           <nav
             aria-label="Navigasi landing"
-            className="flex items-center justify-between gap-2 rounded-full border border-[#E5E2DC] bg-[#FFFFFF]/90 px-3 py-2 shadow-[0_8px_24px_rgba(32,32,34,0.06)] backdrop-blur-md sm:px-5"
+            className="flex items-center justify-between gap-2 rounded-full border border-[#E5E2DC] bg-[#FFFFFF]/90 px-3 py-2 shadow-[0_8px_24px_rgba(32,32,34,0.06)] backdrop-blur-md dark:border-[#2E2E32] dark:bg-[#1C1C1E]/90 dark:shadow-[0_8px_24px_rgba(0,0,0,0.38)] sm:px-5"
           >
             <a
               href="#top"
               onClick={(event) => handleAnchorClick(event, '#top')}
-              className="flex min-w-0 items-center gap-2 rounded-full pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
+              className="flex min-w-0 items-center gap-2 rounded-full pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:focus-visible:ring-[#F5F4F0] dark:focus-visible:ring-offset-[#1C1C1E]"
             >
               <JarvisMascot variant="idle" size="xs" />
               <span className="min-w-0 leading-none">
-                <span className="block truncate font-heading text-sm font-semibold tracking-[-0.02em] text-[#202022] sm:text-[15px]">
+                <span className="block truncate font-heading text-sm font-semibold tracking-[-0.02em] text-[#202022] dark:text-[#F5F4F0] sm:text-[15px]">
                   Notara
                 </span>
-                <span className="block truncate text-[11px] leading-tight text-[#66645E]">
+                <span className="block truncate text-[11px] leading-tight text-[#66645E] dark:text-[#A09E97]">
                   Asisten Usaha
                 </span>
               </span>
@@ -96,7 +97,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
                   key={link.href}
                   href={link.href}
                   onClick={(event) => handleAnchorClick(event, link.href)}
-                  className="rounded-full px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+                  className="rounded-full px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0]/80 dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
                 >
                   {link.label}
                 </a>
@@ -104,44 +105,48 @@ export function LandingNavbar({ onNavigateAnchor }) {
             </div>
 
             <div className="hidden shrink-0 items-center gap-1.5 md:flex sm:gap-2">
+              <ThemeToggle size="md" />
               <Link
                 to="/login"
-                className="inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+                className="inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-sm font-medium text-[#202022]/80 transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0]/80 dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
               >
                 Masuk
               </Link>
               <Link
                 to="/register"
-                className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#F55814] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors duration-200 hover:bg-[#202022] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
+                className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#F55814] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors duration-200 hover:bg-[#202022] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
               >
                 Daftar Toko
               </Link>
             </div>
 
-            <button
-              ref={menuButtonRef}
-              type="button"
-              onClick={() => setIsMenuOpen((prev) => !prev)}
-              aria-label={isMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-              aria-expanded={isMenuOpen}
-              aria-controls="landing-mobile-menu"
-              className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] transition-colors duration-200 hover:border-[#202022] hover:bg-[#202022] hover:text-[#FFFFFF] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 md:hidden"
-            >
-              <Menu
-                className={cn(
-                  'h-5 w-5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
-                  isMenuOpen ? 'scale-75 rotate-45 opacity-0' : 'scale-100 rotate-0 opacity-100',
-                )}
-                aria-hidden="true"
-              />
-              <X
-                className={cn(
-                  'absolute h-5 w-5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
-                  isMenuOpen ? 'scale-100 rotate-0 opacity-100' : 'scale-75 -rotate-45 opacity-0',
-                )}
-                aria-hidden="true"
-              />
-            </button>
+            <div className="flex shrink-0 items-center gap-2 md:hidden">
+              <ThemeToggle size="md" />
+              <button
+                ref={menuButtonRef}
+                type="button"
+                onClick={() => setIsMenuOpen((prev) => !prev)}
+                aria-label={isMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+                aria-expanded={isMenuOpen}
+                aria-controls="landing-mobile-menu"
+                className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] transition-colors duration-200 hover:border-[#202022] hover:bg-[#202022] hover:text-[#FFFFFF] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:border-[#2E2E32] dark:bg-[#252528] dark:text-[#F5F4F0] dark:hover:border-[#F5F4F0] dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
+              >
+                <Menu
+                  className={cn(
+                    'h-5 w-5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
+                    isMenuOpen ? 'scale-75 rotate-45 opacity-0' : 'scale-100 rotate-0 opacity-100',
+                  )}
+                  aria-hidden="true"
+                />
+                <X
+                  className={cn(
+                    'absolute h-5 w-5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
+                    isMenuOpen ? 'scale-100 rotate-0 opacity-100' : 'scale-75 -rotate-45 opacity-0',
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </nav>
 
           {/* Panel Menu Dropdown Melayang Khusus Mobile */}
@@ -150,7 +155,7 @@ export function LandingNavbar({ onNavigateAnchor }) {
             aria-hidden={!isMenuOpen}
             inert={!isMenuOpen ? true : undefined}
             className={cn(
-              'absolute inset-x-0 top-full mt-2 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF]/95 p-3 shadow-[0_16px_40px_rgba(32,32,34,0.10)] backdrop-blur-md transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none md:hidden',
+              'absolute inset-x-0 top-full mt-2 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF]/95 p-3 shadow-[0_16px_40px_rgba(32,32,34,0.10)] backdrop-blur-md transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none dark:border-[#2E2E32] dark:bg-[#1C1C1E]/95 dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] md:hidden',
               isMenuOpen
                 ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
                 : 'pointer-events-none -translate-y-2 scale-[0.98] opacity-0',
@@ -162,27 +167,27 @@ export function LandingNavbar({ onNavigateAnchor }) {
                   key={link.href}
                   href={link.href}
                   onClick={(event) => handleAnchorClick(event, link.href, { offset: -92 })}
-                  className="flex min-h-[44px] items-center rounded-xl px-3.5 py-2 text-sm font-medium text-[#202022] transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] active:bg-[#202022] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+                  className="flex min-h-[44px] items-center rounded-xl px-3.5 py-2 text-sm font-medium text-[#202022] transition-colors duration-200 hover:bg-[#202022] hover:text-[#FFFFFF] active:bg-[#202022] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:text-[#F5F4F0] dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415] dark:active:bg-[#F5F4F0] dark:active:text-[#141415] dark:focus-visible:ring-[#F5F4F0]"
                 >
                   {link.label}
                 </a>
               ))}
             </div>
 
-            <div role="separator" className="my-2 border-t border-[#E5E2DC]" />
+            <div role="separator" className="my-2 border-t border-[#E5E2DC] dark:border-[#2E2E32]" />
 
             <div className="grid grid-cols-2 gap-2">
               <Link
                 to="/login"
                 onClick={() => setIsMenuOpen(false)}
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#202022] transition-colors duration-200 hover:border-[#202022] hover:bg-[#202022] hover:text-[#FFFFFF] active:border-[#202022] active:bg-[#202022] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#202022] transition-colors duration-200 hover:border-[#202022] hover:bg-[#202022] hover:text-[#FFFFFF] active:border-[#202022] active:bg-[#202022] active:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] dark:border-[#2E2E32] dark:bg-[#252528] dark:text-[#F5F4F0] dark:hover:border-[#F5F4F0] dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415]"
               >
                 Masuk
               </Link>
               <Link
                 to="/register"
                 onClick={() => setIsMenuOpen(false)}
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#F55814] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors duration-200 hover:bg-[#202022] active:bg-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#F55814] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors duration-200 hover:bg-[#202022] active:bg-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:hover:bg-[#F5F4F0] dark:hover:text-[#141415]"
               >
                 Daftar Toko
               </Link>

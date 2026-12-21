@@ -9,10 +9,12 @@ import {
   Lock,
   LogOut,
   MessageSquare,
+  Moon,
   RotateCcw,
   Save,
   ShieldAlert,
   Store,
+  Sun,
   User,
   Volume2,
   VolumeX,
@@ -20,6 +22,7 @@ import {
 import { settingsService } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
+import { useTheme } from '@/context/ThemeContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { HITLCard } from '@/components/global/HITLCard';
 import { Badge } from '@/components/ui/badge';
@@ -62,24 +65,24 @@ function SettingsAccordionItem({
         aria-controls={panelId}
         onClick={() => onToggle(id)}
         className={cn(
-          'flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#FBFAF6] sm:px-5',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#202022]',
+          'flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-background dark:hover:bg-[#252528] sm:px-5',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <Icon
             className={cn(
               'h-5 w-5 shrink-0 transition-colors duration-200 motion-reduce:transition-none',
-              isOpen ? 'text-[#F55814]' : 'text-[#66645E]',
+              isOpen ? 'text-[#F55814] dark:text-[#FF7338]' : 'text-muted-foreground',
             )}
             aria-hidden="true"
           />
           <div className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] leading-snug font-medium text-[#202022]">
+            <span className="block truncate text-[15px] leading-snug font-medium text-foreground">
               {title}
             </span>
             {preview ? (
-              <span className="mt-0.5 block truncate text-xs text-[#66645E]">
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                 {preview}
               </span>
             ) : null}
@@ -89,7 +92,7 @@ function SettingsAccordionItem({
         <ChevronRight
           className={cn(
             'h-4 w-4 shrink-0 transition-[transform,color] duration-200 motion-reduce:transition-none',
-            isOpen ? 'rotate-90 text-[#F55814]' : 'text-[#66645E]',
+            isOpen ? 'rotate-90 text-[#F55814] dark:text-[#FF7338]' : 'text-muted-foreground',
           )}
           aria-hidden="true"
         />
@@ -107,7 +110,7 @@ function SettingsAccordionItem({
         )}
       >
         <div className="overflow-hidden">
-          <div className="border-t border-[#E5E2DC]/60 bg-[#FBFAF6]/55 px-4 pt-3 pb-5 sm:px-5">
+          <div className="border-t border-border/60 bg-background/55 px-4 pt-3 pb-5 sm:px-5">
             {children}
           </div>
         </div>
@@ -130,6 +133,7 @@ export function SettingsPage() {
     showToast,
   } = useJarvis();
   const { canInstall, promptInstall } = usePwaInstall();
+  const { theme, setTheme, isDark } = useTheme();
 
   const [isLoading, setIsLoading] = React.useState(true);
   const [reloadTick, setReloadTick] = React.useState(0);
@@ -350,6 +354,9 @@ export function SettingsPage() {
     : ttsProvider === 'elevenlabs'
       ? 'ElevenLabs (Auto-Fallback)'
       : 'Suara Browser (Web Speech)';
+  const appearancePreview = isDark
+    ? 'Mode Gelap aktif (Warm Matte Charcoal)'
+    : 'Mode Terang aktif (Warm Paper)';
   const demoPreview = isDemo
     ? 'Mode Demo aktif · Reset butuh PIN 6 digit'
     : 'Akun Standar · Kembalikan data contoh warung';
@@ -358,9 +365,10 @@ export function SettingsPage() {
   return (
     <section className="flex w-full flex-col gap-5 pb-6 md:pb-4">
       <header className="space-y-1">
-        <h1 className="text-title text-[#202022]">Pengaturan Toko</h1>
-        <p className="text-body-sm text-[#66645E]">
-          Kelola profil warung, PIN 6 digit, WhatsApp supplier, suara Notara, dan sesi akun.
+        <h1 className="text-title text-foreground">Pengaturan Toko</h1>
+        <p className="text-body-sm text-muted-foreground">
+          Kelola profil warung, tampilan aplikasi, PIN 6 digit, WhatsApp supplier, suara Notara,
+          dan sesi akun.
         </p>
       </header>
 
@@ -369,12 +377,93 @@ export function SettingsPage() {
         <section aria-labelledby="settings-group-main" className="xl:col-span-7">
           <h2
             id="settings-group-main"
-            className="mb-2 px-1 text-caption font-semibold text-[#66645E]"
+            className="mb-2 px-1 text-caption font-semibold text-muted-foreground"
           >
             Pengaturan Utama
           </h2>
 
-          <div className="divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF]">
+          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+            {/* 0. Tampilan Aplikasi (Terang / Gelap) */}
+            <SettingsAccordionItem
+              id="appearance"
+              icon={isDark ? Moon : Sun}
+              title="Tampilan Aplikasi"
+              preview={appearancePreview}
+              isOpen={openSectionId === 'appearance'}
+              onToggle={handleToggleSection}
+            >
+              <div className="space-y-4">
+                <p className="text-body-sm text-muted-foreground">
+                  Pilih tema warna yang paling nyaman untuk membaca angka transaksi dan stok di
+                  warung Anda.
+                </p>
+
+                <div
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+                  role="radiogroup"
+                  aria-label="Pilihan tampilan aplikasi"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === 'light'}
+                    onClick={() => setTheme('light')}
+                    className={cn(
+                      'flex min-h-20 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      theme === 'light'
+                        ? 'border-foreground bg-brand-soft'
+                        : 'border-border bg-card hover:bg-muted/50',
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-body-sm font-semibold text-foreground">
+                        <Sun className="h-4 w-4 text-[#F55814] dark:text-[#FF7338]" aria-hidden="true" />
+                        <span>Terang</span>
+                      </span>
+                      {theme === 'light' ? (
+                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F55814] text-white">
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="text-caption text-muted-foreground">
+                      Latar kertas hangat untuk ruangan terang dan teras warung siang hari.
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === 'dark'}
+                    onClick={() => setTheme('dark')}
+                    className={cn(
+                      'flex min-h-20 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      theme === 'dark'
+                        ? 'border-foreground bg-brand-soft'
+                        : 'border-border bg-card hover:bg-muted/50',
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-body-sm font-semibold text-foreground">
+                        <Moon className="h-4 w-4 text-[#F55814] dark:text-[#FF7338]" aria-hidden="true" />
+                        <span>Gelap</span>
+                      </span>
+                      {theme === 'dark' ? (
+                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F55814] text-white">
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="text-caption text-muted-foreground">
+                      Latar arang hangat yang teduh di mata saat rekap warung malam hari.
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </SettingsAccordionItem>
+
             {/* 1. Profil Warung */}
             <SettingsAccordionItem
               id="profile"
@@ -385,7 +474,7 @@ export function SettingsPage() {
               onToggle={handleToggleSection}
             >
               <div className="space-y-4">
-                <p className="text-body-sm text-[#66645E]">
+                <p className="text-body-sm text-muted-foreground">
                   Perubahan nama warung langsung diperbarui di bilah navigasi dan draf pesanan
                   WhatsApp.
                 </p>
@@ -472,14 +561,14 @@ export function SettingsPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="safe">PIN Aktif</Badge>
                   {isDemo ? (
-                    <span className="text-caption text-[#66645E]">
+                    <span className="text-caption text-muted-foreground">
                       PIN bawaan demo:{' '}
-                      <span className="font-mono-code font-semibold text-[#202022]">123456</span>
+                      <span className="font-mono-code font-semibold text-foreground">123456</span>
                     </span>
                   ) : null}
                 </div>
 
-                <p className="text-body-sm text-[#66645E]">
+                <p className="text-body-sm text-muted-foreground">
                   PIN digunakan untuk menyetujui pengiriman pesanan WhatsApp, hapus produk,
                   pembatalan transaksi, dan reset data.
                 </p>
@@ -595,7 +684,7 @@ export function SettingsPage() {
                   )}
                 </div>
 
-                <p className="text-body-sm text-[#66645E]">
+                <p className="text-body-sm text-muted-foreground">
                   Pilih jalur pengiriman pesanan PO supplier dan pengingat kasbon pelanggan.
                 </p>
 
@@ -615,14 +704,14 @@ export function SettingsPage() {
                       }}
                       className={cn(
                         'flex min-h-20 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         waMode === 'sandbox'
-                          ? 'border-[#202022] bg-[#FFF1EB]'
-                          : 'border-[#E5E2DC] bg-[#FFFFFF] hover:bg-muted/50',
+                          ? 'border-foreground bg-brand-soft'
+                          : 'border-border bg-card hover:bg-muted/50',
                       )}
                     >
                       <div className="flex w-full items-center justify-between gap-2">
-                        <span className="text-body-sm font-semibold text-[#202022]">
+                        <span className="text-body-sm font-semibold text-foreground">
                           Mode Simulasi (Sandbox)
                         </span>
                         {waMode === 'sandbox' ? (
@@ -631,7 +720,7 @@ export function SettingsPage() {
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-caption text-[#66645E]">
+                      <span className="text-caption text-muted-foreground">
                         Aman untuk uji coba demo. Pesan masuk ke Simulasi Inbox tanpa terkirim ke
                         nomor asli.
                       </span>
@@ -647,14 +736,14 @@ export function SettingsPage() {
                       }}
                       className={cn(
                         'flex min-h-20 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         waMode === 'real'
-                          ? 'border-[#202022] bg-[#FFF1EB]'
-                          : 'border-[#E5E2DC] bg-[#FFFFFF] hover:bg-muted/50',
+                          ? 'border-foreground bg-brand-soft'
+                          : 'border-border bg-card hover:bg-muted/50',
                       )}
                     >
                       <div className="flex w-full items-center justify-between gap-2">
-                        <span className="text-body-sm font-semibold text-[#202022]">
+                        <span className="text-body-sm font-semibold text-foreground">
                           WhatsApp Asli
                         </span>
                         {waMode === 'real' ? (
@@ -663,7 +752,7 @@ export function SettingsPage() {
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-caption text-[#66645E]">
+                      <span className="text-caption text-muted-foreground">
                         Siap pakai bersama gateway backend untuk mengirim pesanan langsung ke
                         supplier.
                       </span>
@@ -684,7 +773,7 @@ export function SettingsPage() {
                       placeholder="6281234567890"
                       className="font-mono-code"
                     />
-                    <p className="text-caption text-[#66645E]">
+                    <p className="text-caption text-muted-foreground">
                       Gunakan awalan 08 atau 628. Dipakai sebagai identitas pengirim atau nomor
                       tujuan uji coba.
                     </p>
@@ -738,7 +827,7 @@ export function SettingsPage() {
                   </Badge>
                 </div>
 
-                <p className="text-body-sm text-[#66645E]">
+                <p className="text-body-sm text-muted-foreground">
                   Pilih mesin suara balasan Notara. Otomatis beralih ke suara browser bila kuota
                   habis.
                 </p>
@@ -755,14 +844,14 @@ export function SettingsPage() {
                     onClick={() => setTtsProvider('elevenlabs')}
                     className={cn(
                       'flex min-h-16 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       ttsProvider === 'elevenlabs'
-                        ? 'border-[#202022] bg-[#FFF1EB]'
-                        : 'border-[#E5E2DC] bg-[#FFFFFF] hover:bg-muted/50',
+                        ? 'border-foreground bg-brand-soft'
+                        : 'border-border bg-card hover:bg-muted/50',
                     )}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
-                      <span className="text-body-sm font-semibold text-[#202022]">
+                      <span className="text-body-sm font-semibold text-foreground">
                         ElevenLabs (Auto-Fallback)
                       </span>
                       {ttsProvider === 'elevenlabs' ? (
@@ -771,7 +860,7 @@ export function SettingsPage() {
                         </span>
                       ) : null}
                     </div>
-                    <span className="text-caption text-[#66645E]">
+                    <span className="text-caption text-muted-foreground">
                       Suara natural dari server, jatuh aman ke Web Speech API saat offline.
                     </span>
                   </button>
@@ -783,14 +872,14 @@ export function SettingsPage() {
                     onClick={() => setTtsProvider('browser')}
                     className={cn(
                       'flex min-h-16 flex-col items-start gap-1 rounded-md border p-3.5 text-left transition-all duration-150 active:scale-[0.98]',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022]',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       ttsProvider === 'browser'
-                        ? 'border-[#202022] bg-[#FFF1EB]'
-                        : 'border-[#E5E2DC] bg-[#FFFFFF] hover:bg-muted/50',
+                        ? 'border-foreground bg-brand-soft'
+                        : 'border-border bg-card hover:bg-muted/50',
                     )}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
-                      <span className="text-body-sm font-semibold text-[#202022]">
+                      <span className="text-body-sm font-semibold text-foreground">
                         Suara Browser (Web Speech)
                       </span>
                       {ttsProvider === 'browser' ? (
@@ -799,7 +888,7 @@ export function SettingsPage() {
                         </span>
                       ) : null}
                     </div>
-                    <span className="text-caption text-[#66645E]">
+                    <span className="text-caption text-muted-foreground">
                       Langsung memakai suara Bahasa Indonesia bawaan perangkat.
                     </span>
                   </button>
@@ -843,12 +932,12 @@ export function SettingsPage() {
         <section aria-labelledby="settings-group-account" className="xl:col-span-5">
           <h2
             id="settings-group-account"
-            className="mb-2 px-1 text-caption font-semibold text-[#66645E]"
+            className="mb-2 px-1 text-caption font-semibold text-muted-foreground"
           >
             Data, Demo &amp; Akun
           </h2>
 
-          <div className="divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF]">
+          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {/* 5. Mode Demo & Manajemen Data */}
             <SettingsAccordionItem
               id="demo"
@@ -867,12 +956,12 @@ export function SettingsPage() {
                   )}
                 </div>
 
-                <p className="text-body-sm text-[#66645E]">
+                <p className="text-body-sm text-muted-foreground">
                   Kembalikan seluruh stok produk, transaksi, catatan kasbon, PO supplier, dan log
                   audit ke data awal Warung Berkah Jaya.
                 </p>
 
-                <div className="rounded-md bg-muted p-3 text-body-sm text-[#202022]">
+                <div className="rounded-md bg-muted p-3 text-body-sm text-foreground">
                   Tindakan reset bersifat destruktif (Risiko Tinggi) dan memerlukan verifikasi PIN
                   6 digit sebelum dijalankan.
                 </div>
@@ -900,7 +989,7 @@ export function SettingsPage() {
               onToggle={handleToggleSection}
             >
               <div className="space-y-4">
-                <p className="text-body-sm text-[#66645E]">
+                <p className="text-body-sm text-muted-foreground">
                   Masuk sebagai {ownerName || user?.name || 'Pemilik Warung'}
                   {user?.email ? ` (${user.email})` : ''}. Keluar untuk beralih akun atau kembali
                   ke halaman masuk.

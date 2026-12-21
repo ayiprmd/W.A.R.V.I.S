@@ -106,7 +106,7 @@ export function BackToTopButton({
       aria-hidden={!isVisible}
       tabIndex={isVisible ? 0 : -1}
       className={cn(
-        'fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-11 w-11 items-center justify-center rounded-full bg-[#202022] text-[#FFFFFF] shadow-[0_10px_24px_rgba(32,32,34,0.18)] transition-[opacity,transform,background-color] duration-200 ease-out hover:bg-[#F55814] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 motion-reduce:transition-none sm:right-6 sm:bottom-6',
+        'fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-11 w-11 items-center justify-center rounded-full bg-[#202022] text-[#FFFFFF] shadow-[0_10px_24px_rgba(32,32,34,0.18)] transition-[opacity,transform,background-color,color] duration-200 ease-out hover:bg-[#F55814] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 motion-reduce:transition-none dark:bg-[#F5F4F0] dark:text-[#141415] dark:shadow-[0_10px_24px_rgba(0,0,0,0.45)] dark:hover:bg-[#F55814] dark:hover:text-white dark:focus-visible:ring-[#F5F4F0] sm:right-6 sm:bottom-6',
         isVisible
           ? 'pointer-events-auto translate-y-0 opacity-100'
           : 'pointer-events-none translate-y-3 opacity-0',

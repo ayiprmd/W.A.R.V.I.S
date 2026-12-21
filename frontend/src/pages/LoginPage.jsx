@@ -25,6 +25,7 @@ import {
 import { HoneypotField } from '@/components/auth/HoneypotField';
 import { TypewriterHeadline } from '@/components/auth/TypewriterHeadline';
 import { JarvisMascot } from '@/components/global/JarvisMascot';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { AppShellSkeleton } from '@/components/ui/PageSkeleton';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -215,7 +216,7 @@ function MiniDuckIcon({ className }) {
   );
 }
 
-export function LoginPage({ initialMode }) {
+export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
   const { loginManual, registerManual, loginDemoMode } = useAuth();
   const { showToast } = useJarvis();
   const { canInstall, promptInstall } = usePwaInstall();
@@ -225,6 +226,8 @@ export function LoginPage({ initialMode }) {
   const routeMode = location.pathname === '/register' ? 'register' : 'login';
   const authMode = initialMode || routeMode;
   const isRegister = authMode === 'register';
+  const isLoginForceLight = forceLight ?? !isRegister;
+  const shouldHideThemeToggle = hideThemeToggle ?? !isRegister;
   const incomingRegisteredEmail =
     typeof location.state?.registeredEmail === 'string' ? location.state.registeredEmail : '';
 
@@ -566,7 +569,11 @@ export function LoginPage({ initialMode }) {
 
   const renderLoginMethodStep = () => (
     <div className="w-full space-y-3">
-      <GoogleAuthButton label="Lanjutkan dengan Google" disabled={anyBusy} />
+      <GoogleAuthButton
+        label="Lanjutkan dengan Google"
+        disabled={anyBusy}
+        forceLight={isLoginForceLight}
+      />
 
       <Button
         type="button"
@@ -648,7 +655,7 @@ export function LoginPage({ initialMode }) {
           error={Boolean(fieldErrors.identifier)}
           autoComplete="email"
           disabled={anyBusy}
-          className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF]"
+          className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] placeholder:text-[#66645E] dark:border-[#E5E2DC] dark:bg-[#FFFFFF] dark:text-[#202022] dark:placeholder:text-[#66645E]"
         />
         {fieldErrors.identifier ? (
           <p role="alert" className="text-body-sm text-destructive">
@@ -678,7 +685,7 @@ export function LoginPage({ initialMode }) {
             error={Boolean(fieldErrors.password)}
             autoComplete="current-password"
             disabled={anyBusy}
-            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12"
+            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12 text-[#202022] placeholder:text-[#66645E] dark:border-[#E5E2DC] dark:bg-[#FFFFFF] dark:text-[#202022] dark:placeholder:text-[#66645E]"
           />
           <button
             type="button"
@@ -754,7 +761,10 @@ export function LoginPage({ initialMode }) {
       />
 
       <div className="space-y-1.5">
-        <Label htmlFor={`${prefix}-email`} className="text-caption font-semibold text-[#202022]">
+        <Label
+          htmlFor={`${prefix}-email`}
+          className="text-caption font-semibold text-[#202022] dark:text-[#F5F4F0]"
+        >
           Email
         </Label>
         <Input
@@ -769,7 +779,7 @@ export function LoginPage({ initialMode }) {
           error={Boolean(regFieldErrors.email)}
           autoComplete="email"
           disabled={anyBusy}
-          className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF]"
+          className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] dark:border-[#2E2E32] dark:bg-[#252528]"
         />
         {regFieldErrors.email ? (
           <p role="alert" className="text-body-sm text-destructive">
@@ -779,7 +789,10 @@ export function LoginPage({ initialMode }) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={`${prefix}-password`} className="text-caption font-semibold text-[#202022]">
+        <Label
+          htmlFor={`${prefix}-password`}
+          className="text-caption font-semibold text-[#202022] dark:text-[#F5F4F0]"
+        >
           Kata Sandi
         </Label>
         <div className="relative">
@@ -795,13 +808,13 @@ export function LoginPage({ initialMode }) {
             error={Boolean(regFieldErrors.password)}
             autoComplete="new-password"
             disabled={anyBusy}
-            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12"
+            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12 dark:border-[#2E2E32] dark:bg-[#252528]"
           />
           <button
             type="button"
             onClick={() => setShowRegPassword((prev) => !prev)}
             aria-label={showRegPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#A09E97] dark:hover:text-[#F5F4F0]"
           >
             {showRegPassword ? (
               <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -818,7 +831,10 @@ export function LoginPage({ initialMode }) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={`${prefix}-confirm`} className="text-caption font-semibold text-[#202022]">
+        <Label
+          htmlFor={`${prefix}-confirm`}
+          className="text-caption font-semibold text-[#202022] dark:text-[#F5F4F0]"
+        >
           Konfirmasi Sandi
         </Label>
         <div className="relative">
@@ -834,7 +850,7 @@ export function LoginPage({ initialMode }) {
             error={Boolean(regFieldErrors.confirmPassword)}
             autoComplete="new-password"
             disabled={anyBusy}
-            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12"
+            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12 dark:border-[#2E2E32] dark:bg-[#252528]"
           />
           <button
             type="button"
@@ -842,7 +858,7 @@ export function LoginPage({ initialMode }) {
             aria-label={
               showRegConfirmPassword ? 'Sembunyikan konfirmasi sandi' : 'Tampilkan konfirmasi sandi'
             }
-            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#A09E97] dark:hover:text-[#F5F4F0]"
           >
             {showRegConfirmPassword ? (
               <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -869,7 +885,7 @@ export function LoginPage({ initialMode }) {
         variant="brand"
         loading={isRegSubmitting}
         disabled={isEnteringDemo || isSubmitting}
-        className="auth-press-brand mt-1 h-12 w-full rounded-full bg-[#F55814] text-body-sm font-bold text-white hover:bg-[#D9480A]"
+        className="auth-press-brand mt-1 h-12 w-full rounded-full bg-[#F55814] text-body-sm font-bold text-white hover:bg-[#D9480A] dark:hover:bg-[#FF6A2B]"
       >
         Buat Akun
       </Button>
@@ -877,8 +893,18 @@ export function LoginPage({ initialMode }) {
   );
 
   const pwaInstallBanner = canInstall ? (
-    <div className="mt-4 flex w-full max-w-[400px] items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-3.5 py-2.5">
-      <p className="truncate text-caption font-medium text-[#202022]">
+    <div
+      className={cn(
+        'mt-4 flex w-full max-w-[400px] items-center justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-3.5 py-2.5',
+        !isLoginForceLight && 'dark:border-[#2E2E32] dark:bg-[#1C1C1E]',
+      )}
+    >
+      <p
+        className={cn(
+          'truncate text-caption font-medium text-[#202022]',
+          !isLoginForceLight && 'dark:text-[#F5F4F0]',
+        )}
+      >
         Pasang aplikasi di layar utama
       </p>
       <Button
@@ -899,13 +925,25 @@ export function LoginPage({ initialMode }) {
 
   return (
     <GoogleAuthProviderWrapper>
-      <main className="min-h-dvh w-full bg-white text-foreground">
+      <main
+        className={cn(
+          'min-h-dvh w-full',
+          isLoginForceLight
+            ? 'auth-force-light bg-[#FFFFFF] text-[#202022]'
+            : 'bg-white text-foreground dark:bg-[#141415]',
+        )}
+      >
         {/* =====================================================================
             1. TAMPILAN MOBILE (< 768px / md:hidden):
                - Penuh layar (edge-to-edge)
                - Step 1 menampilkan metode masuk pil; Step 2 & Daftar via Slide-Up Sheet
            ===================================================================== */}
-        <div className="relative flex min-h-dvh w-full flex-col justify-between overflow-hidden bg-white md:hidden">
+        <div
+          className={cn(
+            'relative flex min-h-dvh w-full flex-col justify-between overflow-hidden md:hidden',
+            isLoginForceLight ? 'bg-[#FFFFFF]' : 'bg-white dark:bg-[#141415]',
+          )}
+        >
           {/* Hero Atas Mobile */}
           <section
             aria-label="Visual Notara"
@@ -938,6 +976,7 @@ export function LoginPage({ initialMode }) {
                 <JarvisMascot
                   variant={mobileMascotVariant}
                   size="xl"
+                  onBrandSurface
                   className="h-24 w-24 drop-shadow-[0_10px_20px_rgba(184,59,6,0.18)] sm:h-[104px] sm:w-[104px]"
                 />
                 <svg
@@ -987,7 +1026,7 @@ export function LoginPage({ initialMode }) {
             aria-hidden={isRegister || isEmailLoginOpen}
             inert={isRegister || isEmailLoginOpen ? true : undefined}
             className={cn(
-              'relative z-20 -mt-6 flex flex-col rounded-t-[28px] bg-white px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(32,32,34,0.06)] will-change-[transform,opacity] transition-all duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
+              'relative z-20 -mt-6 flex flex-col rounded-t-[28px] bg-[#FFFFFF] px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(32,32,34,0.06)] will-change-[transform,opacity] transition-all duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
               isRegister || isEmailLoginOpen
                 ? 'pointer-events-none translate-y-6 scale-[0.98] opacity-0'
                 : 'translate-y-0 scale-100 opacity-100',
@@ -1029,6 +1068,7 @@ export function LoginPage({ initialMode }) {
             }}
             className={cn(
               'fixed inset-0 z-25 bg-[#202022]/18 transition-opacity duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
+              !isLoginForceLight && 'dark:bg-black/55',
               isRegister || isEmailLoginOpen
                 ? 'pointer-events-auto opacity-100'
                 : 'pointer-events-none opacity-0',
@@ -1043,7 +1083,7 @@ export function LoginPage({ initialMode }) {
             style={{
               transform: isEmailLoginOpen ? 'translate3d(0, 0%, 0)' : 'translate3d(0, 105%, 0)',
             }}
-            className="fixed inset-x-0 bottom-0 z-30 max-h-[84dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[480ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
+            className="fixed inset-x-0 bottom-0 z-30 max-h-[84dvh] overflow-y-auto rounded-t-[30px] bg-[#FFFFFF] px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[480ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
           >
             <div className="mx-auto w-full max-w-[400px]">
               <div
@@ -1083,23 +1123,24 @@ export function LoginPage({ initialMode }) {
             style={{
               transform: isRegister ? 'translate3d(0, 0%, 0)' : 'translate3d(0, 105%, 0)',
             }}
-            className="fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
+            className="fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)] dark:border-t dark:border-[#2E2E32] dark:bg-[#1C1C1E] dark:shadow-[0_-14px_38px_rgba(0,0,0,0.5)]"
           >
             <div className="mx-auto w-full max-w-[400px]">
               <div
                 aria-hidden="true"
-                className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E5E2DC]"
+                className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E5E2DC] dark:bg-[#2E2E32]"
               />
 
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => switchAuthMode('login')}
-                  className="auth-press-subtle inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
+                  className="auth-press-subtle inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022] dark:text-[#A09E97] dark:hover:text-[#F5F4F0]"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   Kembali ke Masuk
                 </button>
+                {!shouldHideThemeToggle ? <ThemeToggle size="sm" /> : null}
               </div>
 
               <div
@@ -1111,10 +1152,10 @@ export function LoginPage({ initialMode }) {
                 )}
               >
                 <div className="mb-4">
-                  <h1 className="font-heading text-[24px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022]">
+                  <h1 className="font-heading text-[24px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] dark:text-[#F5F4F0]">
                     Buat akun Notara
                   </h1>
-                  <p className="mt-1 text-body-sm text-[#66645E]">
+                  <p className="mt-1 text-body-sm text-[#66645E] dark:text-[#A09E97]">
                     Daftar dengan email terlebih dahulu, lalu lengkapi data warung setelah masuk.
                   </p>
                 </div>
@@ -1123,21 +1164,23 @@ export function LoginPage({ initialMode }) {
 
                 <div className="mt-4">
                   <div className="relative flex items-center">
-                    <div className="flex-1 border-t border-[#E5E2DC]" />
-                    <span className="px-3 text-caption text-[#66645E]">Atau daftar dengan</span>
-                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                    <div className="flex-1 border-t border-[#E5E2DC] dark:border-[#2E2E32]" />
+                    <span className="px-3 text-caption text-[#66645E] dark:text-[#A09E97]">
+                      Atau daftar dengan
+                    </span>
+                    <div className="flex-1 border-t border-[#E5E2DC] dark:border-[#2E2E32]" />
                   </div>
                   <div className="mt-3">
                     <GoogleAuthButton label="Lanjutkan dengan Google" disabled={anyBusy} />
                   </div>
                 </div>
 
-                <p className="mt-4 text-center text-body-sm text-[#66645E]">
+                <p className="mt-4 text-center text-body-sm text-[#66645E] dark:text-[#A09E97]">
                   Sudah punya akun?{' '}
                   <button
                     type="button"
                     onClick={() => switchAuthMode('login')}
-                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A]"
+                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] dark:text-[#FF7338] dark:hover:text-[#FF8A54]"
                   >
                     Masuk
                   </button>
@@ -1152,7 +1195,12 @@ export function LoginPage({ initialMode }) {
                - Organic Morphing Blob Reveal Transition responsif penuh di iPad & Desktop
                - Lebar kolom form maksimal 400px agar tombol Google pil sejajar presisi
            ===================================================================== */}
-        <div className="relative hidden min-h-dvh w-full overflow-hidden bg-white md:block">
+        <div
+          className={cn(
+            'relative hidden min-h-dvh w-full overflow-hidden md:block',
+            isLoginForceLight ? 'bg-[#FFFFFF]' : 'bg-white dark:bg-[#141415]',
+          )}
+        >
           {/* Definisi SVG clipPath objectBoundingBox (0..1) untuk Shape Morphing / Mask Transition */}
           <svg
             aria-hidden="true"
@@ -1171,14 +1219,25 @@ export function LoginPage({ initialMode }) {
           </svg>
 
           {/* LAYER DASAR PUTIH BERSIH (z-10): Form Register & Login Langsung Tanpa Container Card */}
-          <div className="relative z-10 grid min-h-dvh w-full grid-cols-2 bg-white">
+          <div
+            className={cn(
+              'relative z-10 grid min-h-dvh w-full grid-cols-2',
+              isLoginForceLight ? 'bg-[#FFFFFF]' : 'bg-white dark:bg-[#141415]',
+            )}
+          >
             {/* KOLOM KIRI: Form Buat Akun (Register ringkas) */}
             <section
               aria-label="Buat akun Notara"
               aria-hidden={!isRegister}
               inert={!isRegister ? true : undefined}
-              className="flex min-h-dvh flex-col items-center justify-center py-6 pr-10 pl-7 lg:py-8 lg:pr-14 lg:pl-10 xl:pr-20 xl:pl-14"
+              className="relative flex min-h-dvh flex-col items-center justify-center py-6 pr-10 pl-7 lg:py-8 lg:pr-14 lg:pl-10 xl:pr-20 xl:pl-14"
             >
+              {!shouldHideThemeToggle ? (
+                <div className="absolute top-6 left-6 lg:top-8 lg:left-8">
+                  <ThemeToggle size="md" />
+                </div>
+              ) : null}
+
               <div
                 className={cn(
                   'w-full max-w-[340px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)] lg:max-w-[400px]',
@@ -1194,10 +1253,10 @@ export function LoginPage({ initialMode }) {
                   )}
                 >
                   <div>
-                    <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] lg:text-[32px]">
+                    <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] dark:text-[#F5F4F0] lg:text-[32px]">
                       Buat akun Notara
                     </h1>
-                    <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
+                    <p className="mt-1 text-caption text-[#66645E] dark:text-[#A09E97] lg:text-body-sm">
                       Daftar dengan email terlebih dahulu, lalu lengkapi data warung setelah masuk.
                     </p>
                   </div>
@@ -1215,21 +1274,23 @@ export function LoginPage({ initialMode }) {
 
                 <div className="mt-5">
                   <div className="relative flex items-center">
-                    <div className="flex-1 border-t border-[#E5E2DC]" />
-                    <span className="px-3 text-caption text-[#66645E]">Atau daftar dengan</span>
-                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                    <div className="flex-1 border-t border-[#E5E2DC] dark:border-[#2E2E32]" />
+                    <span className="px-3 text-caption text-[#66645E] dark:text-[#A09E97]">
+                      Atau daftar dengan
+                    </span>
+                    <div className="flex-1 border-t border-[#E5E2DC] dark:border-[#2E2E32]" />
                   </div>
                   <div className="mt-3.5">
                     <GoogleAuthButton label="Lanjutkan dengan Google" disabled={anyBusy} />
                   </div>
                 </div>
 
-                <p className="mt-5 text-center text-body-sm text-[#66645E]">
+                <p className="mt-5 text-center text-body-sm text-[#66645E] dark:text-[#A09E97]">
                   Sudah punya akun?{' '}
                   <button
                     type="button"
                     onClick={() => switchAuthMode('login')}
-                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
+                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A] dark:text-[#FF7338] dark:hover:text-[#FF8A54]"
                   >
                     Masuk
                   </button>
@@ -1239,12 +1300,12 @@ export function LoginPage({ initialMode }) {
               </div>
             </section>
 
-            {/* KOLOM KANAN: Halaman Masuk 2 Langkah */}
+            {/* KOLOM KANAN: Halaman Masuk 2 Langkah (selalu Light Mode tanpa ThemeToggle) */}
             <section
               aria-label="Masuk ke akun warung"
               aria-hidden={isRegister}
               inert={isRegister ? true : undefined}
-              className="flex min-h-dvh flex-col items-center justify-center py-6 pr-7 pl-10 lg:py-8 lg:pr-10 lg:pl-14 xl:pr-14 xl:pl-20"
+              className="relative flex min-h-dvh flex-col items-center justify-center bg-[#FFFFFF] py-6 pr-7 pl-10 lg:py-8 lg:pr-10 lg:pl-14 xl:pr-14 xl:pl-20"
             >
               <div
                 className={cn(
@@ -1274,7 +1335,11 @@ export function LoginPage({ initialMode }) {
                       !isRegister ? 'translate-x-0 scale-100 delay-300' : 'translate-x-5 scale-90',
                     )}
                   >
-                    <JarvisMascot variant={mascotVariant} size="sm" />
+                    <JarvisMascot
+                      variant={mascotVariant}
+                      size="sm"
+                      forceLight={isLoginForceLight}
+                    />
                   </div>
                 </div>
 
@@ -1414,7 +1479,12 @@ export function LoginPage({ initialMode }) {
 
       {/* Sheet Lupa Kata Sandi */}
       <Sheet open={forgotOpen} onOpenChange={setForgotOpen}>
-        <SheetContent side="responsive" desktopWidth="md:w-[420px]" ariaLabel="Lupa kata sandi">
+        <SheetContent
+          side="responsive"
+          desktopWidth="md:w-[420px]"
+          ariaLabel="Lupa kata sandi"
+          className={cn(isLoginForceLight && 'auth-force-light')}
+        >
           <SheetHeader>
             <SheetTitle>Atur Ulang Kata Sandi</SheetTitle>
             <SheetDescription>
@@ -1432,6 +1502,10 @@ export function LoginPage({ initialMode }) {
                   onChange={(e) => setForgotEmail(e.target.value)}
                   placeholder="budi@warungberkah.id"
                   autoComplete="email"
+                  className={cn(
+                    isLoginForceLight &&
+                      'border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] placeholder:text-[#66645E] dark:border-[#E5E2DC] dark:bg-[#FFFFFF] dark:text-[#202022] dark:placeholder:text-[#66645E]',
+                  )}
                 />
               </div>
               {forgotStatus ? (

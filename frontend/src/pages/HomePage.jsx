@@ -100,7 +100,7 @@ function HomeSkeleton() {
             <div className="h-5 w-36 rounded-xs bg-muted animate-skeleton" />
             <div className="h-4 w-20 rounded-xs bg-muted animate-skeleton" />
           </div>
-          <div className="divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-card">
+          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="flex items-center justify-between gap-3 px-4 py-3.5">
                 <div className="min-w-0 flex-1 space-y-2">
@@ -231,25 +231,36 @@ export function HomePage() {
           type="button"
           onClick={() => navigate('/laporan')}
           className={cn(
-            'flex min-w-0 flex-col justify-between rounded-xl border border-[#202022] bg-[#202022] p-4 text-left text-white',
-            'transition-all duration-150 ease-out hover:bg-primary-hover active:scale-[0.98] active:bg-primary-hover',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-[#202022] bg-[#202022] p-4 text-left text-white dark:border-[#F55814]/40 dark:bg-[#242428]',
+            'transition-all duration-150 ease-out hover:bg-[#363639] active:scale-[0.98] active:bg-[#363639] dark:hover:bg-[#2C2C32] dark:active:bg-[#2C2C32]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-caption font-semibold text-[#B8B5AE]">
+            <span className="truncate text-caption font-semibold text-[#B8B5AE] dark:text-[#A09E97]">
               Omzet Hari Ini
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[#F55814]" aria-hidden="true" />
+            <ChevronRight
+              className="h-4 w-4 shrink-0 text-[#F55814] dark:text-[#FF7338]"
+              aria-hidden="true"
+            />
           </div>
-          <p className="mt-2 whitespace-nowrap text-[16px] leading-6 font-bold text-white sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
-            <AnimatedCounter value={omzetToday} formatCurrency className="text-white" />
+          <p className="mt-2 whitespace-nowrap text-[16px] leading-6 font-bold text-white dark:text-[#F5F4F0] sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+            <AnimatedCounter value={omzetToday} formatCurrency className="text-white dark:text-[#F5F4F0]" />
           </p>
-          <p className="mt-1 truncate text-caption text-[#A8A59E] tabular-nums">
+          <p className="mt-1 truncate text-caption text-[#A8A59E] tabular-nums dark:text-[#A09E97]">
             {transactionCountToday > 0 ? (
               <>
-                <AnimatedCounter value={transactionCountToday} className="text-[#A8A59E]" /> transaksi · Kas{' '}
-                <AnimatedCounter value={cashInToday} formatCurrency className="text-[#A8A59E]" />
+                <AnimatedCounter
+                  value={transactionCountToday}
+                  className="text-[#A8A59E] dark:text-[#A09E97]"
+                />{' '}
+                transaksi · Kas{' '}
+                <AnimatedCounter
+                  value={cashInToday}
+                  formatCurrency
+                  className="text-[#A8A59E] dark:text-[#A09E97]"
+                />
               </>
             ) : (
               'Belum ada transaksi hari ini'
@@ -262,21 +273,21 @@ export function HomePage() {
           type="button"
           onClick={() => navigate('/laporan')}
           className={cn(
-            'flex min-w-0 flex-col justify-between rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] p-4 text-left',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
             'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-caption font-semibold text-[#66645E]">
+            <span className="truncate text-caption font-semibold text-muted-foreground">
               Untung Bersih
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[#66645E]" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </div>
-          <p className="mt-2 whitespace-nowrap text-[16px] leading-6 font-bold text-[#202022] sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+          <p className="mt-2 whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
             <AnimatedCounter value={profitToday} formatCurrency />
           </p>
-          <p className="mt-1 truncate text-caption text-[#66645E] tabular-nums">
+          <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
             Margin{' '}
             <AnimatedCounter
               value={omzetToday > 0 ? marginPercent : 0}
@@ -291,21 +302,21 @@ export function HomePage() {
           type="button"
           onClick={() => navigate('/transaksi?tab=kasbon')}
           className={cn(
-            'flex min-w-0 flex-col justify-between rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] p-4 text-left',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
             'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-caption font-semibold text-[#66645E]">
+            <span className="truncate text-caption font-semibold text-muted-foreground">
               Kasbon Aktif
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[#66645E]" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </div>
-          <p className="mt-2 whitespace-nowrap text-[16px] leading-6 font-bold text-[#202022] sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+          <p className="mt-2 whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
             <AnimatedCounter value={totalKasbonActive} formatCurrency />
           </p>
-          <p className="mt-1 truncate text-caption text-[#66645E] tabular-nums">
+          <p className="mt-1 truncate text-caption text-muted-foreground tabular-nums">
             <AnimatedCounter value={kasbonCustomerCount} /> pelanggan belum lunas
           </p>
         </button>
@@ -315,19 +326,19 @@ export function HomePage() {
           type="button"
           onClick={() => navigate('/restock')}
           className={cn(
-            'flex min-w-0 flex-col justify-between rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] p-4 text-left',
+            'flex min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-4 text-left',
             'transition-all duration-150 ease-out hover:bg-muted/40 active:scale-[0.98] active:bg-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-caption font-semibold text-[#66645E]">
+            <span className="truncate text-caption font-semibold text-muted-foreground">
               Peringatan Stok
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[#66645E]" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <p className="whitespace-nowrap text-[16px] leading-6 font-bold text-[#202022] sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
+            <p className="whitespace-nowrap text-[16px] leading-6 font-bold text-foreground sm:text-[20px] sm:leading-7 lg:text-[17px] lg:leading-6 xl:text-metric">
               <AnimatedCounter value={lowStockCount} suffix=" produk" />
             </p>
           </div>
@@ -362,7 +373,7 @@ export function HomePage() {
                 variant={mascotVariant}
                 size="sm"
                 showBackdrop
-                className="mt-0.5 rounded-full border-border bg-card"
+                className="mt-0.5 rounded-full border-border bg-card dark:bg-[#FBFAF6]"
               />
               <div className="min-w-0 flex-1 space-y-1">
                 <h2 className="text-section text-foreground">{greeting}, mau catat apa?</h2>
@@ -520,7 +531,7 @@ export function HomePage() {
           </div>
 
           {recentTransactions.length === 0 ? (
-            <Card className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[#E5E2DC] bg-card px-4 py-8 text-center">
+            <Card className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card px-4 py-8 text-center">
               <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <ReceiptText className="h-7 w-7" aria-hidden="true" />
               </span>
@@ -538,7 +549,7 @@ export function HomePage() {
               </Button>
             </Card>
           ) : (
-            <Card className="divide-y divide-[#E5E2DC] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-card">
+            <Card className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
               {recentTransactions.slice(0, 5).map((trx) => {
                 const badge = getPaymentBadge(trx);
                 const displayStatus = trx.displayStatus || trx.status;

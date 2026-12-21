@@ -111,7 +111,7 @@ const DialogContent = React.forwardRef(
       <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
         {/* Overlay solid 40% tanpa backdrop-blur (DESIGN.md §4.4 & §7) */}
         <div
-          className="fixed inset-0 bg-[#202022]/40 animate-fade-in"
+          className="fixed inset-0 bg-[#202022]/40 dark:bg-black/65 animate-fade-in"
           aria-hidden="true"
           onClick={() => {
             if (dismissible) onOpenChange(false);

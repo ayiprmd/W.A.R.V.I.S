@@ -621,7 +621,7 @@ export function HITLCard({
                 href={card.waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-status-safe-fg px-4 py-2.5 text-label font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[#166534] px-4 py-2.5 text-label font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:bg-[#15803D]"
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 Buka WhatsApp

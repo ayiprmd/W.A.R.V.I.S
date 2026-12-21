@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* == 1. Nilai Mentah Design Tokens (DESIGN.md §2.4, Swiss Modernist Flat Solid) == */
 :root {
@@ -66,6 +67,81 @@
   --sidebar-accent-foreground: #202022;
   --sidebar-border: #E5E2DC;
   --sidebar-ring: #202022;
+
+  /* Elevasi Terbatas (Light) */
+  --shadow-nav: 0 -1px 0 0 #E5E2DC, 0 -4px 16px 0 rgba(32, 32, 34, 0.06);
+  --shadow-fab: 0 4px 12px 0 rgba(32, 32, 34, 0.16);
+  --shadow-sheet: 0 -8px 24px 0 rgba(32, 32, 34, 0.10);
+}
+
+/* == 1b. Palet Dark Mode Terkunci (Warm Matte Charcoal, DESIGN.md §2.1E) == */
+.dark {
+  --background: #141415;           /* canvas utama */
+  --foreground: #F5F4F0;           /* teks utama */
+  --card: #1C1C1E;                 /* surface / kartu / navbar / sidebar */
+  --card-foreground: #F5F4F0;
+  --popover: #1C1C1E;
+  --popover-foreground: #F5F4F0;
+  --muted: #252528;                /* elevated surface / input read-only / hover ringan */
+  --muted-foreground: #A09E97;     /* teks sekunder / muted */
+  --border: #2E2E32;               /* border / garis struktur */
+  --input: #2E2E32;
+
+  /* Brand Accent & Tombol */
+  --brand: #F55814;                /* Signal Orange solid */
+  --brand-foreground: #FFFFFF;
+  --brand-hover: #FF6A2B;
+  --brand-soft: rgba(245, 88, 20, 0.16);
+  --brand-soft-foreground: #FF8A54;
+
+  --primary: #F5F4F0;              /* Primary Structural Button: kontras tinggi di latar gelap */
+  --primary-foreground: #141415;
+  --primary-hover: #E5E2DC;
+  --secondary: #252528;            /* Secondary Button fill */
+  --secondary-foreground: #F5F4F0;
+  --secondary-hover: #2E2E32;
+  --accent: rgba(245, 88, 20, 0.16);
+  --accent-foreground: #FF8A54;
+  --ring: #F5F4F0;
+
+  /* Destruktif */
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  --destructive-hover: #DC2626;
+
+  /* Status Semantik di Dark Mode (latar transparan lembut + teks terang kontras) */
+  --status-safe-bg: rgba(16, 185, 129, 0.15);     --status-safe-fg: #6EE7B7;
+  --status-warning-bg: rgba(245, 158, 11, 0.15);  --status-warning-fg: #FCD34D;
+  --status-critical-bg: rgba(239, 68, 68, 0.15);  --status-critical-fg: #FCA5A5;
+  --status-neutral-bg: #252528;                   --status-neutral-fg: #C5C3BC;
+
+  /* Alias semantik teks/ikon */
+  --success: #6EE7B7;
+  --warning: #FCD34D;
+  --danger: #F87171;
+  --neutral-status: #C5C3BC;
+
+  /* Grafik (recharts) */
+  --chart-1: #F5F4F0;              /* Omzet */
+  --chart-2: #F55814;              /* Estimasi laba */
+  --chart-3: #A09E97;              /* Label sumbu */
+  --chart-4: #2E2E32;              /* Grid */
+  --chart-5: rgba(245, 88, 20, 0.16);
+
+  /* Sidebar */
+  --sidebar: #1C1C1E;
+  --sidebar-foreground: #F5F4F0;
+  --sidebar-primary: #F55814;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: rgba(245, 88, 20, 0.16);
+  --sidebar-accent-foreground: #FF8A54;
+  --sidebar-border: #2E2E32;
+  --sidebar-ring: #F5F4F0;
+
+  /* Elevasi Terbatas (Dark) */
+  --shadow-nav: 0 -1px 0 0 #2E2E32, 0 -4px 16px 0 rgba(0, 0, 0, 0.38);
+  --shadow-fab: 0 4px 14px 0 rgba(0, 0, 0, 0.45);
+  --shadow-sheet: 0 -8px 28px 0 rgba(0, 0, 0, 0.48);
 }
 
 /* == 2. Jembatan ke Utility Tailwind v4 (@theme inline) == */
@@ -159,11 +235,6 @@
   --radius-lg: 12px;   /* dialog */
   --radius-xl: 16px;   /* kartu */
   --radius-2xl: 24px;  /* sudut atas bottom sheet */
-
-  /* Elevasi Terbatas (DESIGN.md §4.4, hanya elemen melayang) */
-  --shadow-nav: 0 -1px 0 0 #E5E2DC, 0 -4px 16px 0 rgba(32, 32, 34, 0.06);
-  --shadow-fab: 0 4px 12px 0 rgba(32, 32, 34, 0.16);
-  --shadow-sheet: 0 -8px 24px 0 rgba(32, 32, 34, 0.10);
 
   /* Motion (DESIGN.md §5.9) */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
@@ -274,10 +345,10 @@
 
 @keyframes warvis-flash-update {
   0% {
-    background-color: #FFF1EB;
+    background-color: var(--brand-soft);
   }
   100% {
-    background-color: #FFFFFF;
+    background-color: var(--card);
   }
 }
 
@@ -324,6 +395,10 @@
 /* Permukaan SVG floating pill berlekuk & indikator fluid glide mobile */
 .nav-notch-surface {
   filter: drop-shadow(0 10px 24px rgba(32, 32, 34, 0.10));
+}
+
+.dark .nav-notch-surface {
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.48));
 }
 
 .nav-fluid-indicator {
@@ -410,11 +485,34 @@
     );
 }
 
+.dark .landing-hero-atmosphere {
+  background-color: #141415;
+  background-image:
+    radial-gradient(
+      52% 48% at 50% 46%,
+      rgba(245, 88, 20, 0.14) 0%,
+      rgba(245, 88, 20, 0.06) 44%,
+      rgba(20, 20, 21, 0) 100%
+    ),
+    radial-gradient(
+      34% 32% at 50% 50%,
+      rgba(245, 88, 20, 0.08) 0%,
+      rgba(20, 20, 21, 0) 76%
+    );
+}
+
 .landing-cta-atmosphere {
   background-color: #FFFFFF;
   background-image:
     radial-gradient(75% 85% at 50% 0%, rgba(255, 184, 148, 0.26) 0%, rgba(255, 241, 235, 0.45) 45%, rgba(255, 255, 255, 0) 100%),
     linear-gradient(180deg, rgba(255, 241, 235, 0.45) 0%, #FFFFFF 68%, #FFFFFF 100%);
+}
+
+.dark .landing-cta-atmosphere {
+  background-color: #1C1C1E;
+  background-image:
+    radial-gradient(75% 85% at 50% 0%, rgba(245, 88, 20, 0.14) 0%, rgba(245, 88, 20, 0.05) 48%, rgba(28, 28, 30, 0) 100%),
+    linear-gradient(180deg, rgba(245, 88, 20, 0.07) 0%, #1C1C1E 68%, #1C1C1E 100%);
 }
 
 /* Baseline untuk RoughUnderline (animasi stroke-dashoffset dikontrol GSAP ScrollTrigger) */
@@ -435,6 +533,16 @@
   );
 }
 
+.dark .jarvis-command-gradient {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 88, 20, 0.14) 0%,
+    rgba(245, 88, 20, 0.05) 36%,
+    #1C1C1E 74%,
+    #1C1C1E 100%
+  );
+}
+
 .jarvis-command-dots {
   background-image: radial-gradient(rgba(32, 32, 34, 0.11) 1.15px, transparent 1.15px);
   background-size: 16px 16px;
@@ -452,6 +560,10 @@
   );
 }
 
+.dark .jarvis-command-dots {
+  background-image: radial-gradient(rgba(245, 244, 240, 0.09) 1.15px, transparent 1.15px);
+}
+
 /* == 5b. Background Hero Login: Gradasi Bersih Oranye -> Putih == */
 .login-hero-gradient {
   background: linear-gradient(
@@ -461,6 +573,16 @@
     #FF935C 66%,
     #FFD9C5 85%,
     #FFFFFF 100%
+  );
+}
+
+.dark .login-hero-gradient {
+  background: linear-gradient(
+    180deg,
+    #D9480A 0%,
+    #F55814 40%,
+    rgba(245, 88, 20, 0.42) 72%,
+    #141415 100%
   );
 }
 
@@ -476,6 +598,16 @@
   );
 }
 
+.dark .login-blob-gradient {
+  background: linear-gradient(
+    180deg,
+    #E04C0D 0%,
+    #F55814 44%,
+    #BD3E08 78%,
+    #7C2805 100%
+  );
+}
+
 /* Latar card Login/Register dengan gradasi oranye lembut ke putih */
 .auth-card-gradient {
   background: linear-gradient(
@@ -484,6 +616,16 @@
     #FFF5F1 32%,
     #FFFFFF 72%,
     #FFFFFF 100%
+  );
+}
+
+.dark .auth-card-gradient {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 88, 20, 0.16) 0%,
+    rgba(245, 88, 20, 0.06) 34%,
+    #1C1C1E 74%,
+    #1C1C1E 100%
   );
 }
 
@@ -531,6 +673,16 @@
   transition-duration: 65ms;
 }
 
+.dark .auth-press-dark {
+  box-shadow:
+    0 4px 0 0 #C5C3BC,
+    0 8px 18px -6px rgba(0, 0, 0, 0.42);
+}
+
+.dark .auth-press-dark:active:not(:disabled) {
+  box-shadow: 0 1px 0 0 #C5C3BC;
+}
+
 .auth-press-outline {
   box-shadow:
     0 3.5px 0 0 #E5E2DC,
@@ -555,6 +707,106 @@
   transform: translate3d(0, 2.5px, 0) scale(0.99);
   box-shadow: 0 1px 0 0 #DCD8CF;
   transition-duration: 65ms;
+}
+
+.dark .auth-press-outline {
+  box-shadow:
+    0 3.5px 0 0 #2E2E32,
+    0 4px 10px -4px rgba(0, 0, 0, 0.32);
+}
+
+.dark .auth-press-outline:hover:not(:disabled) {
+  border-color: #3E3E44;
+  box-shadow:
+    0 4.5px 0 0 #3A3A40,
+    0 8px 16px -6px rgba(0, 0, 0, 0.40);
+}
+
+.dark .auth-press-outline:active:not(:disabled) {
+  box-shadow: 0 1px 0 0 #2E2E32;
+}
+
+/* Isolasi Light Mode eksplisit khusus halaman Login (/login) meski html.dark aktif */
+.auth-force-light {
+  color-scheme: light;
+  --background: #FBFAF6;
+  --foreground: #202022;
+  --card: #FFFFFF;
+  --card-foreground: #202022;
+  --popover: #FFFFFF;
+  --popover-foreground: #202022;
+  --muted: #F2EFE9;
+  --muted-foreground: #66645E;
+  --border: #E5E2DC;
+  --input: #E5E2DC;
+  --brand: #F55814;
+  --brand-foreground: #FFFFFF;
+  --brand-hover: #D9480A;
+  --brand-soft: #FFF1EB;
+  --brand-soft-foreground: #B83B06;
+  --primary: #202022;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #363639;
+  --secondary: #F2EFE9;
+  --secondary-foreground: #202022;
+  --secondary-hover: #E5E2DC;
+  --accent: #FFF1EB;
+  --accent-foreground: #202022;
+  --ring: #202022;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+  --destructive-hover: #B91C1C;
+  --danger: #991B1B;
+  --shadow-sheet: 0 -8px 24px 0 rgba(32, 32, 34, 0.10);
+}
+
+.dark .auth-force-light .login-hero-gradient {
+  background: linear-gradient(
+    180deg,
+    #F55814 0%,
+    #F86927 42%,
+    #FF935C 66%,
+    #FFD9C5 85%,
+    #FFFFFF 100%
+  );
+}
+
+.dark .auth-force-light .login-blob-gradient {
+  background: linear-gradient(
+    180deg,
+    #F55814 0%,
+    #F86A28 45%,
+    #FF955E 74%,
+    #FFD4BC 92%,
+    #FFEAE0 100%
+  );
+}
+
+.dark .auth-force-light .auth-press-dark {
+  box-shadow:
+    0 4px 0 0 #0E0E10,
+    0 8px 18px -6px rgba(32, 32, 34, 0.28);
+}
+
+.dark .auth-force-light .auth-press-dark:active:not(:disabled) {
+  box-shadow: 0 1px 0 0 #0E0E10;
+}
+
+.dark .auth-force-light .auth-press-outline {
+  box-shadow:
+    0 3.5px 0 0 #E5E2DC,
+    0 4px 10px -4px rgba(32, 32, 34, 0.05);
+}
+
+.dark .auth-force-light .auth-press-outline:hover:not(:disabled) {
+  border-color: #D5D1C8;
+  box-shadow:
+    0 4.5px 0 0 #DCD8CF,
+    0 8px 16px -6px rgba(32, 32, 34, 0.08);
+}
+
+.dark .auth-force-light .auth-press-outline:active:not(:disabled) {
+  box-shadow: 0 1px 0 0 #DCD8CF;
 }
 
 .auth-press-subtle {

@@ -289,10 +289,10 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
           ref={trackPathRef}
           d=""
           fill="none"
-          stroke="#E5E2DC"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeDasharray="6 6"
+          className="stroke-[#E5E2DC] dark:stroke-[#2E2E32]"
         />
         <path
           ref={progressPathRef}
@@ -327,7 +327,7 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
                   }}
                   data-roadmap-node={step.number}
                   data-active="false"
-                  className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#E5E2DC] bg-[#FFFFFF] font-mono text-sm font-semibold text-[#66645E] tabular-nums transition-[background-color,border-color,color,box-shadow] duration-300 ease-out motion-reduce:transition-none data-[active=true]:border-[#F55814] data-[active=true]:bg-[#F55814] data-[active=true]:text-white data-[active=true]:ring-4 data-[active=true]:ring-[#FFF1EB] md:h-12 md:w-12"
+                  className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#E5E2DC] bg-[#FFFFFF] font-mono text-sm font-semibold text-[#66645E] tabular-nums transition-[background-color,border-color,color,box-shadow] duration-300 ease-out motion-reduce:transition-none data-[active=true]:border-[#F55814] data-[active=true]:bg-[#F55814] data-[active=true]:text-white data-[active=true]:ring-4 data-[active=true]:ring-[#FFF1EB] dark:border-[#2E2E32] dark:bg-[#1C1C1E] dark:text-[#A09E97] dark:data-[active=true]:border-[#F55814] dark:data-[active=true]:bg-[#F55814] dark:data-[active=true]:text-white dark:data-[active=true]:ring-[#F55814]/25 md:h-12 md:w-12"
                 >
                   {step.number}
                 </span>
@@ -340,15 +340,19 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
                 data-roadmap-card={step.number}
                 data-active="false"
                 className={cn(
-                  'group col-start-2 row-start-1 flex flex-col gap-2.5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-5 transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-[#D5D0C7] hover:shadow-[0_12px_28px_rgba(32,32,34,0.07)] data-[active=true]:border-[#F55814]/35 data-[active=true]:hover:border-[#F55814]/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-6',
+                  'group col-start-2 row-start-1 flex flex-col gap-2.5 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-5 transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-[#D5D0C7] hover:shadow-[0_12px_28px_rgba(32,32,34,0.07)] data-[active=true]:border-[#F55814]/35 data-[active=true]:hover:border-[#F55814]/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:border-[#2E2E32] dark:bg-[#1C1C1E] dark:hover:border-[#3E3E44] dark:hover:shadow-[0_12px_28px_rgba(0,0,0,0.38)] dark:data-[active=true]:border-[#F55814]/45 sm:p-6',
                   isEven ? 'md:col-start-1 md:row-start-1' : 'md:col-start-3 md:row-start-1',
                 )}
               >
-                <span className="font-mono text-xs font-medium text-[#66645E] tabular-nums transition-colors duration-300 group-data-[active=true]:text-[#F55814] motion-reduce:transition-none">
+                <span className="font-mono text-xs font-medium text-[#66645E] tabular-nums transition-colors duration-300 group-data-[active=true]:text-[#F55814] motion-reduce:transition-none dark:text-[#A09E97] dark:group-data-[active=true]:text-[#FF7338]">
                   Langkah {step.number}
                 </span>
-                <h3 className="text-base font-semibold text-[#202022]">{step.title}</h3>
-                <p className="text-sm leading-relaxed text-[#66645E]">{step.description}</p>
+                <h3 className="text-base font-semibold text-[#202022] dark:text-[#F5F4F0]">
+                  {step.title}
+                </h3>
+                <p className="text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97]">
+                  {step.description}
+                </p>
               </article>
             </li>
           );

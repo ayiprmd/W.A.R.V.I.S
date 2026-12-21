@@ -178,7 +178,7 @@ function PinModalBody({
     >
       {/* Overlay solid 40% tanpa blur */}
       <div
-        className="fixed inset-0 bg-[#202022]/40 animate-fade-in"
+        className="fixed inset-0 bg-[#202022]/40 dark:bg-black/65 animate-fade-in"
         aria-hidden="true"
         onClick={handleClose}
       />

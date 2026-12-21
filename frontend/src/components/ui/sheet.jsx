@@ -133,7 +133,7 @@ const SheetContent = React.forwardRef(
     return createPortal(
       <div className={cn('fixed inset-0', zIndexClass)}>
         <div
-          className="fixed inset-0 bg-[#202022]/40 animate-fade-in"
+          className="fixed inset-0 bg-[#202022]/40 dark:bg-black/65 animate-fade-in"
           aria-hidden="true"
           onClick={() => {
             if (dismissible) onOpenChange(false);

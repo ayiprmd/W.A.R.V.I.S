@@ -6,6 +6,7 @@ import { useJarvis } from '@/context/JarvisContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 
 /**
  * Halaman ringkas Lengkapi Data Toko khusus pengguna Google baru
@@ -86,26 +87,29 @@ export function CompleteStoreSetupPage() {
   const busy = isSubmitting || isSwitchingAccount;
 
   return (
-    <main className="flex min-h-dvh w-full flex-col items-center justify-center bg-[#FBFAF6] px-4 py-8 text-[#202022]">
+    <main className="flex min-h-dvh w-full flex-col items-center justify-center bg-background px-4 py-8 text-foreground">
       <div className="w-full max-w-[420px] space-y-5">
-        <header className="flex items-center gap-2.5">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#202022] font-mono-code text-section font-semibold text-white">
-            N
-          </span>
-          <div className="min-w-0">
-            <h1 className="font-heading text-title font-semibold tracking-[-0.02em] text-[#202022]">
-              Notara
-            </h1>
-            <p className="text-caption text-[#66645E]">Asisten Usaha</p>
+        <header className="flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary font-mono-code text-section font-semibold text-primary-foreground">
+              N
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-heading text-title font-semibold tracking-[-0.02em] text-foreground">
+                Notara
+              </h1>
+              <p className="text-caption text-muted-foreground">Asisten Usaha</p>
+            </div>
           </div>
+          <ThemeToggle size="sm" />
         </header>
 
-        <Card className="border-[#E5E2DC] bg-[#FFFFFF]">
+        <Card className="border-border bg-card">
           <CardHeader className="p-5 pb-0">
-            <CardTitle className="font-heading text-2xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022]">
+            <CardTitle className="font-heading text-2xl leading-[1.08] font-medium tracking-[-0.03em] text-foreground">
               Lengkapi Data Toko
             </CardTitle>
-            <CardDescription className="text-body-sm text-[#66645E]">
+            <CardDescription className="text-body-sm text-muted-foreground">
               Satu langkah lagi sebelum mulai mencatat di warung Anda.
             </CardDescription>
           </CardHeader>
@@ -113,19 +117,19 @@ export function CompleteStoreSetupPage() {
           <CardContent className="p-5">
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {/* Ringkasan Akun Terdaftar (Read-only) */}
-              <div className="rounded-md bg-[#F2EFE9] p-3.5 text-body-sm">
-                <p className="text-caption font-semibold text-[#66645E]">
+              <div className="rounded-md bg-muted p-3.5 text-body-sm">
+                <p className="text-caption font-semibold text-muted-foreground">
                   {user?.authProvider === 'google' ? 'Akun Google' : 'Akun Terdaftar'}
                 </p>
-                <p className="mt-1 truncate font-semibold text-[#202022]">
+                <p className="mt-1 truncate font-semibold text-foreground">
                   {user?.name || 'Pemilik Warung'}
                 </p>
-                <p className="truncate text-body-sm text-[#66645E]">{user?.email || '-'}</p>
+                <p className="truncate text-body-sm text-muted-foreground">{user?.email || '-'}</p>
               </div>
 
               {/* Nama Toko */}
               <div className="space-y-1.5">
-                <Label htmlFor="setup-store-name" className="text-label text-[#202022]">
+                <Label htmlFor="setup-store-name" className="text-label text-foreground">
                   Nama Toko
                 </Label>
                 <Input
@@ -141,7 +145,7 @@ export function CompleteStoreSetupPage() {
                   error={Boolean(errors.storeName)}
                   autoComplete="organization"
                   disabled={busy}
-                  className="bg-[#FFFFFF] text-[#202022] placeholder:text-[#66645E]"
+                  className="bg-card text-foreground placeholder:text-muted-foreground dark:bg-[#252528]"
                 />
                 {errors.storeName ? (
                   <p role="alert" className="text-body-sm text-destructive">
@@ -152,7 +156,7 @@ export function CompleteStoreSetupPage() {
 
               {/* PIN Keamanan 6 Digit */}
               <div className="space-y-1.5">
-                <Label htmlFor="setup-store-pin" className="text-label text-[#202022]">
+                <Label htmlFor="setup-store-pin" className="text-label text-foreground">
                   PIN Keamanan (6 digit)
                 </Label>
                 <div className="relative">
@@ -168,14 +172,14 @@ export function CompleteStoreSetupPage() {
                     error={Boolean(errors.pin)}
                     autoComplete="new-password"
                     disabled={busy}
-                    className="bg-[#FFFFFF] pr-12 font-mono-code tracking-widest text-[#202022] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#66645E]"
+                    className="bg-card pr-12 font-mono-code tracking-widest text-foreground placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground dark:bg-[#252528]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPin((prev) => !prev)}
                     aria-label={showPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
                     disabled={busy}
-                    className="absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-md text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+                    className="absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
                   >
                     {showPin ? (
                       <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -184,7 +188,7 @@ export function CompleteStoreSetupPage() {
                     )}
                   </button>
                 </div>
-                <p className="text-caption text-[#66645E]">
+                <p className="text-caption text-muted-foreground">
                   Dipakai untuk menyetujui aksi penting seperti kirim WhatsApp ke supplier atau
                   hapus data.
                 </p>
@@ -197,7 +201,7 @@ export function CompleteStoreSetupPage() {
 
               {/* Konfirmasi PIN Keamanan */}
               <div className="space-y-1.5">
-                <Label htmlFor="setup-store-confirm-pin" className="text-label text-[#202022]">
+                <Label htmlFor="setup-store-confirm-pin" className="text-label text-foreground">
                   Konfirmasi PIN Keamanan
                 </Label>
                 <div className="relative">
@@ -213,7 +217,7 @@ export function CompleteStoreSetupPage() {
                     error={Boolean(errors.confirmPin)}
                     autoComplete="new-password"
                     disabled={busy}
-                    className="bg-[#FFFFFF] pr-12 font-mono-code tracking-widest text-[#202022] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#66645E]"
+                    className="bg-card pr-12 font-mono-code tracking-widest text-foreground placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground dark:bg-[#252528]"
                   />
                   <button
                     type="button"
@@ -222,7 +226,7 @@ export function CompleteStoreSetupPage() {
                       showConfirmPin ? 'Sembunyikan konfirmasi PIN' : 'Tampilkan konfirmasi PIN'
                     }
                     disabled={busy}
-                    className="absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-md text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+                    className="absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
                   >
                     {showConfirmPin ? (
                       <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -260,7 +264,7 @@ export function CompleteStoreSetupPage() {
                     type="button"
                     disabled={busy}
                     onClick={handleSwitchAccount}
-                    className="inline-flex min-h-12 items-center justify-center px-3 text-body-sm font-semibold text-[#66645E] underline-offset-4 hover:text-[#202022] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+                    className="inline-flex min-h-12 items-center justify-center px-3 text-body-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
                   >
                     Ganti Akun
                   </button>

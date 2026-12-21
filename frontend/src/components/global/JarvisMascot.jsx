@@ -31,6 +31,8 @@ export function JarvisMascot({
   variant = 'idle',
   size = 'md',
   showBackdrop = false,
+  onBrandSurface = false,
+  forceLight = false,
   label,
   className,
   ...props
@@ -58,7 +60,12 @@ export function JarvisMascot({
       className={cn(
         'inline-flex shrink-0 select-none items-center justify-center',
         showBackdrop && 'border border-border bg-brand-soft',
+        showBackdrop && !forceLight && 'dark:border-[#2E2E32] dark:bg-[#FBFAF6]',
         showBackdrop && backdropClass,
+        !showBackdrop &&
+          !onBrandSurface &&
+          !forceLight &&
+          'dark:rounded-full dark:bg-[#FBFAF6] dark:p-[2px] dark:ring-1 dark:ring-[#2E2E32]',
         sizeClass,
         className,
       )}

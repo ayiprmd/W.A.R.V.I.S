@@ -151,6 +151,25 @@ Karena aksen brand berwarna oranye (`#F55814`), status peringatan memakai kuning
 | **Kritis / Stok Habis / Kasbon >7 Hari / Risiko Tinggi** | `#FEE2E2` | `#991B1B` | Stok habis, kasbon >7 hari, "Gagal", PIN salah, badge `Risiko Tinggi`. |
 | **Netral / Offline / Dibatalkan** | `#F2EFE9` | `#4A4843` | Offline, "Dibatalkan", "Ditolak", "Kedaluwarsa", kasbon ≤3 hari, badge info netral. |
 
+**E. Palet Dark Mode Terkunci (Warm Matte Charcoal)**
+
+Dark Mode mempertahankan identitas hangat dan minimalis Notara tanpa warna biru dingin generik (`slate-900`, `blue-950`), tanpa efek neon glow, dan tanpa gradien ungu. Diaktifkan melalui class `.dark` pada elemen `<html>` (disimpan di `localStorage` dengan key `notara-theme`, default `'light'`).
+
+| Token | Nilai Dark Mode | Menggantikan (Light) | Peran |
+| --- | --- | --- | --- |
+| `canvas` (`--background`) | `#141415` | `#FBFAF6` | Canvas latar utama halaman. |
+| `surface` (`--card`, `--popover`, `--sidebar`) | `#1C1C1E` | `#FFFFFF` | Kartu, Navbar, Sidebar, Bottom Sheet, Dialog. |
+| `elevated-surface` (`--muted`, `--secondary`) | `#252528` | `#F2EFE9` | Input read-only, hover ringan, inset panel, secondary button. |
+| `border` (`--border`, `--input`) | `#2E2E32` | `#E5E2DC` | Garis struktur dan pembatas kartu 1px solid. |
+| `text-primary` (`--foreground`, `--primary`) | `#F5F4F0` | `#202022` | Teks utama, tombol struktural solid (dengan teks `#141415`), focus ring. |
+| `text-muted` (`--muted-foreground`) | `#A09E97` | `#66645E` | Teks sekunder, label keterangan, placeholder, sumbu grafik. |
+| `brand` (Signal Orange) | `#F55814` (hover `#FF6A2B`, aksen kecil `#FF7338`) | `#F55814` (hover `#D9480A`) | CTA utama, Mic FAB idle, indikator aktif. Teks/ikon aksen kecil memakai `#FF7338` agar kontras tetap tinggi. |
+| `brand-soft` (`--brand-soft`, `--accent`) | `rgba(245, 88, 20, 0.16)` (teks `#FF8A54`) | `#FFF1EB` (teks `#B83B06`) | Badge aktif, nav item aktif, bubble chat pengguna. |
+| `status-safe` | `rgba(16, 185, 129, 0.15)` (`bg-emerald-500/15`) / `#6EE7B7` | `#EAF6EE` / `#166534` | Badge aman, lunas, berhasil dieksekusi. |
+| `status-warning` | `rgba(245, 158, 11, 0.15)` (`bg-amber-500/15`) / `#FCD34D` | `#FEF9C3` / `#854D0E` | Badge stok menipis, risiko sedang, peringatan. |
+| `status-critical` | `rgba(239, 68, 68, 0.15)` (`bg-red-500/15`) / `#FCA5A5` | `#FEE2E2` / `#991B1B` | Badge stok habis, kasbon jatuh tempo, risiko tinggi. |
+| `status-neutral` | `#252528` / `#C5C3BC` | `#F2EFE9` / `#4A4843` | Badge offline, dibatalkan, netral. |
+
 ### 2.2 Aturan Card Tanpa Garis Berwarna & Proporsi `85 / 10 / 5`
 
 **Aturan Wajib Card (Tanpa Garis Berwarna):**

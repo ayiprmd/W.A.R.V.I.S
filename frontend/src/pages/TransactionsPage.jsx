@@ -771,7 +771,7 @@ export function TransactionsPage() {
                       'inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                       isSelected
-                        ? 'border-primary bg-primary text-white'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-card text-foreground hover:bg-muted',
                     )}
                   >
@@ -988,7 +988,7 @@ export function TransactionsPage() {
                       'inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                       isSelected
-                        ? 'border-primary bg-primary text-white'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-card text-foreground hover:bg-muted',
                     )}
                   >
@@ -1159,7 +1159,7 @@ export function TransactionsPage() {
                     className={cn(
                       'flex min-h-12 items-center justify-center rounded-md border text-label font-semibold transition-all duration-150 active:scale-[0.98]',
                       payMethod === 'cash'
-                        ? 'border-primary bg-primary text-white'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-card text-foreground hover:bg-muted',
                     )}
                   >
@@ -1174,7 +1174,7 @@ export function TransactionsPage() {
                     className={cn(
                       'flex min-h-12 items-center justify-center rounded-md border text-label font-semibold transition-all duration-150 active:scale-[0.98]',
                       payMethod === 'kasbon'
-                        ? 'border-primary bg-primary text-white'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-card text-foreground hover:bg-muted',
                     )}
                   >
@@ -1208,7 +1208,7 @@ export function TransactionsPage() {
                             className={cn(
                               'inline-flex min-h-12 items-center rounded-md border px-3 text-caption font-semibold transition-colors',
                               selectedCustomerId === cust.id
-                                ? 'border-primary bg-primary text-white'
+                                ? 'border-primary bg-primary text-primary-foreground'
                                 : 'border-border bg-card text-foreground hover:bg-muted',
                             )}
                           >
@@ -1240,7 +1240,7 @@ export function TransactionsPage() {
                         className={cn(
                           'flex min-h-12 items-center justify-center rounded-md border text-body-sm font-semibold transition-colors',
                           kasbonMode === 'items'
-                            ? 'border-primary bg-primary text-white'
+                            ? 'border-primary bg-primary text-primary-foreground'
                             : 'border-border bg-card text-foreground hover:bg-muted',
                         )}
                       >
@@ -1252,7 +1252,7 @@ export function TransactionsPage() {
                         className={cn(
                           'flex min-h-12 items-center justify-center rounded-md border text-body-sm font-semibold transition-colors',
                           kasbonMode === 'money'
-                            ? 'border-primary bg-primary text-white'
+                            ? 'border-primary bg-primary text-primary-foreground'
                             : 'border-border bg-card text-foreground hover:bg-muted',
                         )}
                       >
@@ -1345,7 +1345,7 @@ export function TransactionsPage() {
                               onClick={() => adjustCartQty(product, 1)}
                               disabled={isOut || qty >= product.stock}
                               aria-label={`Tambah ${product.name}`}
-                              className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-white transition-colors hover:bg-primary-hover disabled:opacity-40"
+                              className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-40"
                             >
                               <Plus className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -1461,7 +1461,7 @@ export function TransactionsPage() {
                             type="button"
                             onClick={() => handleAdjustCorrectItem(item.productId, 1)}
                             aria-label={`Tambah ${item.productName}`}
-                            className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-white hover:bg-primary-hover"
+                            className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground hover:bg-primary-hover"
                           >
                             <Plus className="h-4 w-4" aria-hidden="true" />
                           </button>
@@ -1660,7 +1660,7 @@ export function TransactionsPage() {
                       className={cn(
                         'flex min-h-12 items-center justify-center rounded-md border text-label font-semibold transition-all duration-150 active:scale-[0.98]',
                         payOption === 'full'
-                          ? 'border-primary bg-primary text-white'
+                          ? 'border-primary bg-primary text-primary-foreground'
                           : 'border-border bg-card text-foreground hover:bg-muted',
                       )}
                     >
@@ -1675,7 +1675,7 @@ export function TransactionsPage() {
                       className={cn(
                         'flex min-h-12 items-center justify-center rounded-md border text-label font-semibold transition-all duration-150 active:scale-[0.98]',
                         payOption === 'partial'
-                          ? 'border-primary bg-primary text-white'
+                          ? 'border-primary bg-primary text-primary-foreground'
                           : 'border-border bg-card text-foreground hover:bg-muted',
                       )}
                     >

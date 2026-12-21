@@ -5,6 +5,7 @@ import { ChevronRight, UserCheck, UserPlus } from 'lucide-react';
 import { USE_MOCK } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
+import { useTheme } from '@/context/ThemeContext';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -76,11 +77,14 @@ function GoogleLogoSvg() {
 export function GoogleAuthButton({
   label = 'Lanjutkan dengan Google',
   disabled = false,
+  forceLight = false,
   className,
   buttonClassName,
 }) {
   const { loginWithGoogle } = useAuth();
   const { showToast } = useJarvis();
+  const { isDark } = useTheme();
+  const effectiveDark = !forceLight && isDark;
   const navigate = useNavigate();
   const hasParentProvider = React.useContext(GoogleProviderMountedContext);
 
@@ -195,7 +199,7 @@ export function GoogleAuthButton({
             <GoogleLogin
               onSuccess={handleRealGoogleSuccess}
               onError={() => showToast('Proses Google dibatalkan.', 'neutral')}
-              theme="outline"
+              theme={effectiveDark ? 'filled_black' : 'outline'}
               size="large"
               shape="pill"
               text="continue_with"
@@ -207,7 +211,10 @@ export function GoogleAuthButton({
         ) : (
           <div
             aria-hidden="true"
-            className="h-10 w-full rounded-full border border-[#E5E2DC] bg-[#FFFFFF]"
+            className={cn(
+              'h-10 w-full rounded-full border',
+              forceLight ? 'border-[#E5E2DC] bg-[#FFFFFF]' : 'border-border bg-card',
+            )}
           />
         )}
       </div>
@@ -241,6 +248,8 @@ export function GoogleAuthButton({
         }}
         className={cn(
           'auth-press-outline flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-5 text-body-sm font-semibold text-[#202022] hover:bg-[#FBFAF6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+          !forceLight &&
+            'dark:border-[#2E2E32] dark:bg-[#252528] dark:text-[#F5F4F0] dark:hover:bg-[#2E2E32]',
           buttonClassName,
           className,
         )}
@@ -253,7 +262,11 @@ export function GoogleAuthButton({
         open={pickerOpen}
         onOpenChange={(next) => (!loadingScenario ? setPickerOpen(next) : undefined)}
       >
-        <DialogContent ariaLabel="Simulasi akun Google" dismissible={!loadingScenario}>
+        <DialogContent
+          ariaLabel="Simulasi akun Google"
+          dismissible={!loadingScenario}
+          className={cn(forceLight && 'auth-force-light')}
+        >
           <DialogHeader>
             <DialogTitle>Pilih Simulasi Akun Google</DialogTitle>
             <DialogDescription>

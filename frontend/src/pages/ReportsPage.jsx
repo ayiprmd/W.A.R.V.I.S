@@ -12,6 +12,7 @@ import {
 import { ChartColumn, ChevronRight, Mic, PackageX } from 'lucide-react';
 import { reportService } from '@/services/api';
 import { useJarvis } from '@/context/JarvisContext';
+import { useTheme } from '@/context/ThemeContext';
 import { AnimatedCounter } from '@/components/ui/AnimatedCounter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -71,6 +72,7 @@ function ReportChartTooltip({ active, payload, label }) {
 
 export function ReportsPage() {
   const { dataVersion, simulateVoiceCommand, showToast } = useJarvis();
+  const { isDark } = useTheme();
   const [period, setPeriod] = React.useState('today');
   const [reportState, setReportState] = React.useState({
     loadedKey: '',
@@ -172,7 +174,7 @@ export function ReportsPage() {
                 'transition-all duration-150 ease-out active:scale-[0.98]',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                 isSelected
-                  ? 'border-primary bg-primary text-white'
+                  ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-border bg-card text-foreground hover:bg-muted',
               )}
             >
@@ -322,29 +324,29 @@ export function ReportsPage() {
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
-                    stroke="#E5E2DC"
+                    stroke={isDark ? '#2E2E32' : '#E5E2DC'}
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fill: '#66645E', fontSize: 12 }}
-                    axisLine={{ stroke: '#E5E2DC' }}
+                    tick={{ fill: isDark ? '#A09E97' : '#66645E', fontSize: 12 }}
+                    axisLine={{ stroke: isDark ? '#2E2E32' : '#E5E2DC' }}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={formatCompactAxisRupiah}
-                    tick={{ fill: '#66645E', fontSize: 12 }}
+                    tick={{ fill: isDark ? '#A09E97' : '#66645E', fontSize: 12 }}
                     axisLine={false}
                     tickLine={false}
                     width={52}
                   />
                   <Tooltip
                     content={<ReportChartTooltip />}
-                    cursor={{ fill: '#F2EFE9', opacity: 0.6 }}
+                    cursor={{ fill: isDark ? '#252528' : '#F2EFE9', opacity: 0.6 }}
                   />
                   <Bar
                     dataKey="omzet"
                     name="Omzet"
-                    fill="#202022"
+                    fill={isDark ? '#F5F4F0' : '#202022'}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={28}
                   />

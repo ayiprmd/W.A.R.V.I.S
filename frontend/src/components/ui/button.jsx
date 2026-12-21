@@ -14,13 +14,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-white hover:bg-primary-hover active:bg-primary-hover',
+        default:
+          'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover',
         brand: 'bg-brand text-white font-bold hover:bg-brand-hover active:bg-brand-hover',
         secondary:
-          'border border-border bg-secondary text-[#202022] hover:bg-secondary-hover active:bg-secondary-hover',
+          'border border-border bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-hover',
         outline:
-          'border border-border bg-card text-[#202022] hover:bg-muted active:bg-muted',
-        ghost: 'bg-transparent text-[#202022] hover:bg-muted active:bg-muted',
+          'border border-border bg-card text-foreground hover:bg-muted active:bg-muted',
+        ghost: 'bg-transparent text-foreground hover:bg-muted active:bg-muted',
         destructive:
           'bg-destructive text-white hover:bg-destructive-hover active:bg-destructive-hover',
         destructiveOutline:

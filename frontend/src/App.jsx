@@ -6,6 +6,7 @@ import { useJarvis } from '@/context/JarvisContext';
 import { authService } from '@/services/api';
 import { AppShell } from '@/components/global/AppShell';
 import { GlobalToast } from '@/components/global/GlobalToast';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { AppShellSkeleton, PageContentSkeleton } from '@/components/ui/PageSkeleton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -115,14 +116,17 @@ function ResetPasswordPage() {
   return (
     <main className="min-h-dvh bg-background px-4 py-8 text-foreground">
       <div className="mx-auto flex w-full max-w-[420px] flex-col gap-5">
-        <header className="flex items-center gap-2.5">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary font-mono-code text-section font-semibold text-white">
-            N
-          </span>
-          <div>
-            <h1 className="text-title font-bold text-foreground">Notara</h1>
-            <p className="text-caption text-muted-foreground">Asisten Usaha</p>
+        <header className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary font-mono-code text-section font-semibold text-primary-foreground">
+              N
+            </span>
+            <div>
+              <h1 className="text-title font-bold text-foreground">Notara</h1>
+              <p className="text-caption text-muted-foreground">Asisten Usaha</p>
+            </div>
           </div>
+          <ThemeToggle size="sm" />
         </header>
 
         <Card>
@@ -197,7 +201,7 @@ function LandingLoadingScreen() {
       role="status"
       aria-busy="true"
       aria-label="Memuat halaman utama"
-      className="min-h-dvh bg-[#FBFAF6]"
+      className="min-h-dvh bg-background"
     />
   );
 }

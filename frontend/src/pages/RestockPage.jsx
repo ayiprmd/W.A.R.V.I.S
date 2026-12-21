@@ -822,7 +822,7 @@ export function RestockPage() {
                                           adjustDraftQty(item.productId, item.qtyOrdered, 1)
                                         }
                                         aria-label={`Tambah pesanan ${item.productName}`}
-                                        className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-white hover:bg-primary-hover"
+                                        className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground hover:bg-primary-hover"
                                       >
                                         <Plus className="h-4 w-4" aria-hidden="true" />
                                       </button>
@@ -929,7 +929,7 @@ export function RestockPage() {
                       'inline-flex min-h-12 items-center justify-center rounded-md border px-3.5 text-body-sm font-semibold transition-all duration-150 active:scale-[0.98]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                       isSelected
-                        ? 'border-primary bg-primary text-white'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-card text-foreground hover:bg-muted',
                     )}
                   >
@@ -1203,7 +1203,7 @@ export function RestockPage() {
                               type="button"
                               onClick={() => updateReceiveItemQty(item.productId, 1)}
                               aria-label={`Tambah jumlah terima ${item.productName}`}
-                              className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-white hover:bg-primary-hover"
+                              className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground hover:bg-primary-hover"
                             >
                               <Plus className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -1263,7 +1263,7 @@ export function RestockPage() {
                         className={cn(
                           'flex min-h-12 items-center justify-center rounded-md border px-2 text-center text-caption font-semibold transition-colors',
                           partialAction === 'close'
-                            ? 'border-primary bg-primary text-white'
+                            ? 'border-primary bg-primary text-primary-foreground'
                             : 'border-border bg-card text-foreground hover:bg-muted',
                         )}
                       >
@@ -1275,7 +1275,7 @@ export function RestockPage() {
                         className={cn(
                           'flex min-h-12 items-center justify-center rounded-md border px-2 text-center text-caption font-semibold transition-colors',
                           partialAction === 'wait_remaining'
-                            ? 'border-primary bg-primary text-white'
+                            ? 'border-primary bg-primary text-primary-foreground'
                             : 'border-border bg-card text-foreground hover:bg-muted',
                         )}
                       >
@@ -1381,7 +1381,7 @@ export function RestockPage() {
                     className={cn(
                       'flex min-h-12 items-center justify-center rounded-md border px-2 text-body-sm font-semibold transition-colors',
                       directUsePurchaseUnit
-                        ? 'border-primary bg-primary text-white'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-card text-foreground hover:bg-muted',
                     )}
                   >
@@ -1394,7 +1394,7 @@ export function RestockPage() {
                     className={cn(
                       'flex min-h-12 items-center justify-center rounded-md border px-2 text-body-sm font-semibold transition-colors',
                       !directUsePurchaseUnit
-                        ? 'border-primary bg-primary text-white'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-card text-foreground hover:bg-muted',
                     )}
                   >

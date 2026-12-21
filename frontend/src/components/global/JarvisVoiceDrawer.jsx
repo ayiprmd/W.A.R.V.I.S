@@ -154,7 +154,7 @@ export function JarvisVoiceDrawer() {
         side="responsive"
         desktopWidth="md:w-[420px]"
         ariaLabel="Panel suara Notara"
-        className="h-[85dvh] overflow-hidden md:inset-y-3 md:right-3 md:h-[calc(100dvh-1.5rem)] md:rounded-[20px] md:border md:border-[#E5E2DC] md:shadow-[0_16px_40px_rgba(32,32,34,0.14)]"
+        className="h-[85dvh] overflow-hidden md:inset-y-3 md:right-3 md:h-[calc(100dvh-1.5rem)] md:rounded-[20px] md:border md:border-border md:shadow-[0_16px_40px_rgba(32,32,34,0.14)] dark:md:shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:h-full md:rounded-[19px]">
           {/* Header 56px */}
@@ -235,7 +235,7 @@ export function JarvisVoiceDrawer() {
                       href={msg.waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-status-safe-fg px-3.5 py-2 text-label font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#166534] px-3.5 py-2 text-label font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-[#15803D]"
                     >
                       <ExternalLink className="h-4 w-4" aria-hidden="true" />
                       Buka WhatsApp
