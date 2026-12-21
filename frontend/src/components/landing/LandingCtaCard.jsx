@@ -16,10 +16,10 @@ export function LandingCtaCard({ ref }) {
       data-reveal-single
       className="landing-cta-atmosphere relative overflow-hidden rounded-[28px] border border-[#2E2E32] text-white dark:border-[#E5E2DC] dark:text-[#141415]"
     >
-      {/* Pola titik arsitektural tipis di sisi kanan */}
+      {/* Pola grid arsitektural natural yang memudar halus ke tepi */}
       <div
         aria-hidden="true"
-        className="landing-cta-dots pointer-events-none absolute inset-0 z-0"
+        className="landing-cta-grid pointer-events-none absolute inset-0 z-0"
       />
 
       <div className="relative z-10 grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 sm:py-12 lg:grid-cols-[1.12fr_0.88fr] lg:gap-10 lg:px-12 lg:py-14">
