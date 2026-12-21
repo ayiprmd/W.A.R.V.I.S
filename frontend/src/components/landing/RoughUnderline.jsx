@@ -18,6 +18,7 @@ export function RoughUnderline({
   children,
   initialDelay = 0.16,
   className = '',
+  strokeClassName = 'stroke-[#202022] dark:stroke-[#F55814]',
 }) {
   const rootRef = React.useRef(null);
   const stroke1Ref = React.useRef(null);
@@ -173,7 +174,7 @@ export function RoughUnderline({
           strokeWidth="3.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="rough-stroke-1 stroke-[#202022] dark:stroke-[#F55814]"
+          className={cn('rough-stroke-1', strokeClassName)}
         />
         <path
           ref={stroke2Ref}
@@ -184,7 +185,7 @@ export function RoughUnderline({
           strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="rough-stroke-2 stroke-[#202022] dark:stroke-[#F55814]"
+          className={cn('rough-stroke-2', strokeClassName)}
         />
       </svg>
     </span>

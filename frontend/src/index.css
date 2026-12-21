@@ -502,17 +502,22 @@
 }
 
 .landing-cta-atmosphere {
-  background-color: #FFFFFF;
-  background-image:
-    radial-gradient(75% 85% at 50% 0%, rgba(255, 184, 148, 0.26) 0%, rgba(255, 241, 235, 0.45) 45%, rgba(255, 255, 255, 0) 100%),
-    linear-gradient(180deg, rgba(255, 241, 235, 0.45) 0%, #FFFFFF 68%, #FFFFFF 100%);
+  background-color: #202022;
 }
 
 .dark .landing-cta-atmosphere {
-  background-color: #1C1C1E;
-  background-image:
-    radial-gradient(75% 85% at 50% 0%, rgba(245, 88, 20, 0.14) 0%, rgba(245, 88, 20, 0.05) 48%, rgba(28, 28, 30, 0) 100%),
-    linear-gradient(180deg, rgba(245, 88, 20, 0.07) 0%, #1C1C1E 68%, #1C1C1E 100%);
+  background-color: #F5F4F0;
+}
+
+.landing-cta-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(75% 85% at 80% 35%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.25) 58%, rgba(0, 0, 0, 0) 100%);
+  mask-image: radial-gradient(75% 85% at 80% 35%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.25) 58%, rgba(0, 0, 0, 0) 100%);
+}
+
+.dark .landing-cta-dots {
+  background-image: radial-gradient(rgba(32, 32, 34, 0.08) 1px, transparent 1px);
 }
 
 /* Baseline untuk RoughUnderline (animasi stroke-dashoffset dikontrol GSAP ScrollTrigger) */

@@ -189,7 +189,7 @@ export function GoogleAuthButton({
       <div
         ref={containerRef}
         className={cn(
-          'flex min-h-[44px] w-full max-w-[400px] items-center justify-center',
+          'flex min-h-10 w-full max-w-[400px] items-center justify-center',
           (disabled || loadingScenario) && 'pointer-events-none opacity-55',
           className,
         )}
@@ -247,7 +247,7 @@ export function GoogleAuthButton({
           setPickerOpen(true);
         }}
         className={cn(
-          'auth-press-outline flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-5 text-body-sm font-semibold text-[#202022] hover:bg-[#FBFAF6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+          'mx-auto flex h-10 w-full max-w-[400px] items-center justify-center gap-2.5 rounded-full border border-[#DADCE0] bg-[#FFFFFF] px-4 text-[14px] font-medium text-[#202022] transition-colors duration-150 hover:border-[#D2D5DB] hover:bg-[#F8F9FA] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
           !forceLight &&
             'dark:border-[#2E2E32] dark:bg-[#252528] dark:text-[#F5F4F0] dark:hover:bg-[#2E2E32]',
           buttonClassName,

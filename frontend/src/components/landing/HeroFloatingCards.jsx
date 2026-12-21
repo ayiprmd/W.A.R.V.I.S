@@ -8,7 +8,7 @@ const FLOATING_LIGHT_CARD_CLASS =
   'w-56 rounded-2xl border border-[#E5E2DC]/90 bg-[#FFFFFF]/90 p-4 shadow-[0_12px_32px_rgba(32,32,34,0.06)] backdrop-blur-md will-change-transform [backface-visibility:hidden] transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-0 group-hover:-translate-y-1.5 group-hover:border-[#D5D0C7] group-hover:shadow-[0_20px_40px_rgba(32,32,34,0.10)] motion-reduce:transition-none motion-reduce:transform-none dark:border-[#2E2E32] dark:bg-[#1C1C1E]/90 dark:shadow-[0_12px_32px_rgba(0,0,0,0.38)] dark:group-hover:border-[#3E3E44] dark:group-hover:shadow-[0_20px_40px_rgba(0,0,0,0.5)]';
 
 const FLOATING_DARK_CARD_CLASS =
-  'w-56 rounded-2xl border border-[#202022] bg-[#202022] p-4 text-white shadow-[0_14px_34px_rgba(32,32,34,0.18)] will-change-transform [backface-visibility:hidden] transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-0 group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_rgba(32,32,34,0.24)] motion-reduce:transition-none motion-reduce:transform-none dark:border-[#3A3A40] dark:bg-[#242428] dark:shadow-[0_14px_34px_rgba(0,0,0,0.48)] dark:group-hover:shadow-[0_22px_44px_rgba(0,0,0,0.6)]';
+  'w-56 rounded-2xl border border-[#202022] bg-[#202022] p-4 text-white shadow-[0_14px_34px_rgba(32,32,34,0.18)] will-change-transform [backface-visibility:hidden] transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-0 group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_rgba(32,32,34,0.24)] motion-reduce:transition-none motion-reduce:transform-none dark:border-[#E5E2DC] dark:bg-[#F5F4F0] dark:text-[#141415] dark:shadow-[0_14px_34px_rgba(0,0,0,0.48)] dark:group-hover:shadow-[0_22px_44px_rgba(0,0,0,0.6)]';
 
 /**
  * 4 Kartu mikro melayang di sisi kiri & kanan Hero khusus desktop lebar (>= 1280px).
@@ -64,13 +64,13 @@ export function HeroFloatingCards({ anchorRefs, scrollWrapperRefs, introWrapperR
         <div ref={setScrollRef(1)} data-hero-card-scroll className="flow-root will-change-transform">
           <div ref={setIntroRef(1)} data-hero-card-intro className={FLOATING_CARD_HITBOX_CLASS}>
             <article className={cn(FLOATING_DARK_CARD_CLASS, 'rotate-2')}>
-              <p className="text-xs font-medium text-[#B8B5AE] dark:text-[#A09E97]">
+              <p className="text-xs font-medium text-[#B8B5AE] dark:text-[#66645E]">
                 Omzet Hari Ini
               </p>
-              <p className="mt-1.5 font-mono text-[22px] leading-tight font-semibold tracking-[-0.02em] text-white tabular-nums dark:text-[#F5F4F0]">
+              <p className="mt-1.5 font-mono text-[22px] leading-tight font-semibold tracking-[-0.02em] text-white tabular-nums dark:text-[#141415]">
                 Rp 212.500
               </p>
-              <p className="mt-2 text-xs text-[#B8B5AE] tabular-nums dark:text-[#A09E97]">
+              <p className="mt-2 text-xs text-[#B8B5AE] tabular-nums dark:text-[#66645E]">
                 Margin 19,3% · 6 transaksi
               </p>
             </article>

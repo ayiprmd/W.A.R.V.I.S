@@ -18,13 +18,13 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { BackToTopButton } from '@/components/landing/BackToTopButton';
+import { LandingCtaCard } from '@/components/landing/LandingCtaCard';
 import { LandingHero } from '@/components/landing/LandingHero';
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
 import { HowItWorksRoadmap } from '@/components/landing/HowItWorksRoadmap';
 import { RoughUnderline } from '@/components/landing/RoughUnderline';
 import { SplitWords } from '@/components/landing/SplitWords';
 import { useLandingLenis } from '@/components/landing/useLandingLenis';
-import { Badge } from '@/components/ui/badge';
 import { AppShellSkeleton } from '@/components/ui/PageSkeleton';
 import { cn } from '@/lib/utils';
 
@@ -370,40 +370,42 @@ export function LandingPage() {
             </div>
 
             <div data-reveal-group className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
-              {/* Kartu 1: Hero Gelap Matte Charcoal */}
+              {/* Kartu 1: Kartu Kontras Terbalik (Matte Charcoal di Light Mode, Warm White di Dark Mode) */}
               <div
                 data-reveal-item
                 className={cn(
-                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#202022] bg-[#202022] p-6 text-white dark:border-[#3A3A40] dark:bg-[#242428]',
+                  'flex flex-col justify-between gap-5 rounded-2xl border border-[#202022] bg-[#202022] p-6 text-white dark:border-[#E5E2DC] dark:bg-[#F5F4F0] dark:text-[#141415]',
                   DARK_CARD_HOVER_CLASS,
                 )}
               >
                 <div className="space-y-2">
-                  <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-[#FFE2D2]">
-                    Ringkasan Otomatis
-                  </span>
-                  <h3 className="text-lg font-semibold text-white dark:text-[#F5F4F0]">
+                  <h3 className="text-lg font-semibold text-white dark:text-[#141415]">
                     Catat Penjualan &amp; Laba Otomatis
                   </h3>
-                  <p className="text-sm leading-relaxed text-[#B8B5AE] dark:text-[#A09E97]">
+                  <p className="text-sm leading-relaxed text-[#B8B5AE] dark:text-[#66645E]">
                     Sebut barang yang laku, Notara langsung menghitung omzet, modal pokok, dan
                     margin harian.
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-                  <div className="flex items-center justify-between gap-3">
+                <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3.5 dark:border-[#E5E2DC] dark:bg-[#FFFFFF]">
+                  <div className="flex items-end justify-between gap-3">
                     <div>
-                      <p className="text-xs font-medium text-[#B8B5AE] dark:text-[#A09E97]">
+                      <p className="text-xs font-medium text-[#B8B5AE] dark:text-[#66645E]">
                         Omzet Hari Ini
                       </p>
-                      <p className="mt-1 font-mono text-xl font-bold text-white tabular-nums dark:text-[#F5F4F0] sm:text-2xl">
+                      <p className="mt-1 font-mono text-xl font-bold text-white tabular-nums dark:text-[#141415] sm:text-2xl">
                         Rp 212.500
                       </p>
                     </div>
-                    <span className="inline-flex items-center rounded-full bg-[#FFF1EB] px-2.5 py-1 font-mono text-xs font-semibold text-[#B83B06] tabular-nums dark:bg-[#F55814]/20 dark:text-[#FF8A54]">
-                      Margin 19,3%
-                    </span>
+                    <div className="text-right">
+                      <p className="text-[11px] font-medium text-[#B8B5AE] dark:text-[#66645E]">
+                        Margin
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-white tabular-nums dark:text-[#141415]">
+                        19,3%
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -436,7 +438,13 @@ export function LandingPage() {
                       Minyak Goreng Bimoli 1L, Gula
                     </p>
                   </div>
-                  <Badge variant="critical">Lewat 7 hari</Badge>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#991B1B] dark:text-[#FCA5A5]">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[#DC2626] dark:bg-[#F87171]"
+                      aria-hidden="true"
+                    />
+                    <span>Lewat 7 hari</span>
+                  </span>
                 </div>
               </div>
 
@@ -467,7 +475,13 @@ export function LandingPage() {
                       Sisa 4 pouch · Laku 3/hari
                     </p>
                   </div>
-                  <Badge variant="critical">Perlu restock</Badge>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#854D0E] dark:text-[#FCD34D]">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[#854D0E] dark:bg-[#FCD34D]"
+                      aria-hidden="true"
+                    />
+                    <span>Perlu restock</span>
+                  </span>
                 </div>
               </div>
 
@@ -489,16 +503,19 @@ export function LandingPage() {
                   </p>
                 </div>
 
-                <div className="space-y-2 rounded-xl bg-[#F2EFE9] p-3.5 text-xs text-[#202022] dark:bg-[#252528] dark:text-[#F5F4F0]">
+                <div className="space-y-2 rounded-xl border border-[#E5E2DC] bg-[#FBFAF6] px-4 py-3 text-xs text-[#202022] dark:border-[#2E2E32] dark:bg-[#141415] dark:text-[#F5F4F0]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-[#202022] dark:text-[#F5F4F0]">
                       <MessageSquare
-                        className="h-3.5 w-3.5 text-[#F55814] dark:text-[#FF7338]"
+                        className="h-3.5 w-3.5 text-[#66645E] dark:text-[#A09E97]"
                         aria-hidden="true"
                       />
                       <span>Agen Tirta Jaya</span>
                     </span>
-                    <Badge variant="high">Butuh PIN</Badge>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#66645E] dark:text-[#A09E97]">
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                      <span>Butuh PIN</span>
+                    </span>
                   </div>
                   <p className="leading-relaxed text-[#66645E] dark:text-[#A09E97]">
                     Pesan Aqua 600ml 2 dus dan Teh Pucuk 350ml 1 dus untuk stok besok pagi.
@@ -589,38 +606,7 @@ export function LandingPage() {
           </div>
 
           <div className="mx-auto mt-14 max-w-5xl px-4 sm:mt-20">
-            <div
-              ref={ctaSectionRef}
-              data-reveal-single
-              className="landing-cta-atmosphere rounded-3xl border border-[#E5E2DC] px-6 py-12 text-center dark:border-[#2E2E32] sm:px-10 sm:py-16"
-            >
-              <SplitWords
-                as="h2"
-                data-scroll-heading
-                className="mx-auto max-w-2xl font-heading text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] dark:text-[#F5F4F0] sm:text-4xl"
-              >
-                Siap bereskan catatan warung hari ini?
-              </SplitWords>
-              <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97] sm:text-base">
-                Buka akun toko baru dalam hitungan menit, atau masuk ke warung Anda sekarang.
-              </p>
-
-              <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-                <Link
-                  to="/register"
-                  className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#F55814] px-6 py-3 text-[15px] font-semibold text-white transition-all duration-150 hover:bg-[#D9480A] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:hover:bg-[#FF6A2B] dark:focus-visible:ring-[#F5F4F0]"
-                >
-                  Daftar Toko
-                </Link>
-
-                <Link
-                  to="/login"
-                  className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#FFFFFF] px-6 py-3 text-[15px] font-semibold text-[#202022] transition-all duration-150 hover:bg-[#F2EFE9] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:border-[#2E2E32] dark:bg-[#252528] dark:text-[#F5F4F0] dark:hover:bg-[#2E2E32] dark:focus-visible:ring-[#F5F4F0]"
-                >
-                  Masuk
-                </Link>
-              </div>
-            </div>
+            <LandingCtaCard ref={ctaSectionRef} />
           </div>
         </section>
       </main>

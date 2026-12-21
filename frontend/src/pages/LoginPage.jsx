@@ -24,8 +24,6 @@ import {
 } from '@/components/auth/GoogleAuthButton';
 import { HoneypotField } from '@/components/auth/HoneypotField';
 import { TypewriterHeadline } from '@/components/auth/TypewriterHeadline';
-import { JarvisMascot } from '@/components/global/JarvisMascot';
-import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { AppShellSkeleton } from '@/components/ui/PageSkeleton';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -190,33 +188,7 @@ function buildMorphingBlobPath(fromU, toU, rawProgress, isTrail = false) {
   return formatEdgeToClosedBlobPath(L, R);
 }
 
-function MiniDuckIcon({ className }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className={cn('h-5 w-5 shrink-0', className)}
-    >
-      <path
-        d="M6.8 13.5C5.6 14.8 4.1 14.7 3.2 14c-.6.5-.5 1.8.4 3.3 1 1.7 3.1 2.7 5.7 2.7 3 0 5-1.3 5.3-3.4.2-1.6-.6-2.8-2.2-3.3H6.8Z"
-        fill="currentColor"
-      />
-      <path
-        d="M8.3 6.2C8.3 4.6 9.7 4 10.1 5.2c.5-.8 1.5-.5 1.4.8a4.1 4.1 0 1 1-3.2.2Z"
-        fill="currentColor"
-      />
-      <path
-        d="M14.1 9.4c1.5-.4 3.8-.2 4.5.7.4.6 0 1.5-.9 1.9-1.2.4-2.7.2-3.6-.3-.3-.7-.3-1.6 0-2.3Z"
-        fill="#F55814"
-      />
-      <circle cx="11.9" cy="8.7" r="0.85" fill="#202022" />
-    </svg>
-  );
-}
-
-export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
+export function LoginPage({ initialMode, forceLight }) {
   const { loginManual, registerManual, loginDemoMode } = useAuth();
   const { showToast } = useJarvis();
   const { canInstall, promptInstall } = usePwaInstall();
@@ -226,8 +198,7 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
   const routeMode = location.pathname === '/register' ? 'register' : 'login';
   const authMode = initialMode || routeMode;
   const isRegister = authMode === 'register';
-  const isLoginForceLight = forceLight ?? !isRegister;
-  const shouldHideThemeToggle = hideThemeToggle ?? !isRegister;
+  const isLoginForceLight = forceLight ?? true;
   const incomingRegisteredEmail =
     typeof location.state?.registeredEmail === 'string' ? location.state.registeredEmail : '';
 
@@ -253,7 +224,6 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
   const [submitError, setSubmitError] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isEnteringDemo, setIsEnteringDemo] = React.useState(false);
-  const [loginSuccess, setLoginSuccess] = React.useState(false);
 
   // State Daftar (ringkas: Email, Kata Sandi, Konfirmasi Sandi + Honeypot)
   const [regEmail, setRegEmail] = React.useState('');
@@ -272,7 +242,6 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
     displayText: typewriterTitle,
     fullText: typewriterFullTitle,
     activeIndex: activeSlideIndex,
-    isTyping: isTypewriterTyping,
     prefersReducedMotion: isReducedMotion,
   } = useTypewriter(PROMO_TITLES, {
     typeSpeed: 52,
@@ -452,7 +421,6 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
       if (result?.needsStoreSetup || result?.needsOnboarding) {
         navigate('/lengkapi-toko', { replace: true });
       } else {
-        setLoginSuccess(true);
         showToast('Berhasil masuk ke toko.', 'success');
         navigate('/', { replace: true });
       }
@@ -559,8 +527,6 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
     }
   };
 
-  const mascotVariant = loginSuccess ? 'happy' : 'idle';
-  const mobileMascotVariant = loginSuccess ? 'happy' : isTypewriterTyping ? 'speaking' : 'idle';
   const anyBusy = isSubmitting || isRegSubmitting || isEnteringDemo;
 
   const initialTargetU = isRegister ? 1 : 0;
@@ -573,16 +539,18 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
         label="Lanjutkan dengan Google"
         disabled={anyBusy}
         forceLight={isLoginForceLight}
+        className="mx-auto"
       />
 
       <Button
         type="button"
-        variant="default"
+        variant="outline"
+        size="compact"
         disabled={anyBusy}
         onClick={openEmailLoginStep}
-        className="auth-press-dark h-12 w-full rounded-full bg-[#202022] px-5 text-body-sm font-semibold text-white hover:bg-[#363639]"
+        className="mx-auto flex h-10 min-h-10 w-full max-w-[400px] items-center justify-center gap-2.5 rounded-full border border-[#DADCE0] bg-[#FFFFFF] px-4 py-0 text-[14px] font-medium text-[#202022] hover:border-[#D2D5DB] hover:bg-[#F8F9FA] active:scale-[0.99]"
       >
-        <Mail className="h-5 w-5" aria-hidden="true" />
+        <Mail className="h-[18px] w-[18px] text-[#202022]" aria-hidden="true" />
         <span>Lanjutkan dengan Email</span>
       </Button>
 
@@ -600,7 +568,6 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
         onClick={handleDemoLogin}
         className="auth-press-outline h-12 w-full rounded-full border-[#E5E2DC] bg-[#FFFFFF] px-5 text-body-sm font-semibold text-[#202022] hover:bg-[#FBFAF6]"
       >
-        {!isEnteringDemo ? <MiniDuckIcon className="text-[#202022]" /> : null}
         <span>Mode Demo</span>
       </Button>
 
@@ -763,7 +730,7 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
       <div className="space-y-1.5">
         <Label
           htmlFor={`${prefix}-email`}
-          className="text-caption font-semibold text-[#202022] dark:text-[#F5F4F0]"
+          className="text-caption font-semibold text-[#202022]"
         >
           Email
         </Label>
@@ -779,7 +746,7 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
           error={Boolean(regFieldErrors.email)}
           autoComplete="email"
           disabled={anyBusy}
-          className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] dark:border-[#2E2E32] dark:bg-[#252528]"
+          className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] text-[#202022] placeholder:text-[#66645E] dark:border-[#E5E2DC] dark:bg-[#FFFFFF] dark:text-[#202022] dark:placeholder:text-[#66645E]"
         />
         {regFieldErrors.email ? (
           <p role="alert" className="text-body-sm text-destructive">
@@ -791,7 +758,7 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
       <div className="space-y-1.5">
         <Label
           htmlFor={`${prefix}-password`}
-          className="text-caption font-semibold text-[#202022] dark:text-[#F5F4F0]"
+          className="text-caption font-semibold text-[#202022]"
         >
           Kata Sandi
         </Label>
@@ -808,13 +775,13 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
             error={Boolean(regFieldErrors.password)}
             autoComplete="new-password"
             disabled={anyBusy}
-            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12 dark:border-[#2E2E32] dark:bg-[#252528]"
+            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12 text-[#202022] placeholder:text-[#66645E] dark:border-[#E5E2DC] dark:bg-[#FFFFFF] dark:text-[#202022] dark:placeholder:text-[#66645E]"
           />
           <button
             type="button"
             onClick={() => setShowRegPassword((prev) => !prev)}
             aria-label={showRegPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#A09E97] dark:hover:text-[#F5F4F0]"
+            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {showRegPassword ? (
               <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -833,7 +800,7 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
       <div className="space-y-1.5">
         <Label
           htmlFor={`${prefix}-confirm`}
-          className="text-caption font-semibold text-[#202022] dark:text-[#F5F4F0]"
+          className="text-caption font-semibold text-[#202022]"
         >
           Konfirmasi Sandi
         </Label>
@@ -850,7 +817,7 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
             error={Boolean(regFieldErrors.confirmPassword)}
             autoComplete="new-password"
             disabled={anyBusy}
-            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12 dark:border-[#2E2E32] dark:bg-[#252528]"
+            className="h-12 rounded-xl border-[#E5E2DC] bg-[#FFFFFF] pr-12 text-[#202022] placeholder:text-[#66645E] dark:border-[#E5E2DC] dark:bg-[#FFFFFF] dark:text-[#202022] dark:placeholder:text-[#66645E]"
           />
           <button
             type="button"
@@ -858,7 +825,7 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
             aria-label={
               showRegConfirmPassword ? 'Sembunyikan konfirmasi sandi' : 'Tampilkan konfirmasi sandi'
             }
-            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#A09E97] dark:hover:text-[#F5F4F0]"
+            className="auth-press-subtle absolute top-0 right-0 inline-flex h-12 w-12 items-center justify-center rounded-xl text-[#66645E] hover:text-[#202022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {showRegConfirmPassword ? (
               <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -885,7 +852,7 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
         variant="brand"
         loading={isRegSubmitting}
         disabled={isEnteringDemo || isSubmitting}
-        className="auth-press-brand mt-1 h-12 w-full rounded-full bg-[#F55814] text-body-sm font-bold text-white hover:bg-[#D9480A] dark:hover:bg-[#FF6A2B]"
+        className="auth-press-brand mt-1 h-12 w-full rounded-full bg-[#F55814] text-body-sm font-bold text-white hover:bg-[#D9480A]"
       >
         Buat Akun
       </Button>
@@ -966,46 +933,13 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
 
             <div
               className={cn(
-                'relative z-10 mx-auto my-auto flex w-full max-w-[400px] items-center gap-4 py-8 will-change-[transform,opacity] transition-all duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
+                'relative z-10 mx-auto my-auto flex w-full max-w-[400px] items-center py-8 will-change-[transform,opacity] transition-all duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]',
                 isRegister || isEmailLoginOpen
                   ? '-translate-y-6 scale-[0.92] opacity-65'
                   : 'translate-y-0 scale-100 opacity-100',
               )}
             >
-              <div className="relative shrink-0 translate-y-1.5">
-                <JarvisMascot
-                  variant={mobileMascotVariant}
-                  size="xl"
-                  onBrandSurface
-                  className="h-24 w-24 drop-shadow-[0_10px_20px_rgba(184,59,6,0.18)] sm:h-[104px] sm:w-[104px]"
-                />
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 18 32"
-                  fill="none"
-                  className="pointer-events-none absolute top-[28%] -right-2 h-7 w-4 text-white/90"
-                >
-                  <path
-                    d="M3 10C6.5 13 6.5 19 3 22"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M9 6C14.5 11.5 14.5 20.5 9 26"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    className={
-                      isTypewriterTyping
-                        ? 'opacity-100 transition-opacity duration-300'
-                        : 'opacity-45 transition-opacity duration-300'
-                    }
-                  />
-                </svg>
-              </div>
-
-              <div className="min-w-0 flex-1 pl-1 text-left select-none">
+              <div className="min-w-0 flex-1 text-left select-none">
                 <TypewriterHeadline
                   text={typewriterTitle}
                   fullText={typewriterFullTitle}
@@ -1123,24 +1057,23 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
             style={{
               transform: isRegister ? 'translate3d(0, 0%, 0)' : 'translate3d(0, 105%, 0)',
             }}
-            className="fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)] dark:border-t dark:border-[#2E2E32] dark:bg-[#1C1C1E] dark:shadow-[0_-14px_38px_rgba(0,0,0,0.5)]"
+            className="fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-[30px] bg-white px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_38px_rgba(32,32,34,0.12)] will-change-transform transition-transform duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
           >
             <div className="mx-auto w-full max-w-[400px]">
               <div
                 aria-hidden="true"
-                className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E5E2DC] dark:bg-[#2E2E32]"
+                className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E5E2DC]"
               />
 
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => switchAuthMode('login')}
-                  className="auth-press-subtle inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022] dark:text-[#A09E97] dark:hover:text-[#F5F4F0]"
+                  className="auth-press-subtle inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold text-[#66645E] hover:text-[#202022]"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   Kembali ke Masuk
                 </button>
-                {!shouldHideThemeToggle ? <ThemeToggle size="sm" /> : null}
               </div>
 
               <div
@@ -1152,10 +1085,10 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
                 )}
               >
                 <div className="mb-4">
-                  <h1 className="font-heading text-[24px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] dark:text-[#F5F4F0]">
+                  <h1 className="font-heading text-[24px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022]">
                     Buat akun Notara
                   </h1>
-                  <p className="mt-1 text-body-sm text-[#66645E] dark:text-[#A09E97]">
+                  <p className="mt-1 text-body-sm text-[#66645E]">
                     Daftar dengan email terlebih dahulu, lalu lengkapi data warung setelah masuk.
                   </p>
                 </div>
@@ -1164,23 +1097,28 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
 
                 <div className="mt-4">
                   <div className="relative flex items-center">
-                    <div className="flex-1 border-t border-[#E5E2DC] dark:border-[#2E2E32]" />
-                    <span className="px-3 text-caption text-[#66645E] dark:text-[#A09E97]">
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                    <span className="px-3 text-caption text-[#66645E]">
                       Atau daftar dengan
                     </span>
-                    <div className="flex-1 border-t border-[#E5E2DC] dark:border-[#2E2E32]" />
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
                   </div>
                   <div className="mt-3">
-                    <GoogleAuthButton label="Lanjutkan dengan Google" disabled={anyBusy} />
+                    <GoogleAuthButton
+                      label="Lanjutkan dengan Google"
+                      disabled={anyBusy}
+                      forceLight={isLoginForceLight}
+                      className="mx-auto"
+                    />
                   </div>
                 </div>
 
-                <p className="mt-4 text-center text-body-sm text-[#66645E] dark:text-[#A09E97]">
+                <p className="mt-4 text-center text-body-sm text-[#66645E]">
                   Sudah punya akun?{' '}
                   <button
                     type="button"
                     onClick={() => switchAuthMode('login')}
-                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] dark:text-[#FF7338] dark:hover:text-[#FF8A54]"
+                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A]"
                   >
                     Masuk
                   </button>
@@ -1225,19 +1163,13 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
               isLoginForceLight ? 'bg-[#FFFFFF]' : 'bg-white dark:bg-[#141415]',
             )}
           >
-            {/* KOLOM KIRI: Form Buat Akun (Register ringkas) */}
+            {/* KOLOM KIRI: Form Buat Akun (selalu Light Mode tanpa ThemeToggle) */}
             <section
               aria-label="Buat akun Notara"
               aria-hidden={!isRegister}
               inert={!isRegister ? true : undefined}
-              className="relative flex min-h-dvh flex-col items-center justify-center py-6 pr-10 pl-7 lg:py-8 lg:pr-14 lg:pl-10 xl:pr-20 xl:pl-14"
+              className="relative flex min-h-dvh flex-col items-center justify-center bg-[#FFFFFF] py-6 pr-10 pl-7 lg:py-8 lg:pr-14 lg:pl-10 xl:pr-20 xl:pl-14"
             >
-              {!shouldHideThemeToggle ? (
-                <div className="absolute top-6 left-6 lg:top-8 lg:left-8">
-                  <ThemeToggle size="md" />
-                </div>
-              ) : null}
-
               <div
                 className={cn(
                   'w-full max-w-[340px] will-change-[transform,opacity] transition-all ease-[cubic-bezier(0.22,1,0.36,1)] lg:max-w-[400px]',
@@ -1248,49 +1180,44 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
               >
                 <div
                   className={cn(
-                    'mb-5 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-6',
+                    'mb-5 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-6',
                     isRegister ? 'translate-x-0 delay-[250ms]' : '-translate-x-6',
                   )}
                 >
-                  <div>
-                    <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] dark:text-[#F5F4F0] lg:text-[32px]">
-                      Buat akun Notara
-                    </h1>
-                    <p className="mt-1 text-caption text-[#66645E] dark:text-[#A09E97] lg:text-body-sm">
-                      Daftar dengan email terlebih dahulu, lalu lengkapi data warung setelah masuk.
-                    </p>
-                  </div>
-                  <div
-                    className={cn(
-                      'shrink-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                      isRegister ? 'translate-x-0 scale-100 delay-300' : '-translate-x-5 scale-90',
-                    )}
-                  >
-                    <JarvisMascot variant={mascotVariant} size="sm" />
-                  </div>
+                  <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] lg:text-[32px]">
+                    Buat akun Notara
+                  </h1>
+                  <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
+                    Daftar dengan email terlebih dahulu, lalu lengkapi data warung setelah masuk.
+                  </p>
                 </div>
 
                 {renderRegisterForm('reg-desktop')}
 
                 <div className="mt-5">
                   <div className="relative flex items-center">
-                    <div className="flex-1 border-t border-[#E5E2DC] dark:border-[#2E2E32]" />
-                    <span className="px-3 text-caption text-[#66645E] dark:text-[#A09E97]">
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
+                    <span className="px-3 text-caption text-[#66645E]">
                       Atau daftar dengan
                     </span>
-                    <div className="flex-1 border-t border-[#E5E2DC] dark:border-[#2E2E32]" />
+                    <div className="flex-1 border-t border-[#E5E2DC]" />
                   </div>
                   <div className="mt-3.5">
-                    <GoogleAuthButton label="Lanjutkan dengan Google" disabled={anyBusy} />
+                    <GoogleAuthButton
+                      label="Lanjutkan dengan Google"
+                      disabled={anyBusy}
+                      forceLight={isLoginForceLight}
+                      className="mx-auto"
+                    />
                   </div>
                 </div>
 
-                <p className="mt-5 text-center text-body-sm text-[#66645E] dark:text-[#A09E97]">
+                <p className="mt-5 text-center text-body-sm text-[#66645E]">
                   Sudah punya akun?{' '}
                   <button
                     type="button"
                     onClick={() => switchAuthMode('login')}
-                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A] dark:text-[#FF7338] dark:hover:text-[#FF8A54]"
+                    className="auth-press-subtle font-bold text-[#F55814] underline decoration-[#F55814]/45 underline-offset-4 transition-colors hover:text-[#D9480A] hover:decoration-[#D9480A]"
                   >
                     Masuk
                   </button>
@@ -1317,30 +1244,16 @@ export function LoginPage({ initialMode, forceLight, hideThemeToggle }) {
               >
                 <div
                   className={cn(
-                    'mb-6 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-7',
+                    'mb-6 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-7',
                     !isRegister ? 'translate-x-0 delay-[250ms]' : 'translate-x-6',
                   )}
                 >
-                  <div>
-                    <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] lg:text-[32px]">
-                      Masuk ke toko
-                    </h1>
-                    <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
-                      Kelola transaksi &amp; stok warung Anda.
-                    </p>
-                  </div>
-                  <div
-                    className={cn(
-                      'shrink-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                      !isRegister ? 'translate-x-0 scale-100 delay-300' : 'translate-x-5 scale-90',
-                    )}
-                  >
-                    <JarvisMascot
-                      variant={mascotVariant}
-                      size="sm"
-                      forceLight={isLoginForceLight}
-                    />
-                  </div>
+                  <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] lg:text-[32px]">
+                    Masuk ke toko
+                  </h1>
+                  <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
+                    Kelola transaksi &amp; stok warung Anda.
+                  </p>
                 </div>
 
                 {loginStep === 'methods' ? (
