@@ -24,7 +24,65 @@ import {
   parseAliases,
   parseStringArray,
 } from '../../utils/serializers.js';
-import { createPendingAction } from './hitl-card.js';
+import { createPendingAction, listPendingActionRows } from './hitl-card.js';
+
+const STANDARD_PRODUCT_CATEGORIES = [
+  'Air Mineral',
+  'Minuman Kemasan',
+  'Makanan Ringan',
+  'Sembako',
+  'Rokok',
+  'Lainnya',
+];
+
+function normalizeNameKey(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function normalizeProductCategory(rawCategory, extraCategories = []) {
+  const clean = String(rawCategory || '').trim();
+  if (!clean) return null;
+  const lower = clean.toLowerCase();
+  const candidates = [...STANDARD_PRODUCT_CATEGORIES, ...extraCategories];
+  const matched = candidates.find(
+    (cat) => String(cat || '').trim().toLowerCase() === lower,
+  );
+  return matched || clean;
+}
+
+async function findPendingProductCreate(storeId, nameQuery = '') {
+  const pendingRows = await listPendingActionRows(storeId);
+  const createRows = pendingRows.filter(
+    (row) =>
+      row.toolName === 'manageProduct' &&
+      row.actionPayload?.action === 'create',
+  );
+  if (createRows.length === 0) return null;
+
+  const q = normalizeNameKey(nameQuery);
+  if (!q) {
+    return createRows.length === 1 ? createRows[0] : null;
+  }
+
+  const exact = createRows.find((row) => {
+    const target = normalizeNameKey(
+      row.actionPayload?.name || row.actionPayload?.productData?.name,
+    );
+    return target && target === q;
+  });
+  if (exact) return exact;
+
+  const partial = createRows.filter((row) => {
+    const target = normalizeNameKey(
+      row.actionPayload?.name || row.actionPayload?.productData?.name,
+    );
+    return target && (target.includes(q) || q.includes(target));
+  });
+  return partial.length === 1 ? partial[0] : null;
+}
 
 // Groq (gpt-oss-120b) sering mengirim null untuk field opsional; gunakan .nullish() agar validasi JSON Schema tidak gagal 400.
 const optStr = () => z.string().nullish();
@@ -33,7 +91,70 @@ const optIntNonNeg = () => z.number().int().nonnegative().nullish();
 const optBool = () => z.boolean().nullish();
 const optStrArr = () => z.array(z.string()).nullish();
 
-async function resolveSupplier(storeId, { supplierId, supplierName }) {
+async function matchSupplierForProduct3Tier(storeId, product, activeSuppliers) {
+  if (!product) return null;
+
+  // 1. Prioritaskan defaultSupplierId aktif jika ada
+  if (product.defaultSupplierId) {
+    const directDefault = activeSuppliers.find(
+      (s) => s.id === product.defaultSupplierId,
+    );
+    if (directDefault) return directDefault;
+  }
+
+  // 2. Tier 1: riwayat harga beli terbaru/termurah dari supplier aktif
+  const priceRows = await db
+    .select()
+    .from(supplierPriceHistory)
+    .where(
+      and(
+        eq(supplierPriceHistory.storeId, storeId),
+        eq(supplierPriceHistory.productId, product.id),
+      ),
+    )
+    .orderBy(desc(supplierPriceHistory.recordedAt));
+
+  const seenSupplierIds = new Set();
+  const candidates = [];
+  for (const entry of priceRows) {
+    if (seenSupplierIds.has(entry.supplierId)) continue;
+    const sup = activeSuppliers.find((s) => s.id === entry.supplierId);
+    if (!sup) continue;
+    seenSupplierIds.add(entry.supplierId);
+    candidates.push({
+      supplier: sup,
+      price: computeRefPackPrice(entry, product) ?? Number.MAX_SAFE_INTEGER,
+      recordedAt: new Date(entry.recordedAt).getTime(),
+    });
+  }
+  if (candidates.length > 0) {
+    candidates.sort((a, b) =>
+      a.price !== b.price ? a.price - b.price : b.recordedAt - a.recordedAt,
+    );
+    return candidates[0].supplier;
+  }
+
+  // 3. Tier 2: kecocokan kategori produk dengan specialtyCategories supplier
+  const prodCat = String(product.category || '').trim().toLowerCase();
+  if (prodCat) {
+    const sectorMatch = activeSuppliers.find((sup) => {
+      const cats = Array.isArray(sup.specialtyCategories)
+        ? sup.specialtyCategories
+        : [];
+      return cats.some(
+        (c) => String(c || '').trim().toLowerCase() === prodCat,
+      );
+    });
+    if (sectorMatch) return sectorMatch;
+  }
+
+  return null;
+}
+
+async function resolveSupplier(
+  storeId,
+  { supplierId, supplierName, allowProductFallback = false },
+) {
   const rows = await db
     .select()
     .from(suppliers)
@@ -45,7 +166,8 @@ async function resolveSupplier(storeId, { supplierId, supplierName }) {
     if (found) return { supplier: found };
   }
 
-  const query = String(supplierName || '').trim().toLowerCase();
+  const rawName = String(supplierName || '').trim();
+  const query = rawName.toLowerCase();
   if (query) {
     const exact = active.find((s) => s.name.trim().toLowerCase() === query);
     if (exact) return { supplier: exact };
@@ -55,6 +177,35 @@ async function resolveSupplier(storeId, { supplierId, supplierName }) {
       return {
         error: `Nama supplier "${supplierName}" ambigu: ${partial.map((s) => s.name).join(', ')}.`,
       };
+    }
+
+    if (allowProductFallback) {
+      const cleanedProductQuery =
+        rawName
+          .replace(
+            /^(?:supplier|suplier|agen|distributor|pemasok)\s+(?:untuk|buat|produk|barang)?\s*/i,
+            '',
+          )
+          .trim() || rawName;
+      const prodRes = await resolveActiveProduct(storeId, {
+        productName: cleanedProductQuery,
+      });
+      if (prodRes.product) {
+        const matchedSup = await matchSupplierForProduct3Tier(
+          storeId,
+          prodRes.product,
+          active,
+        );
+        if (matchedSup) {
+          return {
+            supplier: matchedSup,
+            matchedViaProduct: prodRes.product,
+          };
+        }
+        return {
+          error: `Produk ${prodRes.product.name} belum terhubung ke supplier aktif mana pun.`,
+        };
+      }
     }
   }
 
@@ -254,6 +405,100 @@ function buildWaPoDraft(storeName, supplierName, items, estimatedTotal) {
   return `Halo ${supplierName}, saya dari ${storeName} mau pesan:\n${lines.join('\n')}\n${closing}`;
 }
 
+export async function createSendPurchaseOrderWaPendingAction({
+  store,
+  purchaseOrderId = null,
+  poCode = null,
+  waMessage = null,
+  inputSource = 'text',
+  rawPrompt = '',
+}) {
+  const storeId = store.id;
+  let po = await resolvePurchaseOrder(storeId, { purchaseOrderId, poCode });
+
+  // Fallback: jika kode tidak diberikan, cari draf PO terbaru yang masih berstatus draft
+  if (!po && !purchaseOrderId && !poCode) {
+    const [latestDraft] = await db
+      .select()
+      .from(purchaseOrders)
+      .where(
+        and(
+          eq(purchaseOrders.storeId, storeId),
+          eq(purchaseOrders.status, 'draft'),
+        ),
+      )
+      .orderBy(desc(purchaseOrders.createdAt))
+      .limit(1);
+    po = latestDraft || null;
+  }
+
+  if (!po) {
+    return {
+      error: 'Purchase Order tidak ditemukan. Buat draf PO terlebih dahulu.',
+    };
+  }
+  if (po.status !== 'draft') {
+    return {
+      error: `Pesanan ${po.poCode} tidak berstatus draft (status saat ini: ${po.status}).`,
+    };
+  }
+
+  const [supplier] = await db
+    .select()
+    .from(suppliers)
+    .where(and(eq(suppliers.id, po.supplierId), eq(suppliers.storeId, storeId)))
+    .limit(1);
+
+  if (!supplier || !isActiveRealSupplier(supplier)) {
+    return {
+      error: 'Supplier pada PO ini tidak aktif atau tidak memiliki nomor WhatsApp.',
+    };
+  }
+
+  const finalWaMessage =
+    waMessage && waMessage.trim() ? waMessage.trim() : po.waMessageDraft;
+
+  const { card, deduplicated, updated } = await createPendingAction({
+    storeId,
+    toolName: 'sendPurchaseOrderWA',
+    riskLevel: 'high',
+    inputSource,
+    rawPrompt,
+    referenceCode: po.poCode,
+    actionSummary: `Kirim WA ${po.poCode} ke ${supplier.name}`,
+    reasoning:
+      'Mengirim pesan WhatsApp ke supplier adalah aksi eksternal berisiko tinggi sehingga wajib verifikasi PIN 6 digit.',
+    actionPayload: {
+      toolName: 'sendPurchaseOrderWA',
+      purchaseOrderId: po.id,
+      poCode: po.poCode,
+      supplierId: supplier.id,
+      supplierName: supplier.name,
+      supplierPhone: supplier.whatsappNumber,
+      waMessageOverride:
+        waMessage && waMessage.trim() ? waMessage.trim() : null,
+      waMessage: finalWaMessage,
+      cardTitle: `Kirim WA ${po.poCode}`,
+      cardDescription: `Mengirim pesanan ke WhatsApp ${supplier.name} (mode ${store.waMode}).`,
+      primaryLabel: 'Konfirmasi dengan PIN',
+      cardArgs: {
+        purchaseOrderId: po.id,
+        poCode: po.poCode,
+        supplierName: supplier.name,
+        supplierPhone: supplier.whatsappNumber,
+        waMessage: finalWaMessage,
+        estimatedTotal: Number(po.estimatedTotal || 0),
+      },
+    },
+    payloadBefore: {
+      poCode: po.poCode,
+      status: po.status,
+    },
+  });
+
+  return { card, deduplicated, updated, po, supplier };
+}
+
 export function createWriteTools({
   store,
   inputSource,
@@ -263,26 +508,40 @@ export function createWriteTools({
 }) {
   const storeId = store.id;
 
+  const upsertCollectedCard = (card) => {
+    const idx = collectedPendingCards.findIndex(
+      (c) => c.toolCallId === card.toolCallId,
+    );
+    if (idx >= 0) {
+      collectedPendingCards[idx] = card;
+    } else {
+      collectedPendingCards.push(card);
+    }
+  };
+
   const registerPending = async (config) => {
-    const { card, deduplicated } = await createPendingAction({
+    const { card, deduplicated, updated } = await createPendingAction({
       storeId,
       inputSource,
       rawPrompt,
       ...config,
     });
-    if (!collectedPendingCards.some((c) => c.toolCallId === card.toolCallId)) {
-      collectedPendingCards.push(card);
-    }
+    upsertCollectedCard(card);
     return {
       status: 'pending_hitl',
       deduplicated: Boolean(deduplicated),
+      updated: Boolean(updated),
       risk: card.riskLevel,
       title: card.title,
-      note: deduplicated
-        ? 'Kartu pending yang sama SUDAH ada di layar. JANGAN buat duplikat; minta user mengonfirmasi kartu tersebut.'
-        : card.riskLevel === 'high'
-          ? 'BELUM dijalankan. Wajib PIN 6 digit di layar.'
-          : 'BELUM disimpan. Minta konfirmasi atau ucapkan OK.',
+      note: updated
+        ? card.riskLevel === 'high'
+          ? 'Kartu pending yang sama SUDAH diperbarui dengan data terbaru. Wajib PIN 6 digit di layar.'
+          : 'Kartu pending yang sama SUDAH diperbarui dengan data terbaru. Minta user cek lalu konfirmasi atau ucapkan OK.'
+        : deduplicated
+          ? 'Kartu pending yang sama SUDAH ada di layar tanpa perubahan baru. JANGAN buat duplikat; minta user mengonfirmasi kartu tersebut.'
+          : card.riskLevel === 'high'
+            ? 'BELUM dijalankan. Wajib PIN 6 digit di layar.'
+            : 'BELUM disimpan. Minta konfirmasi atau ucapkan OK.',
     };
   };
 
@@ -306,18 +565,90 @@ export function createWriteTools({
       execute: async ({ paymentMethod, items, customerId, customerName, notes }) => {
         executedTools.push('recordSale');
 
-        const mergedById = new Map();
+        const incomingById = new Map();
         for (const reqItem of items) {
           const resolved = await resolveActiveProduct(storeId, reqItem);
           if (resolved.error) {
             return { status: 'validation_error', message: resolved.error };
           }
           const prod = resolved.product;
-          const prev = mergedById.get(prod.id);
-          mergedById.set(prod.id, {
+          const prev = incomingById.get(prod.id);
+          incomingById.set(prod.id, {
             product: prod,
             qty: (prev?.qty || 0) + Number(reqItem.qty),
           });
+        }
+
+        // Server-side additive merge: jika ada kartu recordSale pending dan prompt user bersifat aditif
+        // (mis. "sama Indomie Goreng 1 ya", "tambah Aqua Sedang 1"), pertahankan item lama yang mungkin
+        // tidak ikut dikirim LLM agar tidak pernah hilang tertimpa.
+        let effectivePaymentMethod = paymentMethod;
+        let effectiveCustomerId = customerId;
+        let effectiveCustomerName = customerName;
+        let effectiveNotes = notes;
+        const mergedById = new Map();
+
+        const promptStr = String(rawPrompt || '').trim();
+        const isReplacementPrompt =
+          /\b(?:ganti|ubah|revisi|koreksi|bukan|hapus|kurangi|cancel|batal|jadinya)\b/i.test(
+            promptStr,
+          );
+        const isAdditiveSalePrompt =
+          !isReplacementPrompt &&
+          /^(?:(?:oh\s+iya|eh|iya|ya|oke|ok|jarvis|vis)\s*,?\s*)?(?:sama|tambah(?:in|kan)?|nambah(?:in)?|plus|sekalian|dan(?:\s+juga)?|juga|trus|terus|satu\s+lagi|ada\s+lagi)\b/i.test(
+            promptStr,
+          );
+
+        if (isAdditiveSalePrompt) {
+          const pendingRows = await listPendingActionRows(storeId);
+          const activePendingSale =
+            pendingRows.find((r) => r.toolName === 'recordSale') || null;
+          const prevPayload =
+            activePendingSale?.actionPayload &&
+            typeof activePendingSale.actionPayload === 'object'
+              ? activePendingSale.actionPayload
+              : null;
+          const prevItems = Array.isArray(prevPayload?.items)
+            ? prevPayload.items
+            : [];
+
+          for (const prevItem of prevItems) {
+            const prevProdId = String(prevItem?.productId || '').trim();
+            const prevQty = Number(prevItem?.qty || 0);
+            if (!prevProdId || prevQty <= 0 || incomingById.has(prevProdId)) {
+              continue;
+            }
+            const resolvedPrev = await resolveActiveProduct(storeId, {
+              productId: prevProdId,
+            });
+            if (resolvedPrev.product) {
+              mergedById.set(resolvedPrev.product.id, {
+                product: resolvedPrev.product,
+                qty: prevQty,
+              });
+            }
+          }
+
+          if (
+            prevPayload?.paymentMethod === 'kasbon' &&
+            effectivePaymentMethod === 'tunai' &&
+            !/\b(?:tunai|cash)\b/i.test(promptStr)
+          ) {
+            effectivePaymentMethod = 'kasbon';
+            if (!effectiveCustomerId && prevPayload.customerId) {
+              effectiveCustomerId = prevPayload.customerId;
+            }
+            if (!effectiveCustomerName && prevPayload.customerName) {
+              effectiveCustomerName = prevPayload.customerName;
+            }
+          }
+          if (!effectiveNotes && prevPayload?.notes) {
+            effectiveNotes = prevPayload.notes;
+          }
+        }
+
+        for (const [prodId, entry] of incomingById.entries()) {
+          mergedById.set(prodId, entry);
         }
 
         const preparedItems = [];
@@ -350,16 +681,16 @@ export function createWriteTools({
         }
 
         let resolvedCustomer = null;
-        if (paymentMethod === 'kasbon') {
-          if (!customerId && !customerName?.trim()) {
+        if (effectivePaymentMethod === 'kasbon') {
+          if (!effectiveCustomerId && !effectiveCustomerName?.trim()) {
             return {
               status: 'validation_error',
               message: 'Untuk transaksi kasbon, nama pelanggan wajib disebutkan.',
             };
           }
           const custResult = await resolveCustomer(storeId, {
-            customerId,
-            customerName,
+            customerId: effectiveCustomerId,
+            customerName: effectiveCustomerName,
           });
           if (custResult.error) {
             return { status: 'validation_error', message: custResult.error };
@@ -367,9 +698,9 @@ export function createWriteTools({
           resolvedCustomer = custResult.customer;
         }
 
-        const isKasbon = paymentMethod === 'kasbon';
+        const isKasbon = effectivePaymentMethod === 'kasbon';
         const effectiveCustName = isKasbon
-          ? resolvedCustomer?.name || String(customerName).trim()
+          ? resolvedCustomer?.name || String(effectiveCustomerName).trim()
           : '';
         const itemSummaryText = preparedItems
           .map((i) => `${i.productName} ${i.qty} ${i.sellUnit}`)
@@ -385,7 +716,7 @@ export function createWriteTools({
           reasoning: `Validasi stok lolos. ${isKasbon ? `Akan menambah saldo kasbon ${effectiveCustName}.` : 'Akan masuk ke kas tunai hari ini.'}`,
           actionPayload: {
             toolName: 'recordSale',
-            paymentMethod,
+            paymentMethod: effectivePaymentMethod,
             items: preparedItems.map((i) => ({
               productId: i.productId,
               qty: i.qty,
@@ -394,19 +725,19 @@ export function createWriteTools({
             customerName: isKasbon ? effectiveCustName : '',
             totalAmount,
             totalCost,
-            notes: notes ? String(notes).trim() : '',
+            notes: effectiveNotes ? String(effectiveNotes).trim() : '',
             cardTitle: isKasbon
               ? `Catat Kasbon · ${effectiveCustName}`
               : 'Catat Penjualan Tunai',
             cardDescription: `${itemSummaryText} · Total ${formatRupiahPlain(totalAmount)}`,
             primaryLabel: 'OK / Simpan',
             cardArgs: {
-              paymentMethod,
+              paymentMethod: effectivePaymentMethod,
               customerId: resolvedCustomer?.id || null,
               customerName: effectiveCustName || undefined,
               items: preparedItems,
               totalAmount,
-              notes: notes ? String(notes).trim() : '',
+              notes: effectiveNotes ? String(effectiveNotes).trim() : '',
             },
           },
           payloadBefore: {
@@ -565,6 +896,20 @@ export function createWriteTools({
             productName: reqItem.productName,
           });
           if (resolved.error) {
+            const pendingCreate = await findPendingProductCreate(
+              storeId,
+              reqItem.productName || reqItem.productId,
+            );
+            if (pendingCreate) {
+              const pendingName =
+                pendingCreate.actionPayload?.name ||
+                pendingCreate.actionPayload?.productData?.name ||
+                reqItem.productName;
+              return {
+                status: 'validation_error',
+                message: `Produk "${pendingName}" belum tersimpan di katalog karena masih ada di kartu Pending Tambah Produk. Panggil manageProduct dengan action "create" untuk memperbarui stok awal pada kartu pending tersebut.`,
+              };
+            }
             return { status: 'validation_error', message: resolved.error };
           }
           const prod = resolved.product;
@@ -1035,76 +1380,37 @@ export function createWriteTools({
     sendPurchaseOrderWA: tool({
       description: 'HITL high (PIN): kirim WA draf PO ke supplier.',
       inputSchema: z.object({
-        poCode: z.string(),
+        poCode: optStr(),
         waMessage: optStr(),
       }),
       execute: async ({ purchaseOrderId, poCode, waMessage }) => {
         executedTools.push('sendPurchaseOrderWA');
 
-        const po = await resolvePurchaseOrder(storeId, { purchaseOrderId, poCode });
-        if (!po) {
-          return {
-            status: 'validation_error',
-            message: 'Purchase Order tidak ditemukan. Buat draf PO terlebih dahulu.',
-          };
-        }
-        if (po.status !== 'draft') {
-          return {
-            status: 'validation_error',
-            message: `PO ${po.poCode} tidak berstatus draft (status saat ini: ${po.status}).`,
-          };
-        }
-
-        const [supplier] = await db
-          .select()
-          .from(suppliers)
-          .where(and(eq(suppliers.id, po.supplierId), eq(suppliers.storeId, storeId)))
-          .limit(1);
-
-        if (!supplier || !isActiveRealSupplier(supplier)) {
-          return {
-            status: 'validation_error',
-            message: 'Supplier pada PO ini tidak aktif atau tidak memiliki nomor WhatsApp.',
-          };
-        }
-
-        const finalWaMessage =
-          waMessage && waMessage.trim() ? waMessage.trim() : po.waMessageDraft;
-
-        return registerPending({
-          toolName: 'sendPurchaseOrderWA',
-          riskLevel: 'high',
-          referenceCode: po.poCode,
-          actionSummary: `Kirim WA PO ${po.poCode} ke ${supplier.name}`,
-          reasoning:
-            'Mengirim pesan WhatsApp ke supplier adalah aksi eksternal berisiko tinggi sehingga wajib verifikasi PIN 6 digit.',
-          actionPayload: {
-            toolName: 'sendPurchaseOrderWA',
-            purchaseOrderId: po.id,
-            poCode: po.poCode,
-            supplierId: supplier.id,
-            supplierName: supplier.name,
-            supplierPhone: supplier.whatsappNumber,
-            waMessageOverride:
-              waMessage && waMessage.trim() ? waMessage.trim() : null,
-            waMessage: finalWaMessage,
-            cardTitle: `Kirim WA PO ${po.poCode}`,
-            cardDescription: `Mengirim pesanan ke WhatsApp ${supplier.name} (mode ${store.waMode}).`,
-            primaryLabel: 'Kirim WA & Verifikasi PIN',
-            cardArgs: {
-              purchaseOrderId: po.id,
-              poCode: po.poCode,
-              supplierName: supplier.name,
-              supplierPhone: supplier.whatsappNumber,
-              waMessage: finalWaMessage,
-              estimatedTotal: Number(po.estimatedTotal || 0),
-            },
-          },
-          payloadBefore: {
-            poCode: po.poCode,
-            status: po.status,
-          },
+        const res = await createSendPurchaseOrderWaPendingAction({
+          store,
+          purchaseOrderId,
+          poCode,
+          waMessage,
+          inputSource,
+          rawPrompt,
         });
+        if (res.error) {
+          return { status: 'validation_error', message: res.error };
+        }
+        const { card, deduplicated, updated } = res;
+        upsertCollectedCard(card);
+        return {
+          status: 'pending_hitl',
+          deduplicated: Boolean(deduplicated),
+          updated: Boolean(updated),
+          risk: card.riskLevel,
+          title: card.title,
+          note: updated
+            ? 'Kartu pending yang sama SUDAH diperbarui dengan data terbaru. Wajib PIN 6 digit di layar.'
+            : deduplicated
+              ? 'Kartu pending yang sama SUDAH ada di layar tanpa perubahan baru. JANGAN buat duplikat; minta user mengonfirmasi kartu tersebut dengan PIN 6 digit.'
+              : 'BELUM dijalankan. Wajib PIN 6 digit di layar.',
+        };
       },
     }),
 
@@ -1410,6 +1716,7 @@ export function createWriteTools({
         const resolved = await resolveSupplier(storeId, {
           supplierId,
           supplierName: supplierName || name,
+          allowProductFallback: true,
         });
         if (resolved.error) return { status: 'validation_error', message: resolved.error };
         if (!resolved.supplier) {
@@ -1458,7 +1765,10 @@ export function createWriteTools({
         // action === 'update'
         const updates = {};
         const fieldChanges = [];
-        const cleanNewName = name != null ? String(name).trim() : '';
+        const cleanNewName =
+          name != null && (supplierId || supplierName)
+            ? String(name).trim()
+            : '';
         if (cleanNewName && cleanNewName !== sup.name) {
           updates.name = cleanNewName;
           fieldChanges.push({ label: 'Nama Supplier', before: sup.name, after: cleanNewName });
@@ -1500,9 +1810,15 @@ export function createWriteTools({
         }
 
         if (Object.keys(updates).length === 0) {
+          const viaText = resolved.matchedViaProduct
+            ? `Supplier untuk ${resolved.matchedViaProduct.name} adalah ${sup.name}`
+            : `Supplier ${sup.name} ditemukan`;
           return {
             status: 'validation_error',
-            message: 'Tidak ada perubahan data supplier yang disebutkan.',
+            supplierName: sup.name,
+            currentWhatsappNumber: sup.whatsappNumber,
+            matchedProductName: resolved.matchedViaProduct?.name || null,
+            message: `${viaText} (WA saat ini ${sup.whatsappNumber}). Nomor atau data baru belum disebutkan — tanyakan dengan ramah ke user mau diganti ke nomor berapa.`,
           };
         }
 
@@ -1541,18 +1857,23 @@ export function createWriteTools({
 
     manageProduct: tool({
       description:
-        'HITL medium: create/update master produk (HANYA nama, varian, harga jual/modal, minStock, alias, supplier default). BUKAN ubah jumlah stok aktual (wajib prepareStockOpname).',
+        'HITL medium: create produk baru (nama, kategori, satuan unit, harga jual sellPrice, harga modal costPrice, stok awal stock/initialStock, stok minimum minStock, alias, supplier default) ATAU update master produk lama (nama, varian, kategori, satuan, harga jual/modal, minStock, alias, supplier default). JANGAN mengarang costPrice=0 atau stock=0 jika user belum menyebut harga modal/stok awal (tanyakan dulu kecuali user bilang "stok 0 dulu"/"isi nanti saja"). JANGAN pakai action update untuk ubah stok produk lama (wajib prepareStockOpname).',
       inputSchema: z.object({
         action: z.enum(['create', 'update']),
         productName: optStr(),
         name: optStr(),
         variant: optStr(),
-        category: optStr(),
-        unit: optStr(),
+        category: optStr().describe(
+          'Kategori produk warung (Air Mineral, Minuman Kemasan, Makanan Ringan, Sembako, Rokok, atau Lainnya). Pilih otomatis kategori paling cocok jika user tidak menyebut secara eksplisit.',
+        ),
+        unit: optStr().describe('Satuan jual, misal pcs, botol, bungkus, pouch, kg.'),
         sellPrice: optIntPos(),
         costPrice: optIntNonNeg(),
         stock: optIntNonNeg().describe(
-          'Hanya stok awal saat create; ubah stok aktual wajib pakai prepareStockOpname.',
+          'Stok awal produk baru (khusus action create). Untuk ubah stok produk lama wajib pakai prepareStockOpname.',
+        ),
+        initialStock: optIntNonNeg().describe(
+          'Alias stok awal produk baru (khusus action create).',
         ),
         minStock: optIntNonNeg(),
         aliases: optStrArr(),
@@ -1577,27 +1898,232 @@ export function createWriteTools({
           resolvedSupplier = supRes.supplier;
         }
 
-        if (input.action === 'create') {
-          const cleanName = String(input.name || input.productName || '').trim();
+        const buildAndRegisterProductCreate = async ({
+          rawName,
+          pendingRow = null,
+          resolvedSup = null,
+        }) => {
+          const existingData = pendingRow?.actionPayload?.productData || null;
+          const cleanName = String(rawName || existingData?.name || '').trim();
           if (!cleanName) {
             return { status: 'validation_error', message: 'Nama produk baru wajib diisi.' };
           }
-          if (!input.sellPrice || input.sellPrice <= 0) {
-            return { status: 'validation_error', message: 'Harga jual produk baru wajib diisi.' };
+
+          // Cek duplikat produk aktif di DB (case-insensitive, trimmed) sebelum membuat kartu create baru
+          const activeStoreProducts = await db
+            .select({
+              id: products.id,
+              sku: products.sku,
+              name: products.name,
+              category: products.category,
+              unit: products.unit,
+              sellPrice: products.sellPrice,
+              costPrice: products.costPrice,
+              stock: products.stock,
+              minStock: products.minStock,
+            })
+            .from(products)
+            .where(and(eq(products.storeId, storeId), eq(products.isActive, true)));
+
+          const targetNameKey = normalizeNameKey(cleanName);
+          const duplicateProduct = activeStoreProducts.find(
+            (p) => normalizeNameKey(p.name) === targetNameKey,
+          );
+          if (duplicateProduct) {
+            return {
+              status: 'validation_error',
+              code: 'PRODUCT_ALREADY_EXISTS',
+              existingProduct: {
+                id: duplicateProduct.id,
+                sku: duplicateProduct.sku,
+                name: duplicateProduct.name,
+                category: duplicateProduct.category,
+                unit: duplicateProduct.unit,
+                sellPrice: Number(duplicateProduct.sellPrice),
+                costPrice: Number(duplicateProduct.costPrice),
+                stock: Number(duplicateProduct.stock),
+                minStock: Number(duplicateProduct.minStock),
+              },
+              message: `Produk "${duplicateProduct.name}" sudah terdaftar di katalog aktif (harga jual ${formatRupiahPlain(duplicateProduct.sellPrice)}, harga modal ${formatRupiahPlain(duplicateProduct.costPrice)}, stok saat ini ${duplicateProduct.stock} ${duplicateProduct.unit}). JANGAN buat kartu tambah produk baru — sampaikan ke user bahwa produk ini sudah ada beserta harga & stoknya, atau tanyakan apakah ingin mengubah detail produk (manageProduct update) atau menyesuaikan stok (prepareStockOpname).`,
+            };
           }
+
+          const finalSellPrice = input.sellPrice ?? existingData?.sellPrice;
+          if (!finalSellPrice || finalSellPrice <= 0) {
+            return {
+              status: 'validation_error',
+              needsClarification: true,
+              message: `Harga jual, harga modal, dan stok awal untuk ${cleanName} belum disebutkan. JANGAN membuat kartu dulu — tanyakan ke user secara ringkas dalam 1 kalimat.`,
+            };
+          }
+
+          const resolvedInputStock =
+            input.initialStock != null && input.stock != null
+              ? (input.initialStock !== 0 ? input.initialStock : input.stock)
+              : (input.initialStock ?? input.stock);
+
+          if (!pendingRow) {
+            const promptText = String(rawPrompt || '');
+            const explicitSkip =
+              /\b(?:stok\s*(?:awal(?:nya)?)?\s*(?:0|nol|kosong)(?:\s*(?:dulu|aja|saja))?|modal(?:nya)?\s*(?:0|nol|kosong)(?:\s*(?:dulu|aja|saja))?|(?:0|nol|kosong)\s*dulu|isi\s*nanti|nanti\s*(?:saja|aja)|belum\s*(?:ada|tahu)|tanpa\s*(?:stok|modal)|skip)\b/i.test(
+                promptText,
+              );
+            const mentionsCost =
+              /\b(?:modal(?:nya)?|harga\s*(?:modal|beli|kulak(?:an)?)|kulak(?:an)?|hpp|beli(?:nya)?)\b/i.test(
+                promptText,
+              );
+            const mentionsStock =
+              /\b(?:stok(?:nya)?|stock|persediaan|jumlah\s*awal)\b/i.test(
+                promptText,
+              );
+
+            const hasValidCost =
+              input.costPrice != null && (input.costPrice > 0 || mentionsCost);
+            const hasValidStock =
+              resolvedInputStock != null &&
+              (resolvedInputStock > 0 || mentionsStock);
+
+            if (!explicitSkip && (!hasValidCost || !hasValidStock)) {
+              const missingParts = [];
+              if (!hasValidCost) missingParts.push('harga modal');
+              if (!hasValidStock) missingParts.push('stok awal');
+              const missingLabel = missingParts.join(' dan ');
+              const questionPhrase =
+                missingParts.length === 2
+                  ? 'Harga modal dan stok awalnya berapa?'
+                  : missingParts[0] === 'harga modal'
+                    ? 'Harga modalnya berapa?'
+                    : 'Stok awalnya berapa?';
+              return {
+                status: 'validation_error',
+                needsClarification: true,
+                productName: cleanName,
+                sellPrice: finalSellPrice,
+                missingFields: missingParts,
+                message: `Detail ${missingLabel} untuk ${cleanName} (harga jual ${formatRupiahPlain(finalSellPrice)}) belum disebutkan. JANGAN buat kartu dulu — tanyakan ke user secara ringkas dalam 1 kalimat ramah, contoh: "Boleh, untuk ${cleanName} harga jual ${formatRupiahPlain(finalSellPrice)}. ${questionPhrase}"`,
+              };
+            }
+          }
+
+          // Guardrail sanity check stok awal (cegah bias Rupiah STT Whisper seperti "stok awal Rp5.000" -> 5000 pcs)
+          if (resolvedInputStock != null) {
+            const promptText = String(rawPrompt || '');
+            const hasRupiahStockArtifact =
+              /\b(?:stok|stock|persediaan)(?:\s+awal(?:nya)?)?[^.,;\n]{0,30}(?:rp\.?\s*\d|rupiah\b)/i.test(
+                promptText,
+              );
+            const isSuspiciousStock =
+              resolvedInputStock >= 500 || hasRupiahStockArtifact;
+
+            if (isSuspiciousStock) {
+              const explicitLargeStockConfirm =
+                /\b(?:memang|emang|benar[- ]?benar|beneran|betul(?:an)?|serius|yakin|bukan\s+(?:salah|ribuan\s+rupiah)|tetap\s+\d)\b/i.test(
+                  promptText,
+                ) ||
+                (/^\s*(?:iya|ya|benar|bener|betul|ok|oke)\b/i.test(promptText) &&
+                  !hasRupiahStockArtifact &&
+                  !/\brp\.?\s*\d/i.test(promptText));
+
+              if (hasRupiahStockArtifact || !explicitLargeStockConfirm) {
+                const unitPreview =
+                  (input.unit && String(input.unit).trim()) ||
+                  existingData?.unit ||
+                  'pcs';
+                const suggestedSmallStock =
+                  resolvedInputStock >= 1000 && resolvedInputStock % 1000 === 0
+                    ? resolvedInputStock / 1000
+                    : hasRupiahStockArtifact && resolvedInputStock < 500
+                      ? resolvedInputStock
+                      : null;
+                const suggestionExample = suggestedSmallStock
+                  ? `Maksudnya stok awal ${cleanName} itu ${suggestedSmallStock} ${unitPreview} ya, bukan ribuan?`
+                  : `Konfirmasi dulu ya, maksudnya stok awal ${cleanName} benar ${resolvedInputStock.toLocaleString('id-ID')} ${unitPreview}?`;
+                return {
+                  status: 'validation_error',
+                  needsClarification: true,
+                  code: 'SUSPICIOUS_INITIAL_STOCK',
+                  productName: cleanName,
+                  suspectedStock: resolvedInputStock,
+                  suggestedStock: suggestedSmallStock,
+                  message: `Angka stok awal ${cleanName} mencurigakan (pola Rupiah pada transkrip suara atau jumlah terlalu tinggi: ${resolvedInputStock.toLocaleString('id-ID')} ${unitPreview}). JANGAN buat kartu dulu — tanyakan konfirmasi singkat kepada user, contoh: "${suggestionExample}"`,
+                };
+              }
+            }
+          }
+          const finalStock =
+            resolvedInputStock != null
+              ? resolvedInputStock
+              : (existingData?.stock ?? existingData?.initialStock ?? 0);
+          const finalCostPrice =
+            input.costPrice != null
+              ? input.costPrice
+              : (existingData?.costPrice ?? 0);
+          const finalMinStock =
+            input.minStock != null
+              ? input.minStock
+              : (existingData?.minStock ?? 5);
+
+          const cleanInputUnit =
+            input.unit && String(input.unit).trim()
+              ? String(input.unit).trim()
+              : null;
+          const finalUnit = cleanInputUnit || existingData?.unit || 'pcs';
+
+          const storeCategories = [
+            ...new Set(activeStoreProducts.map((r) => r.category).filter(Boolean)),
+          ];
+          const normalizedInputCat = normalizeProductCategory(
+            input.category,
+            storeCategories,
+          );
+          const promptMentionsLainnya = /\blainnya\b/i.test(String(rawPrompt || ''));
+          const shouldKeepExistingCat =
+            existingData?.category &&
+            existingData.category !== 'Lainnya' &&
+            (!normalizedInputCat ||
+              (normalizedInputCat === 'Lainnya' && !promptMentionsLainnya));
+          const finalCategory = shouldKeepExistingCat
+            ? existingData.category
+            : (normalizedInputCat || existingData?.category || 'Lainnya');
+
+          const finalVariant =
+            input.variant != null
+              ? String(input.variant).trim() || null
+              : (existingData?.variant ?? null);
+          const finalAliases =
+            Array.isArray(input.aliases) && input.aliases.length > 0
+              ? parseAliases(input.aliases)
+              : (Array.isArray(existingData?.aliases) ? existingData.aliases : []);
+
+          let effectiveSupplier = resolvedSup;
+          const finalDefaultSupplierId = effectiveSupplier
+            ? effectiveSupplier.id
+            : (existingData?.defaultSupplierId ?? null);
+          if (!effectiveSupplier && finalDefaultSupplierId) {
+            const supLookup = await resolveSupplier(storeId, {
+              supplierId: finalDefaultSupplierId,
+            });
+            effectiveSupplier = supLookup.supplier || null;
+          }
+
           const productData = {
             name: cleanName,
-            variant: input.variant ? String(input.variant).trim() : null,
-            category: input.category ? String(input.category).trim() : 'Lainnya',
-            unit: input.unit ? String(input.unit).trim() : 'pcs',
-            packUnit: input.packUnit ? String(input.packUnit).trim() : null,
-            packConversion: input.packConversion || 1,
-            sellPrice: input.sellPrice,
-            costPrice: input.costPrice ?? 0,
-            stock: input.stock ?? 0,
-            minStock: input.minStock ?? 5,
-            aliases: parseAliases(input.aliases),
-            defaultSupplierId: resolvedSupplier ? resolvedSupplier.id : null,
+            variant: finalVariant,
+            category: finalCategory,
+            unit: finalUnit,
+            packUnit:
+              input.packUnit != null
+                ? String(input.packUnit).trim() || null
+                : (existingData?.packUnit ?? null),
+            packConversion:
+              input.packConversion || existingData?.packConversion || 1,
+            sellPrice: finalSellPrice,
+            costPrice: finalCostPrice,
+            stock: finalStock,
+            initialStock: finalStock,
+            minStock: finalMinStock,
+            aliases: finalAliases,
+            defaultSupplierId: finalDefaultSupplierId,
           };
 
           const fieldChanges = [
@@ -1607,8 +2133,8 @@ export function createWriteTools({
             { label: 'Harga Modal', before: '-', after: formatRupiahPlain(productData.costPrice) },
             { label: 'Stok Awal', before: '-', after: `${productData.stock} ${productData.unit}` },
             { label: 'Stok Minimum', before: '-', after: `${productData.minStock} ${productData.unit}` },
-            ...(resolvedSupplier
-              ? [{ label: 'Supplier Default', before: '-', after: resolvedSupplier.name }]
+            ...(effectiveSupplier
+              ? [{ label: 'Supplier Default', before: '-', after: effectiveSupplier.name }]
               : []),
           ];
 
@@ -1627,9 +2153,42 @@ export function createWriteTools({
               primaryLabel: 'Simpan Produk',
               cardArgs: {
                 productName: productData.name,
+                category: productData.category,
+                unit: productData.unit,
+                sellPrice: productData.sellPrice,
+                costPrice: productData.costPrice,
+                stock: productData.stock,
+                initialStock: productData.stock,
+                minStock: productData.minStock,
                 fieldChanges,
               },
             },
+          });
+        };
+
+        if (input.action === 'create') {
+          const requestedName = String(input.name || input.productName || '').trim();
+          const pendingRow = await findPendingProductCreate(storeId, requestedName);
+          const canonicalName =
+            pendingRow && !requestedName
+              ? pendingRow.actionPayload?.name || pendingRow.actionPayload?.productData?.name
+              : requestedName ||
+                pendingRow?.actionPayload?.name ||
+                pendingRow?.actionPayload?.productData?.name ||
+                '';
+          return buildAndRegisterProductCreate({
+            rawName:
+              pendingRow &&
+              normalizeNameKey(requestedName) !==
+                normalizeNameKey(
+                  pendingRow.actionPayload?.name ||
+                    pendingRow.actionPayload?.productData?.name,
+                )
+                ? pendingRow.actionPayload?.name ||
+                  pendingRow.actionPayload?.productData?.name
+                : canonicalName,
+            pendingRow,
+            resolvedSup: resolvedSupplier,
           });
         }
 
@@ -1638,6 +2197,21 @@ export function createWriteTools({
           productName: input.productName || input.name,
         });
         if (resolved.error) {
+          // Jika produk belum ada di DB tetapi sedang ada di kartu pending Tambah Produk,
+          // arahkan revisi ke kartu pending create tersebut agar tidak gagal/duplikat.
+          const pendingRow = await findPendingProductCreate(
+            storeId,
+            input.productName || input.name || '',
+          );
+          if (pendingRow) {
+            return buildAndRegisterProductCreate({
+              rawName:
+                pendingRow.actionPayload?.name ||
+                pendingRow.actionPayload?.productData?.name,
+              pendingRow,
+              resolvedSup: resolvedSupplier,
+            });
+          }
           return { status: 'validation_error', message: resolved.error };
         }
         const prod = resolved.product;
@@ -1703,11 +2277,11 @@ export function createWriteTools({
         }
 
         if (Object.keys(updates).length === 0) {
-          if (input.stock != null) {
+          if (input.stock != null || input.initialStock != null) {
             return {
               status: 'validation_error',
               message:
-                'manageProduct tidak mengubah jumlah stok aktual. Gunakan tool prepareStockOpname untuk revisi atau penyesuaian stok fisik.',
+                'manageProduct tidak mengubah jumlah stok aktual produk yang sudah ada. Gunakan tool prepareStockOpname untuk revisi atau penyesuaian stok fisik.',
             };
           }
           return {
@@ -1878,7 +2452,7 @@ export function createWriteTools({
           if (po.status !== 'sent') {
             return {
               status: 'validation_error',
-              message: `PO ${po.poCode} tidak bisa diterima karena berstatus ${po.status} (harus berstatus sent).`,
+              message: `Pesanan ${po.poCode} tidak bisa diterima karena berstatus ${po.status} (harus berstatus sent).`,
             };
           }
 
@@ -1930,7 +2504,7 @@ export function createWriteTools({
               if (!poItem) {
                 return {
                   status: 'validation_error',
-                  message: `Produk ${prod.name} tidak ada di PO ${po.poCode}.`,
+                  message: `Produk ${prod.name} tidak ada di pesanan ${po.poCode}.`,
                 };
               }
               const addedBase = reqItem.qtyPacks * Math.max(1, Number(prod.packConversion || 1));
@@ -1955,7 +2529,7 @@ export function createWriteTools({
           if (serviceItems.length === 0) {
             return {
               status: 'validation_error',
-              message: `Seluruh barang pada PO ${po.poCode} sudah diterima sebelumnya.`,
+              message: `Seluruh barang pada pesanan ${po.poCode} sudah diterima sebelumnya.`,
             };
           }
 
@@ -1967,7 +2541,7 @@ export function createWriteTools({
             toolName: 'receivePurchaseOrder',
             riskLevel: 'medium',
             referenceCode: po.poCode,
-            actionSummary: `Terima barang PO ${po.poCode} (${serviceItems.length} item)`,
+            actionSummary: `Terima barang ${po.poCode} (${serviceItems.length} item)`,
             reasoning: 'Penerimaan barang PO akan menambah stok produk dan memperbarui riwayat harga beli.',
             actionPayload: {
               toolName: 'receivePurchaseOrder',
@@ -2108,7 +2682,7 @@ export function createWriteTools({
             after: waMode === 'real' ? 'WhatsApp Asli' : 'Sandbox (Simulasi)',
           });
           if (waMode === 'real' && !store.waGatewayToken && !process.env.WA_GATEWAY_TOKEN) {
-            impacts.push('Perhatian: token WA Gateway belum terpasang, pengiriman nyata bisa gagal sebelum token diisi di Pengaturan.');
+            impacts.push('Mode WhatsApp Asli akan menyediakan tombol Buka WhatsApp (wa.me) untuk mengirim langsung dari WhatsApp Anda.');
           }
         }
         if (ttsProvider != null && ttsProvider !== store.ttsProvider) {

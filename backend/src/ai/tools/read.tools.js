@@ -30,45 +30,123 @@ export function createReadTools({ storeId, executedTools }) {
     }),
 
     searchProducts: tool({
-      description: 'Cari produk berdasarkan nama/alias.',
-      inputSchema: z.object({ query: z.string() }),
-      execute: async ({ query }) => {
+      description:
+        'Cari produk berdasarkan nama/alias, atau cek daftar produk yang belum memiliki supplier default dengan withoutSupplier=true.',
+      inputSchema: z.object({
+        query: z.string().nullish(),
+        withoutSupplier: z.boolean().nullish(),
+      }),
+      execute: async ({ query, withoutSupplier }) => {
         executedTools.push('searchProducts');
         const cleanQuery = String(query || '').trim();
-        const items =
-          cleanQuery.length >= 2
-            ? await findSimilarProducts(storeId, cleanQuery, { limit: 6 })
+        const filterWithoutSupplier = Boolean(withoutSupplier);
+
+        let items =
+          cleanQuery.length >= 2 && !filterWithoutSupplier
+            ? await findSimilarProducts(storeId, cleanQuery, { limit: 10 })
             : await listProducts(storeId, { search: cleanQuery });
 
+        if (filterWithoutSupplier) {
+          items = items.filter((p) => !p.supplierName && !p.defaultSupplierId);
+        }
+
+        const maxItems = filterWithoutSupplier ? 50 : 6;
         return {
-          products: items.slice(0, 6).map((p) => ({
+          totalCount: items.length,
+          withoutSupplierFilter: filterWithoutSupplier,
+          products: items.slice(0, maxItems).map((p) => ({
             name: p.name,
             unit: p.unit,
             sellPrice: p.sellPrice,
             stock: p.stock,
             minStock: p.minStock,
-            supplier: p.supplierName,
+            supplierName: p.supplierName || null,
+            supplier: p.supplierName || null,
+            hasSupplier: Boolean(p.supplierName),
           })),
         };
       },
     }),
 
     getLowStockAndRestock: tool({
-      description: 'Cek produk stok habis/menipis & rekomendasi restock 3-Tier supplier.',
-      inputSchema: z.object({}),
-      execute: async () => {
+      description:
+        'Cek produk stok habis (outOfStock, stock=0) vs stok menipis (lowStock, 0<stock<=minStock) terurut dari salesVelocityPerDay tertinggi, plus rekomendasi restock 3-Tier supplier. Pakai filter="out_of_stock" jika user khusus tanya stok habis/kosong.',
+      inputSchema: z.object({
+        filter: z.enum(['all', 'out_of_stock', 'low_stock']).nullish(),
+      }),
+      execute: async ({ filter }) => {
         executedTools.push('getLowStockAndRestock');
+        const effectiveFilter = filter || 'all';
         const data = await getRestockRecommendations(storeId);
+        const recs = data.recommendations || [];
+
+        const mapItem = (r) => ({
+          name: r.productName,
+          stock: Number(r.stock || 0),
+          minStock: Number(r.minStock || 0),
+          unit: r.unit,
+          salesVelocityPerDay: Number(r.salesVelocityPerDay || 0),
+          sold14Days: Number(r.sold14Days || 0),
+          daysUntilOut: r.daysUntilOut,
+          order: `${r.suggestedPackQty} ${r.packUnit}`,
+          supplier: r.supplier?.name || 'belum ada',
+          tier: r.matchedTier,
+        });
+
+        const sortByVelocityDesc = (a, b) => {
+          if (b.salesVelocityPerDay !== a.salesVelocityPerDay) {
+            return b.salesVelocityPerDay - a.salesVelocityPerDay;
+          }
+          const daysA = a.daysUntilOut ?? 999;
+          const daysB = b.daysUntilOut ?? 999;
+          if (daysA !== daysB) return daysA - daysB;
+          return a.name.localeCompare(b.name, 'id');
+        };
+
+        const outOfStockAll = recs
+          .filter((r) => Number(r.stock || 0) <= 0)
+          .map(mapItem)
+          .sort(sortByVelocityDesc);
+
+        const lowStockAll = recs
+          .filter(
+            (r) =>
+              Number(r.stock || 0) > 0 &&
+              Number(r.stock || 0) <= Number(r.minStock || 0),
+          )
+          .map(mapItem)
+          .sort(sortByVelocityDesc);
+
+        const allCombined = [...outOfStockAll, ...lowStockAll].sort(
+          sortByVelocityDesc,
+        );
+        const topSellingCandidate = allCombined.find(
+          (item) => item.salesVelocityPerDay > 0,
+        );
+        const topSellingLowStock = topSellingCandidate
+          ? {
+              name: topSellingCandidate.name,
+              stock: topSellingCandidate.stock,
+              unit: topSellingCandidate.unit,
+              salesVelocityPerDay: topSellingCandidate.salesVelocityPerDay,
+            }
+          : null;
+
+        const outOfStock =
+          effectiveFilter === 'low_stock' ? [] : outOfStockAll;
+        const lowStock =
+          effectiveFilter === 'out_of_stock' ? [] : lowStockAll;
+
         return {
-          lowStock: (data.recommendations || []).map((r) => ({
-            name: r.productName,
-            stock: r.stock,
-            unit: r.unit,
-            order: `${r.suggestedPackQty} ${r.packUnit}`,
-            supplier: r.supplier?.name || 'belum ada',
-            tier: r.matchedTier,
-          })),
-          alreadyOrdered: (data.alreadyOrdered || []).map((o) => `${o.productName} (${o.poCode}, ${o.supplierName})`),
+          filter: effectiveFilter,
+          outOfStockCount: outOfStockAll.length,
+          lowStockCount: lowStockAll.length,
+          outOfStock,
+          lowStock,
+          topSellingLowStock,
+          alreadyOrdered: (data.alreadyOrdered || []).map(
+            (o) => `${o.productName} (stok ${o.stock}, ${o.poCode}, ${o.supplierName})`,
+          ),
         };
       },
     }),

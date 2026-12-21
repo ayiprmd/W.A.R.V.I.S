@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, CircleAlert, Minus, Plus } from 'lucide-react';
+import { Check, CircleAlert, ExternalLink, Minus, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/input';
@@ -215,7 +215,7 @@ export function HITLCard({
     card.primaryLabel ||
     (card.toolName === 'deleteProduct' || card.toolName === 'deleteSupplier'
       ? 'Hapus Permanen'
-      : 'Approve & Eksekusi');
+      : 'Konfirmasi dengan PIN');
   const rejectLabel = card.rejectLabel || (riskLevel === 'high' ? 'Tolak' : 'Batal');
 
   return (
@@ -611,10 +611,23 @@ export function HITLCard({
 
         {/* Ringkasan Siklus Selesai */}
         {status === 'approved' ? (
-          <p className="border-t border-border pt-2.5 text-body-sm font-medium text-status-safe-fg tabular-nums">
-            Tersimpan{card.executedAt ? ` ${formatTimeWIB(card.executedAt)}` : ''}
-            {card.executionResult ? ` · ${card.executionResult}` : ''}
-          </p>
+          <div className="space-y-2.5 border-t border-border pt-2.5">
+            <p className="text-body-sm font-medium text-status-safe-fg tabular-nums">
+              Tersimpan{card.executedAt ? ` ${formatTimeWIB(card.executedAt)}` : ''}
+              {card.executionResult ? ` · ${card.executionResult}` : ''}
+            </p>
+            {card.waUrl ? (
+              <a
+                href={card.waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-status-safe-fg px-4 py-2.5 text-label font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                Buka WhatsApp
+              </a>
+            ) : null}
+          </div>
         ) : null}
 
         {status === 'rejected' ? (

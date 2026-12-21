@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   SendHorizontal,
   Volume2,
   VolumeX,
@@ -91,14 +92,26 @@ export function JarvisVoiceDrawer() {
       ? pendingApprovals[Math.min(activeApprovalIndex, pendingApprovals.length - 1)]
       : null;
 
-  // Auto-scroll ke pesan / kartu terbaru
+  // Auto-scroll ke pesan / kartu terbaru (termasuk saat kartu HITL baru menggantikan kartu sebelumnya)
   React.useEffect(() => {
-    if (!isOpen) return;
-    const node = scrollAreaRef.current;
-    if (node) {
-      node.scrollTop = node.scrollHeight;
-    }
-  }, [isOpen, messages.length, pendingApprovals.length, interimTranscript]);
+    if (!isOpen) return undefined;
+    const scrollToBottom = () => {
+      const node = scrollAreaRef.current;
+      if (node) {
+        node.scrollTop = node.scrollHeight;
+      }
+    };
+    scrollToBottom();
+    const rafId = window.requestAnimationFrame(scrollToBottom);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [
+    isOpen,
+    messages.length,
+    pendingApprovals.length,
+    activeCard?.toolCallId,
+    activeApprovalIndex,
+    interimTranscript,
+  ]);
 
   // Auto-fokus input teks jika STT gagal 2x berturut-turut (PRD §4.2 Alur 2)
   React.useEffect(() => {
@@ -215,8 +228,19 @@ export function JarvisVoiceDrawer() {
             ) : (
               <div key={msg.id} className="flex flex-col items-start gap-1">
                 <span className="px-1 text-caption text-muted-foreground">Notara</span>
-                <div className="max-w-[92%] rounded-xl border border-border bg-card px-3.5 py-2.5 text-body text-foreground">
-                  {msg.text}
+                <div className="max-w-[92%] space-y-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-body text-foreground">
+                  <p>{msg.text}</p>
+                  {msg.waUrl ? (
+                    <a
+                      href={msg.waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-status-safe-fg px-3.5 py-2 text-label font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      Buka WhatsApp
+                    </a>
+                  ) : null}
                 </div>
               </div>
             ),

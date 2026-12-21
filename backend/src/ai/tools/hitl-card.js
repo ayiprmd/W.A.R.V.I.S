@@ -4,7 +4,7 @@ import { agentAuditLogs } from '../../db/schema.js';
 
 export const HITL_EXPIRY_MS = 15 * 60 * 1000; // 15 menit
 
-export function serializeHitlCard(row) {
+export function serializeHitlCard(row, { updated = false } = {}) {
   if (!row) return null;
   const actionPayload =
     row.actionPayload && typeof row.actionPayload === 'object'
@@ -23,14 +23,21 @@ export function serializeHitlCard(row) {
       ? 'rejected'
       : row.status;
 
+  const rawTitle = actionPayload.cardTitle || row.actionSummary || '';
+  const cleanTitle = String(rawTitle).replace(/\bPO\s+(PO-)/g, '$1');
+  const rawExecResult = payloadAfter?.executionResult || '';
+  const cleanExecResult = String(rawExecResult).replace(/\bPO\s+(PO-)/g, '$1');
+  const waUrl = payloadAfter?.waUrl || payloadAfter?.result?.waUrl || null;
+
   return {
     toolCallId: row.id,
     id: row.id,
     toolName: row.toolName || actionPayload.toolName || '',
     riskLevel: row.riskLevel || 'low',
+    requiresPin: (row.riskLevel || 'low') === 'high',
     status: displayStatus,
     dbStatus: row.status,
-    title: actionPayload.cardTitle || row.actionSummary,
+    title: cleanTitle,
     description: actionPayload.cardDescription || '',
     reasoning: row.reasoning || '',
     referenceCode: row.referenceCode || null,
@@ -46,57 +53,89 @@ export function serializeHitlCard(row) {
       row.status === 'approved'
         ? payloadAfter?.executedAt || row.createdAt?.toISOString?.() || null
         : null,
-    executionResult: payloadAfter?.executionResult || '',
+    executionResult: cleanExecResult,
+    waUrl,
+    ...(updated ? { updated: true } : {}),
   };
 }
 
-function computeDedupeSignature(toolName, actionPayload = {}) {
+function normalizeTargetName(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function isDeepEqual(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
+    return false;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false;
+    }
+    for (let i = 0; i < a.length; i += 1) {
+      if (!isDeepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const keysA = Object.keys(a).filter((k) => a[k] !== undefined);
+  const keysB = Object.keys(b).filter((k) => b[k] !== undefined);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(b, key)) return false;
+    if (!isDeepEqual(a[key], b[key])) return false;
+  }
+  return true;
+}
+
+export function computeDedupeSignature(toolName, actionPayload = {}) {
   const p = actionPayload && typeof actionPayload === 'object' ? actionPayload : {};
   const sortedIds = (arr, key = 'productId') =>
     Array.isArray(arr)
       ? [...new Set(arr.map((it) => String(it?.[key] || '')).filter(Boolean))].sort().join(',')
       : '';
-  const sortedPairs = (arr, idKey = 'productId', qtyKey = 'qty') =>
-    Array.isArray(arr)
-      ? arr
-          .map((it) => `${it?.[idKey] || ''}:${it?.[qtyKey] ?? ''}`)
-          .sort()
-          .join(',')
-      : '';
 
   switch (toolName) {
     case 'draftPurchaseOrder':
-      return `draftPO:${p.supplierId || ''}:${sortedIds(p.items, 'productId')}`;
+      return `draftPO:${p.supplierId || ''}`;
     case 'sendPurchaseOrderWA':
       return `sendPO:${p.purchaseOrderId || p.poCode || ''}`;
     case 'sendKasbonReminderWA':
       return `remindKasbon:${p.customerId || ''}`;
     case 'recordSale':
-      return `sale:${p.paymentMethod || ''}:${p.customerId || ''}:${sortedPairs(p.items, 'productId', 'qty')}`;
+      return 'recordSale:active';
     case 'recordKasbonPayment':
-      return `payKasbon:${p.customerId || ''}:${p.amount || 0}`;
+      return `payKasbon:${p.customerId || ''}`;
     case 'prepareStockOpname':
-      return `opname:${sortedPairs(p.items, 'productId', 'physicalStock')}`;
+      return `opname:${sortedIds(p.items, 'productId')}`;
     case 'prepareTransactionCorrection':
-      return `correctTrx:${p.transactionId || ''}:${p.paymentMethod || ''}:${sortedPairs(p.items, 'productId', 'qty')}`;
+      return `correctTrx:${p.transactionId || ''}`;
     case 'deleteProduct':
       return `delProd:${p.productId || ''}`;
     case 'cancelTransaction':
       return `cancelTrx:${p.transactionId || ''}`;
     case 'manageSupplier':
-      return `sup:${p.action || ''}:${p.supplierId || String(p.name || '').trim().toLowerCase()}:${p.whatsappNumber || ''}`;
+      return `sup:${p.action || ''}:${p.supplierId || normalizeTargetName(p.name || p.supplierName)}`;
     case 'manageProduct':
-      return `prod:${p.action || ''}:${p.productId || String(p.name || '').trim().toLowerCase()}:${JSON.stringify(p.updates || {})}`;
+      return `prod:${p.action || ''}:${p.productId || normalizeTargetName(p.name || p.productName || p.productData?.name)}`;
     case 'manageCustomer':
-      return `cust:${p.action || ''}:${p.customerId || ''}:${JSON.stringify(p.updates || {})}`;
+      return `cust:${p.action || ''}:${p.customerId || normalizeTargetName(p.customerName || p.name)}`;
     case 'receivePurchaseOrder':
-      return `recvPO:${p.mode || ''}:${p.purchaseOrderId || p.supplierId || 'direct'}:${sortedPairs(p.items, 'productId', 'qtyReceivedNow')}:${sortedPairs(p.items, 'productId', 'qty')}`;
-    case 'updateStoreSettings':
-      return `settings:${JSON.stringify({
-        profile: p.profileUpdates || null,
-        wa: p.waUpdates || null,
-        tts: p.ttsUpdates || null,
-      })}`;
+      return p.mode === 'po'
+        ? `recvPO:po:${p.purchaseOrderId || ''}`
+        : `recvPO:${p.mode || 'direct'}:${p.supplierId || 'direct'}:${sortedIds(p.items, 'productId')}`;
+    case 'updateStoreSettings': {
+      const changedKeys = [
+        ...Object.keys(p.profileUpdates || {}),
+        ...Object.keys(p.waUpdates || {}),
+        ...Object.keys(p.ttsUpdates || {}),
+      ]
+        .sort()
+        .join(',');
+      return `settings:${changedKeys}`;
+    }
     default:
       return `${toolName}:${JSON.stringify(p.cardArgs || {})}`;
   }
@@ -179,10 +218,52 @@ export async function createPendingAction({
     (row) => computeDedupeSignature(row.toolName, row.actionPayload) === signature,
   );
   if (duplicate) {
+    const nextPayloadBefore = payloadBefore ?? duplicate.payloadBefore ?? null;
+    const hasChanges =
+      !isDeepEqual(duplicate.actionPayload || {}, actionPayload || {}) ||
+      String(duplicate.actionSummary || '') !== String(actionSummary || '') ||
+      String(duplicate.reasoning || '') !== String(reasoning || '') ||
+      (duplicate.referenceCode ?? null) !== (referenceCode ?? null) ||
+      String(duplicate.riskLevel || '') !== String(riskLevel || '') ||
+      !isDeepEqual(duplicate.payloadBefore ?? null, nextPayloadBefore);
+
+    if (hasChanges) {
+      const expiresAt = new Date(now.getTime() + HITL_EXPIRY_MS);
+      const [updatedRow] = await db
+        .update(agentAuditLogs)
+        .set({
+          actionSummary,
+          referenceCode,
+          inputSource: inputSource === 'voice' ? 'voice' : 'text',
+          rawPrompt: String(rawPrompt || '').slice(0, 1000),
+          riskLevel,
+          reasoning,
+          actionPayload,
+          payloadBefore: nextPayloadBefore,
+          expiresAt,
+          createdAt: now,
+        })
+        .where(
+          and(
+            eq(agentAuditLogs.id, duplicate.id),
+            eq(agentAuditLogs.storeId, storeId),
+          ),
+        )
+        .returning();
+
+      return {
+        row: updatedRow,
+        card: serializeHitlCard(updatedRow, { updated: true }),
+        deduplicated: true,
+        updated: true,
+      };
+    }
+
     return {
       row: duplicate,
       card: serializeHitlCard(duplicate),
       deduplicated: true,
+      updated: false,
     };
   }
 
@@ -211,5 +292,6 @@ export async function createPendingAction({
     row: inserted,
     card: serializeHitlCard(inserted),
     deduplicated: false,
+    updated: false,
   };
 }

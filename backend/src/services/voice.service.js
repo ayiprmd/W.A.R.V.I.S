@@ -14,6 +14,15 @@ const LANGUAGE_CODE_SUPPORTED_MODELS = new Set([
 ]);
 const MAX_TTS_CHARS = 650;
 const MAX_WHISPER_PROMPT_CHARS = 800;
+const WHISPER_FORMAT_SUFFIX =
+  ' Contoh format: harga jual Rp5.000, modal Rp4.000. Stok awal 5 pcs, 7 pcs, 10 pcs.';
+const NEW_STORE_FALLBACK_TERMS = [
+  'Aqua kecil',
+  'Aqua sedang',
+  'Aqua besar',
+  'Indomie',
+  'Pocari Sweat',
+];
 
 let cachedGroqClient = null;
 let cachedGroqKey = '';
@@ -109,16 +118,31 @@ async function buildStoreVocabularyPrompt(storeId) {
       }
     }
 
-    let prompt = 'Percakapan operasional warung sembako Indonesia: ';
+    if (rows.length === 0) {
+      for (const fallbackTerm of NEW_STORE_FALLBACK_TERMS) {
+        if (!seen.has(fallbackTerm.toLowerCase())) {
+          seen.add(fallbackTerm.toLowerCase());
+          terms.push(fallbackTerm);
+        }
+      }
+    }
+
+    // Sisakan ruang di akhir untuk WHISPER_FORMAT_SUFFIX agar contoh harga vs jumlah stok
+    // selalu berada dalam jendela ~224 token terakhir yang diproses Whisper.
+    const vocabBudget = Math.max(
+      120,
+      MAX_WHISPER_PROMPT_CHARS - WHISPER_FORMAT_SUFFIX.length,
+    );
+    let prompt = 'Warung sembako Indonesia: ';
     for (const term of terms) {
       const next = `${prompt}${term}, `;
-      if (next.length > MAX_WHISPER_PROMPT_CHARS) break;
+      if (next.length > vocabBudget) break;
       prompt = next;
     }
-    return prompt.replace(/,\s*$/, '.');
+    return `${prompt.replace(/,\s*$/, '.')}${WHISPER_FORMAT_SUFFIX}`;
   } catch (err) {
     console.warn('Gagal menyusun vocabulary prompt Whisper:', err.message);
-    return 'Percakapan operasional warung sembako Indonesia: catat penjualan, kasbon, stok opname, restock, tunai.';
+    return `Warung sembako Indonesia: catat penjualan, kasbon, stok opname, restock, tunai.${WHISPER_FORMAT_SUFFIX}`;
   }
 }
 
@@ -170,7 +194,11 @@ export async function transcribeAudioBuffer(storeId, file) {
  * Mengubah teks balasan menjadi audio ElevenLabs (audio/mpeg),
  * atau mengembalikan fallback 'webspeech' secara aman tanpa crash/500.
  */
-export async function synthesizeSpeechAudio(store, rawText) {
+export async function synthesizeSpeechAudio(
+  store,
+  rawText,
+  { normalizeOnly = false } = {},
+) {
   if (!String(rawText || '').trim()) {
     throw createHttpError(400, 'TEXT_REQUIRED', 'Teks suara tidak boleh kosong.');
   }
@@ -182,6 +210,14 @@ export async function synthesizeSpeechAudio(store, rawText) {
       fallback: 'webspeech',
       text: '',
       reason: 'empty_after_normalization',
+    };
+  }
+
+  if (normalizeOnly) {
+    return {
+      fallback: 'webspeech',
+      text,
+      reason: 'normalize_only',
     };
   }
 

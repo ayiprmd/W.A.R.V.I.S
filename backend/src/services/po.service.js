@@ -12,6 +12,7 @@ import {
 } from '../db/schema.js';
 import {
   assertValidUuid,
+  buildWhatsAppMeUrl,
   createHttpError,
   formatRupiahPlain,
   isActiveRealSupplier,
@@ -512,6 +513,8 @@ export async function sendPurchaseOrder(storeId, poId) {
     const waModeUsed = store.waMode === 'real' ? 'real' : 'sandbox';
     const now = new Date();
     let sandboxMessage = null;
+    let waUrl = null;
+    let deliveryChannel = 'sandbox';
 
     if (waModeUsed === 'sandbox') {
       const [inserted] = await tx
@@ -528,46 +531,47 @@ export async function sendPurchaseOrder(storeId, poId) {
         .returning();
       sandboxMessage = inserted;
     } else {
+      waUrl = buildWhatsAppMeUrl(
+        supplier.whatsappNumber,
+        existingPo.waMessageDraft,
+      );
       const gatewayUrl = String(process.env.WA_GATEWAY_URL || '').trim();
       const gatewayToken = String(
         store.waGatewayToken || process.env.WA_GATEWAY_TOKEN || '',
       ).trim();
 
-      if (!gatewayUrl || !gatewayToken) {
-        throw createHttpError(
-          400,
-          'WA_GATEWAY_NOT_CONFIGURED',
-          'Token atau URL WA Gateway belum dikonfigurasi. Lengkapi di Pengaturan WA atau gunakan mode sandbox.',
-        );
-      }
+      if (gatewayUrl && gatewayToken) {
+        let response;
+        try {
+          response = await fetch(gatewayUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: gatewayToken,
+            },
+            body: JSON.stringify({
+              target: supplier.whatsappNumber,
+              message: existingPo.waMessageDraft,
+            }),
+          });
+        } catch (networkErr) {
+          throw createHttpError(
+            502,
+            'WA_GATEWAY_UNREACHABLE',
+            `Gagal menghubungi WA Gateway: ${networkErr.message}`,
+          );
+        }
 
-      let response;
-      try {
-        response = await fetch(gatewayUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: gatewayToken,
-          },
-          body: JSON.stringify({
-            target: supplier.whatsappNumber,
-            message: existingPo.waMessageDraft,
-          }),
-        });
-      } catch (networkErr) {
-        throw createHttpError(
-          502,
-          'WA_GATEWAY_UNREACHABLE',
-          `Gagal menghubungi WA Gateway: ${networkErr.message}`,
-        );
-      }
-
-      if (!response.ok) {
-        throw createHttpError(
-          502,
-          'WA_GATEWAY_ERROR',
-          `WA Gateway menolak pengiriman (HTTP ${response.status}).`,
-        );
+        if (!response.ok) {
+          throw createHttpError(
+            502,
+            'WA_GATEWAY_ERROR',
+            `WA Gateway menolak pengiriman (HTTP ${response.status}).`,
+          );
+        }
+        deliveryChannel = 'gateway';
+      } else {
+        deliveryChannel = 'wa_me';
       }
     }
 
@@ -608,16 +612,20 @@ export async function sendPurchaseOrder(storeId, poId) {
         status: 'sent',
         sentAt: now.toISOString(),
         waModeUsed,
+        deliveryChannel,
+        ...(waUrl ? { waUrl } : {}),
         executionResult:
           waModeUsed === 'sandbox'
-            ? 'PO terkirim (Simulasi Inbox WA).'
-            : 'PO terkirim melalui WA Gateway.',
+            ? 'Pesanan terkirim (Simulasi Inbox WA).'
+            : deliveryChannel === 'gateway'
+              ? 'Pesanan terkirim melalui WA Gateway.'
+              : 'Tautan WhatsApp (wa.me) siap dibuka untuk mengirim pesanan.',
         relatedEntityType: 'purchase_order',
         relatedEntityId: safePoId,
       },
     });
 
-    return { sandboxMessage };
+    return { sandboxMessage, waUrl, deliveryChannel };
   });
 
   const [updatedRow] = await db
@@ -629,6 +637,8 @@ export async function sendPurchaseOrder(storeId, poId) {
   return {
     ...hydrated,
     sandboxMessage: sendMeta.sandboxMessage,
+    waUrl: sendMeta.waUrl,
+    deliveryChannel: sendMeta.deliveryChannel,
   };
 }
 
@@ -980,7 +990,7 @@ export async function cancelPurchaseOrder(storeId, poId) {
       payloadBefore: { status: existingPo.status },
       payloadAfter: {
         status: 'cancelled',
-        executionResult: `PO ${existingPo.poCode} dibatalkan.`,
+        executionResult: `Pesanan ${existingPo.poCode} dibatalkan.`,
         relatedEntityType: 'purchase_order',
         relatedEntityId: safePoId,
       },

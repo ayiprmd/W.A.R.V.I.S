@@ -34,6 +34,14 @@ export function isValidWhatsAppNumber(normalized) {
   return /^62\d{8,14}$/.test(String(normalized || ''));
 }
 
+export function buildWhatsAppMeUrl(phone, message = '') {
+  const normalized = normalizeWhatsAppNumber(phone);
+  if (!isValidWhatsAppNumber(normalized)) return null;
+  const text = String(message || '').trim();
+  const base = `https://wa.me/${normalized}`;
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
 export function parseAliases(value) {
   if (value === undefined || value === null) return [];
 

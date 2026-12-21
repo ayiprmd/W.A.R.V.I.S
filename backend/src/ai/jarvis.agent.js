@@ -41,10 +41,12 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
         id: products.id,
         sku: products.sku,
         name: products.name,
+        category: products.category,
         unit: products.unit,
         sellPrice: products.sellPrice,
         stock: products.stock,
         minStock: products.minStock,
+        defaultSupplierId: products.defaultSupplierId,
       })
       .from(products)
       .where(and(eq(products.storeId, storeId), eq(products.isActive, true)))
@@ -67,8 +69,7 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
       })
       .from(suppliers)
       .where(and(eq(suppliers.storeId, storeId), eq(suppliers.isActive, true)))
-      .orderBy(asc(suppliers.name))
-      .limit(20),
+      .orderBy(asc(suppliers.name)),
     db
       .select({
         id: purchaseOrders.id,
@@ -103,9 +104,14 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
     }
   }
 
-  const productLines = productRows.map(
-    (p) => `${p.name}(${p.stock}/${p.minStock} ${p.unit},Rp${p.sellPrice})`,
-  );
+  const activeSuppliers = supplierRows.filter(isActiveRealSupplier);
+  const supplierById = new Map(activeSuppliers.map((s) => [s.id, s.name]));
+
+  const productLines = productRows.map((p) => {
+    const supName = p.defaultSupplierId ? supplierById.get(p.defaultSupplierId) : '';
+    const supTag = supName ? `,sup:${supName}` : ',sup:kosong';
+    return `${p.name}(${p.stock}/${p.minStock} ${p.unit},Rp${p.sellPrice}${supTag})`;
+  });
 
   const kasbonLines = (kasbonData.customers || []).slice(0, 15).map((c) => {
     const tag = c.isOverdue ? `telat ${c.overdueDays}h` : `${c.ageDays}h`;
@@ -117,9 +123,7 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
     return `${t.transactionCode} ${t.paymentMethod}/${t.status} Rp${t.totalAmount} [${itemDesc}]`;
   });
 
-  const activeSuppliers = supplierRows.filter(isActiveRealSupplier);
-  const supplierById = new Map(activeSuppliers.map((s) => [s.id, s.name]));
-  const supplierLines = activeSuppliers.map((s) => {
+  const supplierLines = activeSuppliers.slice(0, 40).map((s) => {
     const sectors = Array.isArray(s.specialtyCategories) && s.specialtyCategories.length > 0
       ? s.specialtyCategories.join('/')
       : '-';
@@ -130,12 +134,49 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
     (po) => `${po.poCode}[${po.status}] ${supplierById.get(po.supplierId) || '-'} Rp${po.estimatedTotal || 0}`,
   );
 
-  const pendingLines = pendingRows
-    .slice(0, 5)
-    .map((r) => `[${r.riskLevel}] ${r.toolName}: ${r.actionSummary}`);
+  const categoryList = [
+    ...new Set([
+      'Air Mineral',
+      'Minuman Kemasan',
+      'Makanan Ringan',
+      'Sembako',
+      'Rokok',
+      'Lainnya',
+      ...productRows.map((p) => p.category).filter(Boolean),
+    ]),
+  ];
+
+  const pendingLines = pendingRows.slice(0, 5).map((r) => {
+    const payload =
+      r.actionPayload && typeof r.actionPayload === 'object'
+        ? r.actionPayload
+        : {};
+    const actionTag = payload.action ? `(${payload.action})` : '';
+    const fieldChanges = Array.isArray(payload.cardArgs?.fieldChanges)
+      ? payload.cardArgs.fieldChanges
+      : [];
+    let detail = '';
+    if (fieldChanges.length > 0) {
+      detail = ` [${fieldChanges.map((f) => `${f.label}:${f.after}`).join(', ')}]`;
+    } else if (
+      Array.isArray(payload.cardArgs?.items) &&
+      payload.cardArgs.items.length > 0
+    ) {
+      const itemText = payload.cardArgs.items
+        .map((it) =>
+          it.qtyPacks != null
+            ? `${it.productName} ${it.qtyPacks} ${it.purchaseUnit || 'pack'}`
+            : `${it.productName} ${it.qty} ${it.sellUnit || 'pcs'}`,
+        )
+        .join(', ');
+      detail = ` [${itemText}]`;
+    }
+    return `[${r.riskLevel}] ${r.toolName}${actionTag}: ${r.actionSummary}${detail}`;
+  });
 
   const lines = [
     `Warung:${store.name} | WA:${store.waMode} | TTS:${store.ttsProvider} | ${getTodayWibLabel()}`,
+    `Kategori produk: ${categoryList.join(', ')}`,
     `Produk: ${productLines.join('; ') || '-'}`,
     `Kasbon: ${kasbonLines.join('; ') || '-'}`,
     `Trx: ${trxLines.join('; ') || '-'}`,
@@ -157,13 +198,21 @@ function buildSystemInstructions(storeContext) {
   return `Kamu Notara, asisten suara UMKM warung sembako Indonesia.
 Gaya: Bahasa Indonesia ramah, ringkas (2-3 kalimat polos). DILARANG memakai **, #, tabel, atau emoji karena dibacakan TTS.
 Cakupan warung: penjualan, kasbon & kontak pelanggan, produk (cari/tambah/ubah/hapus), stok & opname, supplier (tambah/ubah WA/hapus), draf & kirim WA PO, terima barang PO/langsung, laporan, pengaturan warung (profil/WA/TTS).
-Guardrail: TOLAK sopan topik di luar warung (politik, coding, PR sekolah, resep, trivia) tanpa tool. Ubah PIN 6 digit DILARANG lewat suara, arahkan ke halaman Pengaturan Toko.
-Aturan HITL:
+Guardrail: TOLAK sopan topik di luar warung (politik, coding, PR sekolah, resep, trivia) tanpa tool. Ubah PIN 6 digit DILARANG lewat suara — arahkan ke halaman Pengaturan Toko.
+Aturan HITL & Akurasi:
 - Jangan mengarang produk, supplier, kode nota, PO, harga, atau stok.
+- Stok habis vs menipis: jika user spesifik menanyakan "stok habis / kosong / 0", panggil getLowStockAndRestock(filter:'out_of_stock') dan sebutkan HANYA produk di outOfStock (stok 0). JANGAN mencampur produk yang stoknya masih ada (>0) sebagai stok habis; cukup tambahkan 1 kalimat singkat opsional seperti "Ada juga X produk lain yang mulai menipis jika ingin dicek."
+- Prioritas penjualan stok: perhatikan salesVelocityPerDay dan topSellingLowStock dari tool; JANGAN mengklaim produk dengan velocity sangat rendah sebagai penjualan paling tinggi.
+- Supplier berbasis produk: jika user menyebut "supplier <nama produk>" (misal "supplier teh pucuk"), cocokkan dengan kolom sup: pada konteks Produk atau lewat manageSupplier. Jika user ingin mengubah nomor WA/data supplier tetapi BELUM menyebutkan nomor/data barunya, jawab ramah sambil sebutkan nama supplier yang ditemukan dan nomor WA saat ini lalu tanyakan nomor barunya (jangan tolak "supplier tidak ditemukan").
+- Cek produk tanpa supplier: setiap produk di konteks selalu mencantumkan sup:<NamaSupplier> atau sup:kosong. Kamu BISA langsung mengecek dan menyebutkan produk yang belum memiliki supplier dari tag sup:kosong atau memanggil searchProducts(withoutSupplier:true). Jangan pernah mengaku sistem belum menampilkan info supplier produk.
 - Read tools langsung dijalankan; write tools HANYA membuat kartu pending_hitl (BELUM tersimpan).
-- Untuk permintaan aksi tulis (termasuk ubah WA supplier, ubah harga, terima PO, kirim WA, hapus, batal), WAJIB panggil write tool terkait. DILARANG bilang kartu siap tanpa memanggil tool di turn ini (termasuk sendPurchaseOrderWA setelah draf PO baru tersimpan).
-- Revisi/koreksi/ubah jumlah stok fisik di rak ("revisi stok jadi 3", "ubah stok jadi 10", "ternyata masih ada 3 di rak", "stok opname") WAJIB panggil prepareStockOpname, BUKAN manageProduct.
-- Jika Pending HITL sudah punya draf serupa, JANGAN buat duplikat, minta user konfirmasi kartu tersebut.
+- ANTI-HALUSINASI TOOL: Untuk permintaan aksi tulis yang datanya sudah lengkap (termasuk ubah WA supplier, ubah harga, terima PO, kirim WA, hapus, batal), WAJIB panggil write tool terkait di turn yang sama. JANGAN PERNAH mengatakan "Saya siapkan draf PO / kartu konfirmasi siap / silakan masukkan PIN" jika kamu tidak benar-benar memanggil write tool terkait di turn ini!
+- Tambah produk baru (manageProduct action 'create'):
+  * WAJIB KLARIFIKASI DULU: Jika user ingin menambah produk baru tetapi BELUM menyebutkan harga jual, harga modal, atau stok awal, JANGAN panggil manageProduct dulu (dan JANGAN mengarang costPrice:0 atau stock:0) — tanyakan detail yang kurang secara ringkas dalam 1 kalimat (misal: "Boleh, untuk Pocari Sweat Sedang harga jual Rp 7.000. Harga modal dan stok awalnya berapa?") KECUALI user eksplisit bilang "stok 0 dulu", "modal 0 dulu", atau "isi nanti saja".
+  * SANITY CHECK STOK AWAL: Jika di transkrip user terlihat pola bias STT seperti "stok ... Rp5.000" atau angka stok awal tidak wajar tinggi (>= 500) padahal baru membahas harga ribuan, JANGAN langsung buat kartu manageProduct(create) — tanyakan konfirmasi singkat ke user (misal: "Maksudnya stok awal 5, 7, dan 10 pcs ya, bukan ribuan?") kecuali user sudah eksplisit mengonfirmasi stok memang ratusan/ribuan.
+  * Saat detail sudah lengkap, panggil manageProduct(action:'create') dengan mengisi costPrice, sellPrice, stock (stok awal), minStock (jika disebut), unit (sesuai ucapan user, misal pcs/botol/bungkus), dan pilih otomatis category yang paling cocok dari Kategori produk warung (misal "Minuman Kemasan" untuk Pocari Sweat, bukan selalu "Lainnya").
+- Revisi/koreksi/ubah jumlah stok fisik produk LAMA yang sudah ada di katalog ("revisi stok jadi 3", "ubah stok jadi 10", "ternyata masih ada 3 di rak", "stok opname") WAJIB panggil prepareStockOpname, BUKAN manageProduct.
+- Pending HITL & Revisi: Jika Pending HITL sudah punya kartu serupa DAN user hanya mengulang tanpa perubahan data, minta user konfirmasi kartu tersebut. TETAPI jika user melengkapi atau merevisi detail pada kartu Pending HITL (misal ganti harga modal, harga jual, stok awal, batas aman/minStock, qty PO, atau nomor WA), WAJIB panggil kembali write tool yang sama (untuk revisi kartu Tambah Produk yang masih pending, panggil manageProduct dengan action:'create' beserta nilai terbarunya, BUKAN prepareStockOpname) — sistem akan otomatis memperbarui kartu pending yang sama tanpa duplikat. Khusus jika Pending HITL memiliki kartu recordSale lalu user menambah item (misal "sama <produk B> 1 ya", "tambah <produk B>"), WAJIB sertakan seluruh item lama dari Pending HITL + item baru ke pemanggilan recordSale agar totalnya tergabung rapi di satu kartu.
 - Risiko low/medium: bilang kartu siap, minta cek lalu tekan Konfirmasi atau ucapkan OK.
 - Risiko high (WA/hapus/batal): bilang kartu siap dan wajib PIN 6 digit di layar (tidak bisa via suara).
 - Jika validation_error, sampaikan alasannya singkat.
@@ -192,11 +241,25 @@ function buildPendingHitlReply(cards) {
     const card = cards[0];
     const cleanTitle =
       String(card.title || '').replace(/^Konfirmasi\s+/i, '').trim() || card.title;
+    const statusVerb = card.updated ? 'sudah diperbarui' : 'sudah siap';
     if (card.riskLevel === 'high') {
-      return `Kartu konfirmasi ${cleanTitle} sudah siap. Karena berisiko tinggi, silakan masukkan PIN 6 digit di layar untuk melanjutkan.`;
+      return `Kartu konfirmasi ${cleanTitle} ${statusVerb}. Karena berisiko tinggi, silakan masukkan PIN 6 digit di layar untuk melanjutkan.`;
     }
     let changeNote = '';
-    if (Array.isArray(card.args?.fieldChanges) && card.args.fieldChanges.length === 1) {
+    if (card.toolName === 'recordSale' && card.description) {
+      const cleanDesc = String(card.description).replace(/\s*·\s*/g, ', ').trim();
+      changeNote = ` (${cleanDesc})`;
+    } else if (
+      card.toolName === 'manageProduct' &&
+      card.args?.sellPrice != null &&
+      card.args?.costPrice != null &&
+      card.args?.stock != null
+    ) {
+      const unitLabel = card.args?.unit || 'pcs';
+      const sellFmt = `Rp ${Number(card.args.sellPrice).toLocaleString('id-ID')}`;
+      const costFmt = `Rp ${Number(card.args.costPrice).toLocaleString('id-ID')}`;
+      changeNote = ` (modal ${costFmt}, jual ${sellFmt}, stok awal ${card.args.stock} ${unitLabel})`;
+    } else if (Array.isArray(card.args?.fieldChanges) && card.args.fieldChanges.length === 1) {
       changeNote = ` (${card.args.fieldChanges[0].label} menjadi ${card.args.fieldChanges[0].after})`;
     } else if (
       card.toolName === 'prepareStockOpname' &&
@@ -206,7 +269,7 @@ function buildPendingHitlReply(cards) {
       const ch = card.args.changes[0];
       changeNote = ` (${ch.productName}: ${ch.beforeQty} menjadi ${ch.afterQty} ${ch.sellUnit})`;
     }
-    return `Kartu konfirmasi ${cleanTitle}${changeNote} sudah siap. Silakan cek lalu tekan Konfirmasi atau ucapkan OK.`;
+    return `Kartu konfirmasi ${cleanTitle}${changeNote} ${statusVerb}. Silakan cek lalu tekan Konfirmasi atau ucapkan OK.`;
   }
   const titles = cards.map((c) => c.title).join(', ');
   return hasHigh
@@ -267,6 +330,7 @@ export async function runJarvisAgent({
   const latencyMs = Date.now() - startedAt;
 
   let reply = String(result.text || '')
+    .replace(/[\u00A0\u202F]/g, ' ')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .trim();

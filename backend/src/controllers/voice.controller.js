@@ -6,6 +6,7 @@ import {
 
 const ttsBodySchema = z.object({
   text: z.string().trim().min(1, 'Teks suara wajib diisi.').max(2000),
+  normalizeOnly: z.boolean().optional(),
 });
 
 export async function postTranscribe(req, res, next) {
@@ -26,7 +27,9 @@ export async function postTranscribe(req, res, next) {
 export async function postTts(req, res, next) {
   try {
     const parsed = ttsBodySchema.parse(req.body || {});
-    const result = await synthesizeSpeechAudio(req.store, parsed.text);
+    const result = await synthesizeSpeechAudio(req.store, parsed.text, {
+      normalizeOnly: Boolean(parsed.normalizeOnly),
+    });
 
     if (result.audioBuffer) {
       res.setHeader('Content-Type', result.contentType || 'audio/mpeg');

@@ -71,6 +71,22 @@ function digitsToWords(digitStr) {
     .join(' ');
 }
 
+function phoneNumberToIndonesianWords(rawPhone) {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.length < 9 || digits.length > 15) return null;
+  if (digits.startsWith('628')) {
+    digits = `0${digits.slice(2)}`;
+  } else if (!digits.startsWith('08')) {
+    return null;
+  }
+
+  const groups = [];
+  for (let i = 0; i < digits.length; i += 4) {
+    groups.push(digitsToWords(digits.slice(i, i + 4)));
+  }
+  return groups.join(', ');
+}
+
 function decimalNumberToWords(rawIntPart, rawDecPart) {
   const intVal = Number(String(rawIntPart || '0').replace(/\./g, ''));
   const intWords = numberToIndonesianWords(intVal);
@@ -113,6 +129,11 @@ function unitQuantityToIndonesianWords(rawQty) {
   return value;
 }
 
+function capitalizeFirstLetter(str) {
+  if (!str) return str;
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
 /**
  * Mengubah teks balasan mentah menjadi ejaan lisan Bahasa Indonesia yang natural
  * khusus untuk dikirim ke engine TTS (ElevenLabs / Web Speech fallback).
@@ -122,6 +143,11 @@ export function normalizeTextForIndonesianTTS(rawText) {
   if (!rawText) return '';
 
   let text = String(rawText)
+    // Normalkan spasi non-breaking Unicode (\u00A0, \u202F) dan semua varian Unicode dash
+    // (hyphen, non-breaking hyphen, figure/en/em dash, minus) ke ASCII
+    // agar pola kode PO/TRX seperti "PO‑2026‑0143" atau "TRX–2026–0413" selalu terdeteksi.
+    .replace(/[\u00A0\u202F]/g, ' ')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
     // Ubah link markdown [label](url) menjadi label saja.
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     // Ubah panah perubahan (mis. "0 -> 3" atau "0 → 3") sebelum strip karakter markdown.
@@ -132,12 +158,30 @@ export function normalizeTextForIndonesianTTS(rawText) {
   // 0. Skip kode transaksi & PO (TRX-YYYY-NNNN, PO-YYYY-NNNN, dll.) agar tidak dibacakan TTS.
   text = text
     .replace(
-      /\(\s*(?:(?:kode|no\.?|nomor)\s*:?\s*)?(?:TRX|PO)-(?:\d{4}|DIR|OPN)-\d+(?:\s*,\s*(?:TRX|PO)-(?:\d{4}|DIR|OPN)-\d+)*\s*\)/gi,
+      /\(\s*(?:(?:kode|no\.?|nomor)\s*:?\s*)?(?:TRX|PO)\s*-\s*(?:\d{4}|DIR|OPN)\s*-\s*\d+(?:\s*,\s*(?:TRX|PO)\s*-\s*(?:\d{4}|DIR|OPN)\s*-\s*\d+)*\s*\)/gi,
       ' ',
     )
     .replace(
-      /(?:\s*[·•—–-]\s*)?#?\b(?:TRX|PO)-(?:\d{4}|DIR|OPN)-\d+\b(?:\s*[·•—–-](?=\s|$))?/gi,
+      /(?:\s*[·•—–-]\s*)?#?\b(?:TRX|PO)\s*-\s*(?:\d{4}|DIR|OPN)\s*-\s*\d+\b(?:\s*[·•—–-](?=\s|$))?/gi,
       ' ',
+    );
+
+  // 0b. Eja nomor telepon/WA (628..., +628..., 08..., panjang 9-15 digit) per digit
+  //     dengan jeda koma tiap 4 digit agar tidak dibacakan sebagai bilangan triliunan.
+  text = text
+    .replace(
+      /(?<=[\p{L}\p{N}])\s*\(\s*(\+?628[\d-]{6,16}|08[\d-]{7,16})\s*\)/gu,
+      (match, rawPhone) => {
+        const spelled = phoneNumberToIndonesianWords(rawPhone);
+        return spelled ? `, ${spelled}` : match;
+      },
+    )
+    .replace(
+      /(?<![\p{L}\p{N}])(\+?628[\d-]{6,16}|08[\d-]{7,16})(?![\p{L}\p{N}])/gu,
+      (match, rawPhone) => {
+        const spelled = phoneNumberToIndonesianWords(rawPhone);
+        return spelled || match;
+      },
     );
 
   // 1. Nominal Rupiah -> terbilang penuh Bahasa Indonesia.
@@ -200,14 +244,23 @@ export function normalizeTextForIndonesianTTS(rawText) {
     )
     .replace(/\s*\/\s*hari\b/gi, ' per hari')
     .replace(/\bpcs\b/gi, 'buah')
-    .replace(/\bWA\b/g, 'WhatsApp');
+    .replace(/\bWA\b/gi, 'WhatsApp')
+    .replace(/\bPO\b/gi, 'pesanan')
+    .replace(/\bpesanan\s+pesanan\b/gi, 'pesanan')
+    .replace(
+      /(?<=[\p{L}\p{N}])\s*\(\s*(?:mode\s+)?sandbox\s*\)/giu,
+      ', mode simulasi',
+    )
+    .replace(/\(\s*(?:mode\s+)?sandbox\s*\)/gi, 'mode simulasi')
+    .replace(/(?:\(\s*)?\b(?:mode\s+)?sandbox\b(?:\s*\))?/gi, 'mode simulasi');
 
   // 4. Angka bulat & desimal umum yang tersisa di kalimat -> terbilang Bahasa Indonesia
-  //    (mis. "telat 2 hari" -> "telat dua hari", "sisa 18 botol" -> "sisa delapan belas botol", "laku 5" -> "laku lima").
+  //    (mis. "3 aksi berhasil disimpan..." -> "Tiga aksi berhasil disimpan...", "telat 2 hari" -> "telat dua hari").
   //    Abaikan nomor telepon / kode panjang (>=7 digit tanpa pemisah ribuan) & kode berawalan 0 (mis. "0812...").
+  //    Lookbehind melindungi titik desimal/ribuan dengan (?<!\d)\. agar "1.5" / "1.000" tidak terpecah.
   text = text.replace(
-    /(?<=^|[\s([,:;—–"'])([+-]?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2})|\.(\d{1,2}))?(?=$|[\s)\];:!?—–"']|[.,](?!\d))/g,
-    (match, sign, intPart, commaDec, dotDec) => {
+    /(?<=^|[\s([{"',:;!?—–]|(?<!\d)\.)([+-]?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2})|\.(\d{1,2}))?(?=$|[\s)\]}"';:!?—–]|[.,](?!\d))/g,
+    (match, sign, intPart, commaDec, dotDec, offset, fullStr) => {
       const decPart = commaDec ?? dotDec ?? '';
       const hasThousandsDots = intPart.includes('.');
       const rawDigits = intPart.replace(/\./g, '');
@@ -234,6 +287,15 @@ export function normalizeTextForIndonesianTTS(rawText) {
         words = `minus ${words}`;
       } else if (sign === '+' && isNonZero) {
         words = `plus ${words}`;
+      }
+
+      const beforeText = fullStr.slice(0, offset);
+      const isSentenceStart =
+        offset === 0 ||
+        /^\s*$/.test(beforeText) ||
+        /[.!?]\s*$/.test(beforeText);
+      if (isSentenceStart) {
+        words = capitalizeFirstLetter(words);
       }
       return words;
     },

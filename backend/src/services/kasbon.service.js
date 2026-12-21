@@ -10,6 +10,7 @@ import {
 } from '../db/schema.js';
 import {
   assertValidUuid,
+  buildWhatsAppMeUrl,
   createHttpError,
   daysBetween,
   formatRupiahPlain,
@@ -510,6 +511,8 @@ export async function sendKasbonReminder(
 
     const now = new Date();
     let sandboxMessage = null;
+    let waUrl = null;
+    let deliveryChannel = 'sandbox';
     const isSandbox = store.waMode !== 'real';
 
     if (isSandbox) {
@@ -526,6 +529,46 @@ export async function sendKasbonReminder(
         })
         .returning();
       sandboxMessage = inserted;
+    } else {
+      waUrl = buildWhatsAppMeUrl(customer.phone, messageBody);
+      const gatewayUrl = String(process.env.WA_GATEWAY_URL || '').trim();
+      const gatewayToken = String(
+        store.waGatewayToken || process.env.WA_GATEWAY_TOKEN || '',
+      ).trim();
+
+      if (gatewayUrl && gatewayToken) {
+        let response;
+        try {
+          response = await fetch(gatewayUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: gatewayToken,
+            },
+            body: JSON.stringify({
+              target: customer.phone,
+              message: messageBody,
+            }),
+          });
+        } catch (networkErr) {
+          throw createHttpError(
+            502,
+            'WA_GATEWAY_UNREACHABLE',
+            `Gagal menghubungi WA Gateway: ${networkErr.message}`,
+          );
+        }
+
+        if (!response.ok) {
+          throw createHttpError(
+            502,
+            'WA_GATEWAY_ERROR',
+            `WA Gateway menolak pengiriman (HTTP ${response.status}).`,
+          );
+        }
+        deliveryChannel = 'gateway';
+      } else {
+        deliveryChannel = 'wa_me';
+      }
     }
 
     const activeNoteIds = activeNotes.map((n) => n.id);
@@ -547,8 +590,14 @@ export async function sendKasbonReminder(
       customerName: customer.name,
       recipientPhone: customer.phone,
       remainingBalance,
-      waMode: store.waMode,
-      status: isSandbox ? 'sent_simulated' : 'pending_gateway',
+      waMode: isSandbox ? 'sandbox' : 'real',
+      deliveryChannel,
+      waUrl,
+      status: isSandbox
+        ? 'sent_simulated'
+        : deliveryChannel === 'gateway'
+          ? 'sent'
+          : 'ready_wa_me',
       lastRemindedAt: now,
       updatedTransactionsCount: activeNoteIds.length,
       messagePreview: messageBody,
