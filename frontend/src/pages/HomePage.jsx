@@ -380,7 +380,7 @@ export function HomePage() {
               className="w-full"
             >
               <Mic className="h-5 w-5" aria-hidden="true" />
-              Bicara dengan Jarvis
+              Bicara dengan Notara
             </Button>
 
             <div className="space-y-2.5">
@@ -534,7 +534,7 @@ export function HomePage() {
                 onClick={() => openDrawer()}
               >
                 <Mic className="h-5 w-5" aria-hidden="true" />
-                Bicara dengan Jarvis
+                Bicara dengan Notara
               </Button>
             </Card>
           ) : (

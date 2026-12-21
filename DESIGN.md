@@ -1,4 +1,4 @@
-# DESIGN.md: Warung Jarvis (W.A.R.V.I.S)
+# DESIGN.md: Notara
 
 > **Satu-satunya sumber kebenaran visual.** Dipakai dua tahap berurutan:
 > (1) menggambar seluruh layar di **FigCraft MCP**, lalu (2) menerjemahkannya ke **React + Vite + Tailwind CSS v4 + shadcn/ui**.
@@ -30,7 +30,7 @@
 ### 1.1 Thesis
 
 **"Buku catatan warung yang bisa diajak bicara."**
-Warung Jarvis harus terasa seperti alat kerja milik pemilik warung sembako: cepat dibaca sambil melayani pembeli, angka besar dan sejajar, tombol besar di bawah jempol, warna dipakai hanya untuk memberi arti (aman / hati-hati / bahaya). Bukan dashboard SaaS, bukan landing page, bukan "aplikasi AI".
+Notara harus terasa seperti alat kerja milik pemilik warung sembako: cepat dibaca sambil melayani pembeli, angka besar dan sejajar, tombol besar di bawah jempol, warna dipakai hanya untuk memberi arti (aman / hati-hati / bahaya). Bukan dashboard SaaS, bukan landing page, bukan "aplikasi AI".
 
 Tiga kata kunci yang dipakai untuk menilai setiap layar:
 1. **Terbaca:** angka dan status terbaca dalam 1 detik, di bawah lampu terang atau sinar matahari teras warung.
@@ -62,7 +62,7 @@ Tiga kata kunci yang dipakai untuk menilai setiap layar:
 │                          │
 │  Zona bawah (jempol)     │  ← Aksi primer: tombol CTA halaman, chip,
 │  ──────────────────────  │     "Catat Bayar", "Terima Barang"
-│ Bottom Nav (64) + FAB 56 │  ← Navigasi + Mic Jarvis
+│ Bottom Nav (64) + FAB 56 │  ← Navigasi + Mic Notara
 └──────────────────────────┘
 ```
 
@@ -121,9 +121,9 @@ Tidak boleh ada kode hex lain di UI selain daftar terkunci berikut (pengecualian
 
 | Token | Hex | Peran |
 | --- | --- | --- |
-| `brand` (Signal Orange) | `#F55814` | Aksen utama brand (~10% layar). Dipakai untuk tombol **Mic Jarvis (Idle)**, CTA terpenting halaman (mis. *Coba Mode Demo*, *Catat Transaksi*), indikator tab aktif di Bottom Nav, dan ring tipis Mic Speaking. Teks di atasnya wajib `#FFFFFF` bold (`15px-16px`) atau ikon `#FFFFFF`. |
+| `brand` (Signal Orange) | `#F55814` | Aksen utama brand (~10% layar). Dipakai untuk tombol **Mic Notara (Idle)**, CTA terpenting halaman (mis. *Coba Mode Demo*, *Catat Transaksi*), indikator tab aktif di Bottom Nav, dan ring tipis Mic Speaking. Teks di atasnya wajib `#FFFFFF` bold (`15px-16px`) atau ikon `#FFFFFF`. |
 | `brand-hover` | `#D9480A` | Hover / Pressed tombol Signal Orange (`#F55814`). |
-| `brand-soft` (`accent`) | `#FFF1EB` | Soft Tint terbatas (badge aktif, chip terpilih, bubble chat user di Jarvis Drawer, item nav aktif sidebar). Teks di atasnya wajib `#202022` atau `#B83B06`. |
+| `brand-soft` (`accent`) | `#FFF1EB` | Soft Tint terbatas (badge aktif, chip terpilih, bubble chat user di Notara Drawer, item nav aktif sidebar). Teks di atasnya wajib `#202022` atau `#B83B06`. |
 | `brand-soft-foreground` | `#B83B06` | Teks aksen gelap di atas `#FFF1EB` (alternatif `#202022`). |
 | `primary` (Structural) | `#202022` | Primary Structural Button (*Simpan*, *Konfirmasi*, *Lanjut*, *Approve & Eksekusi*) dengan teks wajib `#FFFFFF`. |
 | `primary-hover` | `#363639` | Hover / Pressed Primary Structural Button (`#202022`). |
@@ -131,14 +131,14 @@ Tidak boleh ada kode hex lain di UI selain daftar terkunci berikut (pengecualian
 | `destructive` | `#DC2626` | Destructive Button (*Hapus Produk*, *Reset Data*, *Keluar dari Akun*) dengan teks wajib `#FFFFFF`, fill Mic Listening, dan titik/badge notifikasi merah. |
 | `destructive-hover` | `#B91C1C` | Hover / Pressed Destructive Button dengan teks wajib `#FFFFFF`. |
 
-**C. 4 State Tombol Mic Jarvis (`56×56px`)**
+**C. 4 State Tombol Mic Notara (`56×56px`)**
 
 | State | Fill | Ikon / Indikator | Keterangan |
 | --- | --- | --- | --- |
 | **Idle** | `#F55814` | Ikon `Mic` `#FFFFFF` | Siap menerima perintah suara. |
 | **Listening** (Merekam) | `#DC2626` | Gelombang suara `#FFFFFF` | Indikator gelombang suara tegas tanpa efek glow. |
 | **Processing** (Memproses AI) | `#202022` | Spinner tenang `#FFFFFF` | Menunggu hasil STT / DeepSeek. |
-| **Speaking** (Menjawab) | `#202022` + ring tipis `2px solid #F55814` | Equalizer tenang `#FFFFFF` | Jarvis sedang membacakan ringkasan. |
+| **Speaking** (Menjawab) | `#202022` + ring tipis `2px solid #F55814` | Equalizer tenang `#FFFFFF` | Notara sedang membacakan ringkasan. |
 
 **D. Status & HITL Severity (Hanya via Badge Pill Kecil, ~5%, Tanpa Tabrakan dengan Oranye)**
 
@@ -189,7 +189,7 @@ Cek cepat di FigCraft: jika sebuah layar terlihat "berwarna" saat di-zoom out, b
 | Nav item aktif (sidebar) | `#FFF1EB` | ikon `#F55814` + label `#202022` / `#B83B06` | tidak ada |
 | Semua Card (Metrik, Produk, Peringatan, HITL) | `#FFFFFF` | isi `#202022`, keterangan `#66645E` | **`1px solid #E5E2DC` seragam** (tanpa garis tepi berwarna) |
 | Badge Pill Status / Risiko HITL | `#EAF6EE` / `#FEF9C3` / `#FEE2E2` / `#F2EFE9` | `#166534` / `#854D0E` / `#991B1B` / `#4A4843` | tanpa border (`rounded-full`) |
-| Gelembung chat user (Jarvis Drawer) | `#FFF1EB` | `#202022` (atau `#B83B06`) | tidak ada |
+| Gelembung chat user (Notara Drawer) | `#FFF1EB` | `#202022` (atau `#B83B06`) | tidak ada |
 | Table Header / Inset Panel | `#F2EFE9` | `#202022` / `#66645E` | tidak ada |
 | Overlay di belakang sheet | `rgba(32, 32, 34, 0.40)` (turunan `#202022`), **tanpa blur** | tidak ada | tidak ada |
 
@@ -392,7 +392,7 @@ Cek cepat di FigCraft: jika sebuah layar terlihat "berwarna" saat di-zoom out, b
 | `frontend/vite.config.js` → manifest `theme_color` | Nilai gelap bawaan template | `#FFFFFF` (menyatu dengan Top App Bar) |
 | `frontend/vite.config.js` → manifest `background_color` | `#ffffff` | `#FBFAF6` (splash screen = Warm Paper canvas) |
 | `frontend/index.html` → `<html lang>` | `id` | `id` (pembaca layar & TTS Bahasa Indonesia) |
-| `frontend/index.html` → `<title>` | Disinkronkan | `Warung Jarvis · W.A.R.V.I.S` (tanpa em-dash) |
+| `frontend/index.html` → `<title>` | Disinkronkan | `Notara - Asisten Kasir & Stok Suara untuk UMKM` (tanpa em-dash) |
 | `frontend/index.html` → Google Fonts `<link>` | Disinkronkan | Preconnect + muat `Arimo` (`400;500;600;700`) & `JetBrains Mono` (`500;600`) (§3.1) |
 
 ---
@@ -572,20 +572,20 @@ Aturan: radius anak **lebih kecil** dari induk (kartu 16 → tombol di dalamnya 
 ```
  ┌──────┬──────┬────────┬──────┬──────┐
  │  🏠  │  🧾• │ ( 🎙 ) │  📦  │  ▦ • │
- │Beranda│Transaksi│ Jarvis │Produk│Lainnya│
+ │Beranda│Transaksi│ Notara │Produk│Lainnya│
  └──────┴──────┴────────┴──────┴──────┘
 ```
 | Slot | Label | Ikon `lucide-react` | Tujuan | Indikator |
 | --- | --- | --- | --- | --- |
 | 1 | Beranda | `House` | `/` | tidak ada |
 | 2 | Transaksi | `ReceiptText` | `/transaksi` | titik 8px `#DC2626` jika ada kasbon > 7 hari |
-| 3 | Jarvis | `Mic` (dalam FAB) | buka Jarvis Drawer (tidak pindah halaman) | badge pill `1` (`#FEF9C3` / `#854D0E`) jika ada persetujuan tertunda |
+| 3 | Notara | `Mic` (dalam FAB) | buka Notara Drawer (tidak pindah halaman) | badge pill `1` (`#FEF9C3` / `#854D0E`) jika ada persetujuan tertunda |
 | 4 | Produk | `Package` | `/produk` | tidak ada |
 | 5 | Lainnya | `LayoutGrid` | buka **Bottom Sheet Lainnya** | titik 8px `#DC2626` jika ada peringatan restock |
 
 - Item biasa: ikon 24px di atas label 12px/600; area tap penuh slot (≥ 48px). Diam: `#66645E`. Aktif: indikator Signal Orange `#F55814` (pill soft tint `bg #FFF1EB` dengan ikon `#F55814` + label `#B83B06` atau `#202022`).
 - Titik indikator: 8px `#DC2626` dengan cincin 2px `#FFFFFF`, di kanan-atas ikon.
-- **Mic FAB di slot 3:** lingkaran `56×56`, menonjol ke atas sehingga **pusatnya sejajar dengan tepi atas nav** (20px di atas garis nav), cincin putih `4px`, `--shadow-fab`. Label "Jarvis" 12px/600 `#66645E` tetap di baris label yang sama dengan slot lain.
+- **Mic FAB di slot 3:** lingkaran `56×56`, menonjol ke atas sehingga **pusatnya sejajar dengan tepi atas nav** (20px di atas garis nav), cincin putih `4px`, `--shadow-fab`. Label "Notara" 12px/600 `#66645E` tetap di baris label yang sama dengan slot lain.
 
 **C. Bottom Sheet "Lainnya"**
 - Handle 32×4 `#E5E2DC` `rounded-full`, judul `Menu lainnya` (`text-section`), tombol tutup `X` 48×48.
@@ -596,7 +596,7 @@ Aturan: radius anak **lebih kecil** dari induk (kartu 16 → tombol di dalamnya 
 | --- | --- | --- | --- |
 | 1 | `Truck` | Restock & PO | badge pill `5 menipis` (`bg #FEF9C3`, teks `#854D0E`) |
 | 2 | `ChartColumn` | Laporan & Analitik | `Omzet, untung, terlaris` |
-| 3 | `History` | Riwayat Aktivitas Agen | `Apa saja yang dikerjakan Jarvis` |
+| 3 | `History` | Riwayat Aktivitas Agen | `Apa saja yang dikerjakan Notara` |
 | 4 | `Store` | Pengaturan Toko | `Profil, PIN, WhatsApp` |
 
 - Pressed: `bg #F2EFE9` + `scale(0.98)`. Menutup sheet otomatis setelah navigasi.
@@ -604,23 +604,23 @@ Aturan: radius anak **lebih kecil** dari induk (kartu 16 → tombol di dalamnya 
 ### 5.2 App Shell: Desktop/Tablet (`≥ 768px`)
 
 - **Sidebar kiri 248px**, `bg #FFFFFF`, border kanan `1px solid #E5E2DC`, tinggi penuh, tidak scroll bersama konten.
-  - Header sidebar (padding 16px): logo kecil 32×32 + `Warung Jarvis` (`text-card`) + baris kedua nama warung (`text-body-sm #66645E`) + badge `DEMO` (`bg #202022`, teks `#FFFFFF`) bila demo.
+  - Header sidebar (padding 16px): logo kecil 32×32 + nama warung (`text-card`) + baris kedua `Asisten Usaha` (`text-body-sm #66645E`) + badge `DEMO` (`bg #202022`, teks `#FFFFFF`) bila demo.
   - **7 item sejajar** (tinggi 44px, padding x 12px, gap ikon-teks 12px, `rounded-md`): Beranda · Transaksi · Produk · Restock & PO · Laporan & Analitik · Riwayat Aktivitas Agen · Pengaturan Toko. Aktif: `bg #FFF1EB`, ikon `#F55814`, teks `#202022` (atau `#B83B06`), 600. Hover: `bg #F2EFE9`. Badge pill angka di kanan item (Transaksi: kasbon jatuh tempo; Restock: stok menipis).
   - Tidak ada menu "Lainnya" di desktop.
 - **Header konten** (tinggi 64px, di atas area konten, `bg #FBFAF6`, tanpa border): judul halaman `text-title #202022` di kiri; lonceng + status offline di kanan. Tidak ada top bar terpisah.
 - **Mic FAB mengambang** `56×56` di kanan bawah (`right/bottom 24px`), state sama dengan mobile.
-- **Jarvis Drawer di desktop** menjadi **sheet kanan** lebar 420px, tinggi penuh, overlay tetap (konten di belakang tetap terlihat redup). Bottom sheet lain (form produk, PO, dll.) menjadi **sheet kanan 480px**; dialog PIN menjadi dialog tengah 400px.
+- **Notara Drawer di desktop** menjadi **sheet kanan** lebar 420px, tinggi penuh, overlay tetap (konten di belakang tetap terlihat redup). Bottom sheet lain (form produk, PO, dll.) menjadi **sheet kanan 480px**; dialog PIN menjadi dialog tengah 400px.
 
-### 5.3 Tombol Mic Jarvis: 4 state eksplisit
+### 5.3 Tombol Mic Notara: 4 state eksplisit
 
-Ukuran visual & tap: **56×56px**, `rounded-full`, ikon 24px. `aria-label` berubah per state. Satu komponen dipakai di 3 tempat: slot tengah nav (mobile), FAB kanan bawah (desktop), dan footer Jarvis Drawer.
+Ukuran visual & tap: **56×56px**, `rounded-full`, ikon 24px. `aria-label` berubah per state. Satu komponen dipakai di 3 tempat: slot tengah nav (mobile), FAB kanan bawah (desktop), dan footer Notara Drawer.
 
 | State | Visual | Ikon | Teks status di drawer | Tap berarti | `aria-label` |
 | --- | --- | --- | --- | --- | --- |
-| **Idle** | Fill `#F55814`, cincin putih 4px, `--shadow-fab` | `Mic` `#FFFFFF` | `Siap. Tekan mic lalu bicara.` | Mulai merekam | `Bicara ke Jarvis` |
+| **Idle** | Fill `#F55814`, cincin putih 4px, `--shadow-fab` | `Mic` `#FFFFFF` | `Siap. Tekan mic lalu bicara.` | Mulai merekam | `Bicara ke Notara` |
 | **Listening** (Merekam) | Fill `#DC2626`, cincin putih 4px, `--shadow-fab` (tanpa efek glow) | 4 batang gelombang suara tegas `#FFFFFF` (lebar 3px, gap 3px) yang tingginya mengikuti level suara mikrofon asli (8-20px) | `Mendengarkan...` + timer `0:04` (tabular) | Berhenti & kirim | `Berhenti merekam` |
-| **Processing** (Memproses AI) | Fill `#202022`, cincin putih 4px, `--shadow-fab` | Spinner tenang 20px `#FFFFFF` (garis 2px, busur 25%, berputar 900ms linear) | `Memproses...` | Tidak ada (tombol `aria-busy`, nonaktif) | `Jarvis sedang memproses` |
-| **Speaking** (Menjawab) | Fill `#202022` + ring tipis `2px solid #F55814`, cincin putih 4px, `--shadow-fab` | 3 batang equalizer tenang `#FFFFFF`, naik-turun pelan (1.2s ease-in-out, fase berbeda) | `Jarvis bicara` + tombol **Jeda** / **Stop** di header drawer | Hentikan suara Jarvis | `Hentikan suara Jarvis` |
+| **Processing** (Memproses AI) | Fill `#202022`, cincin putih 4px, `--shadow-fab` | Spinner tenang 20px `#FFFFFF` (garis 2px, busur 25%, berputar 900ms linear) | `Memproses...` | Tidak ada (tombol `aria-busy`, nonaktif) | `Notara sedang memproses` |
+| **Speaking** (Menjawab) | Fill `#202022` + ring tipis `2px solid #F55814`, cincin putih 4px, `--shadow-fab` | 3 batang equalizer tenang `#FFFFFF`, naik-turun pelan (1.2s ease-in-out, fase berbeda) | `Notara bicara` + tombol **Jeda** / **Stop** di header drawer | Hentikan suara Notara | `Hentikan suara Notara` |
 
 Aturan perilaku:
 - Pergantian state memakai transisi warna 150ms; **tidak ada** kedip, blink, efek glow, atau scale berulang.
@@ -628,7 +628,7 @@ Aturan perilaku:
 - Badge persetujuan tertunda: lingkaran 20px `bg #FEF9C3` teks `#854D0E` 12px/600 (cincin `2px #FFFFFF`) di kanan-atas FAB (`1`), `aria-label="1 menunggu persetujuan"`.
 - Bila mikrofon ditolak/gagal 2×: kembali ke Idle, drawer menyorot input teks (lihat §5.4).
 
-### 5.4 Jarvis Voice Drawer (Bottom Sheet global)
+### 5.4 Notara Voice Drawer (Bottom Sheet global)
 
 **Snap point (mobile):** `50%` tinggi layar saat mulai mendengarkan → otomatis naik ke `90%` saat kartu persetujuan muncul. Bisa ditarik turun untuk menutup. Overlay `rgba(32, 32, 34, 0.40)`; menutup drawer **tidak** membatalkan kartu (kartu tersimpan sebagai tertunda).
 
@@ -641,8 +641,8 @@ Aturan perilaku:
 │                 │ Nabati keju     │ │  gelembung pengguna: kanan,
 │                 │ satu, teh pucuk │ │  bg #FFF1EB, teks #202022, rounded-xl
 │                 └────────────────┘ │
-│ Jarvis                              │  balasan Jarvis: kiri, tanpa gelembung,
-│ Oke, 2 barang. Totalnya Rp 6.500.   │  label "Jarvis" caption #66645E
+│ Notara                              │  balasan Notara: kiri, tanpa gelembung,
+│ Oke, 2 barang. Totalnya Rp 6.500.   │  label "Notara" caption #66645E
 │                                     │
 │ ┌ Kartu Persetujuan (E2) ─────────┐ │ Slot kartu HITL (§5.5)
 │ └─────────────────────────────────┘ │
@@ -653,11 +653,11 @@ Aturan perilaku:
 ```
 
 - **Header (56px):** titik status 8px (Idle `#66645E`, Listening `#DC2626`, Processing `#202022`, Speaking `#F55814`) + teks status (`text-label`). Kanan: tombol **Mute/Stop** (`VolumeX`/`Square`, 48×48) dan **Tutup** (`X`, 48×48).
-- **E1 Transkrip:** gelembung pengguna maks 80% lebar, `bg #FFF1EB`, teks wajib `#202022` (atau `#B83B06`), `body` 16px. Balasan Jarvis `body` 16px `#202022`. Gelembung terbaru auto-scroll ke bawah. Saat Listening, teks sementara tampil muted (`#66645E`, italic tidak dipakai) dengan placeholder `Mendengarkan...`.
+- **E1 Transkrip:** gelembung pengguna maks 80% lebar, `bg #FFF1EB`, teks wajib `#202022` (atau `#B83B06`), `body` 16px. Balasan Notara `body` 16px `#202022`. Gelembung terbaru auto-scroll ke bawah. Saat Listening, teks sementara tampil muted (`#66645E`, italic tidak dipakai) dengan placeholder `Mendengarkan...`.
 - **Quick Prompt Chips:** tinggi 40px (area tap 48px), `rounded-full`, `bg #FFFFFF`, `border 1px solid #E5E2DC`, `text-label`. Isi persis dari PRD: `Catat Penjualan`, `Catat Kasbon`, `Hari ini untung berapa?`, `Stok minuman hampir habis, urus`. Scroll horizontal, tanpa scrollbar terlihat.
 - **E3 Input teks cadangan:** input 48px `rounded-md`, `border 1px solid #E5E2DC`, placeholder `Ketik perintah...`. Saat ada teks, Mic di sebelahnya berganti menjadi tombol **Kirim** (`SendHorizontal`, `bg #F55814`, pressed `#D9480A`, ikon `#FFFFFF`, 56×56), pola yang sudah akrab dari WhatsApp.
   - Saat STT gagal 2×: input mendapat fokus otomatis (ring `2px solid #202022`) + teks bantu di atasnya `Suara kurang jelas. Silakan ketik perintah di sini.` (`#854D0E`, `body-sm`).
-- **Offline:** input & mic nonaktif, teks bantu netral `Sedang offline. Jarvis bisa dipakai lagi setelah tersambung.`
+- **Offline:** input & mic nonaktif, teks bantu netral `Sedang offline. Notara bisa dipakai lagi setelah tersambung.`
 
 ### 5.5 Kartu Persetujuan HITL (3 tingkat risiko)
 
@@ -684,7 +684,7 @@ Aturan perilaku:
 | Contoh aksi (PRD) | Catat penjualan, catat kasbon, tambah/ubah produk, catat pelunasan, tambah supplier | Koreksi/batal transaksi, penyesuaian stok opname | Kirim WA PO ke supplier, tagih kasbon via WA, hapus produk/supplier, ubah pengaturan sensitif |
 | Border card | `1px solid #E5E2DC` (seragam) | `1px solid #E5E2DC` (seragam) | `1px solid #E5E2DC` (seragam) |
 | Badge pill header | `Risiko Rendah` (`#EAF6EE` / `#166534`) | `Risiko Sedang` (`#FEF9C3` / `#854D0E`) | `Risiko Tinggi · Butuh PIN` (`#FEE2E2` / `#991B1B`) |
-| Isi | Ringkasan item + jumlah + total | Tabel **Sebelum → Sesudah** per item + baris **Dampak** (stok, omzet/kas, sisa utang) | Draf pesan WA (textarea bisa diedit, inset panel) + **Alasan Jarvis** (inset panel, `body-sm`) + tujuan (nama supplier/pelanggan + nomor) |
+| Isi | Ringkasan item + jumlah + total | Tabel **Sebelum → Sesudah** per item + baris **Dampak** (stok, omzet/kas, sisa utang) | Draf pesan WA (textarea bisa diedit, inset panel) + **Alasan Notara** (inset panel, `body-sm`) + tujuan (nama supplier/pelanggan + nomor) |
 | Aksi primer | **`OK / Simpan`** (Structural `#202022`, full width 48px) | **`Konfirmasi Perubahan`** (Structural `#202022`, full width 48px) | **`Approve & Eksekusi`** (Structural `#202022`, full width 48px) → membuka **Modal PIN** (§5.6). Untuk hapus: **`Hapus Permanen`** (Destructive `#DC2626`) → Modal PIN. |
 | Aksi lain | `Edit` (Secondary) + `Batal` (Ghost), sejajar 50/50 | `Batal` (Secondary) | `Tolak` (Secondary) |
 | Persetujuan lisan | Ya, teks bantu `atau ucapkan "OK"` (`caption #66645E`) | Tidak | Tidak |
@@ -698,7 +698,7 @@ Aturan perilaku:
 | --- | --- | --- |
 | `Menunggu` | Netral (`#F2EFE9` / `#4A4843`) | Tombol aktif. |
 | `Berhasil Dieksekusi` | Aman (`#EAF6EE` / `#166534`) + ikon `Check` | Tombol diganti satu baris `Tersimpan 14:32`; kartu tetap terlihat (riwayat percakapan). |
-| `Ditolak` | Netral (`#F2EFE9` / `#4A4843`) | Tombol hilang; Jarvis membalas `Oke, dibatalkan. Mau diubah dulu?` |
+| `Ditolak` | Netral (`#F2EFE9` / `#4A4843`) | Tombol hilang; Notara membalas `Oke, dibatalkan. Mau diubah dulu?` |
 | `Gagal` | Kritis (`#FEE2E2` / `#991B1B`) + ikon `CircleAlert` | Alasan singkat `body-sm #991B1B` + tombol `Coba Lagi` (Structural) & `Tutup` (Secondary). |
 | `Kedaluwarsa` | Netral (`#F2EFE9` / `#4A4843`) | Teks `Sudah lewat 15 menit.` + tombol `Susun Ulang` (Secondary). |
 
@@ -747,8 +747,8 @@ Aturan perilaku:
 **Empty state**
 - Di dalam area yang kosong (bukan layar penuh), rata tengah, padding vertikal 32px: ikon `lucide` 32px `#66645E` di lingkaran 56px `#F2EFE9` · kalimat `body #202022` · **satu** tombol (Secondary atau Signal Orange CTA jika itu aksi utama halaman).
 - Copy lugas tanpa basa-basi (§6), contoh:
-  - Beranda (transaksi): `Belum ada transaksi hari ini. Tekan tombol mikrofon atau catat manual untuk mulai.` → tombol `Bicara ke Jarvis`.
-  - Produk: `Belum ada produk. Tambah produk manual atau ucapkan ke Jarvis.` → `+ Tambah Manual`.
+  - Beranda (transaksi): `Belum ada transaksi hari ini. Tekan tombol mikrofon atau catat manual untuk mulai.` → tombol `Bicara dengan Notara`.
+  - Produk: `Belum ada produk. Tambah produk manual atau ucapkan ke Notara.` → `+ Tambah Manual`.
   - Transaksi (filter): `Belum ada transaksi pada filter ini.` → `Hapus Filter`.
   - Peringatan proaktif kosong: kartu `#FFFFFF` (`border 1px solid #E5E2DC`) satu baris dengan badge pill `Aman` (`#EAF6EE`/`#166534`) dan teks `Semua stok & kasbon aman.`
 
@@ -870,7 +870,7 @@ Centang **semua** sebelum satu layar dinyatakan selesai di FigCraft maupun di ko
 ```
 00 Foundation
 01 Components
-02 Shell & Jarvis
+02 Shell & Notara
 10 P1 Auth
 20 P2 Beranda
 30 P3 Produk
@@ -910,55 +910,55 @@ Centang **semua** sebelum satu layar dinyatakan selesai di FigCraft maupun di ko
 **Langkah 2: `01 Components`**
 Button · Input (diam/fokus/error/disabled, input Rupiah) · Stepper · Chip · Tabs · Badge Pill · Kartu dasar (seragam `1px solid #E5E2DC`) · Baris daftar · Toast (4 tone) · Banner inline · Dialog konfirmasi · Bottom sheet dasar · Skeleton (metrik, baris transaksi, kartu produk) · Empty state · Offline banner · `MicFab` 4 state (+pending) · `HitlCard` 3 risiko × 5 status · Antrean `1/N` · `PinModal` (kosong, terisi 3, salah, terkunci, memproses).
 
-**Langkah 3: `02 Shell & Jarvis`**
+**Langkah 3: `02 Shell & Notara`**
 1. `S-01 Shell Mobile / Default` (top bar + nav, Beranda aktif) dan `/ Demo` (badge DEMO) dan `/ Offline`.
 2. `S-02 Lainnya Sheet` (dengan indikator merah & badge pill `5 menipis`).
 3. `S-03 Notifikasi Drawer` (kartu stok menipis + kasbon, tombol `Urus Restock`, `Tagih WA`, `Nanti`).
-4. `S-04 Jarvis Drawer / Idle` (chips) · `/ Listening` · `/ Processing` · `/ Speaking` · `/ STT Gagal` (input disorot).
-5. `S-05 Jarvis Drawer / HITL Rendah` · `/ HITL Sedang` · `/ HITL Tinggi` · `/ HITL Tinggi + PIN` · `/ Antrean 1/3` · `/ Gagal`.
+4. `S-04 Notara Drawer / Idle` (chips) · `/ Listening` · `/ Processing` · `/ Speaking` · `/ STT Gagal` (input disorot).
+5. `S-05 Notara Drawer / HITL Rendah` · `/ HITL Sedang` · `/ HITL Tinggi` · `/ HITL Tinggi + PIN` · `/ Antrean 1/3` · `/ Gagal`.
 6. `S-06 Toast` contoh di atas layar.
 
 **Langkah 4: Halaman 1 sampai 8 (`390×844`)**
 
 | Frame | Isi utama (urut atas → bawah) |
 | --- | --- |
-| **P1-01 Login / Masuk** | Header branding ringkas (logo 40, `Warung Jarvis`, `Catat penjualan, stok, kasbon, dan restock warung lewat suara`) · **Kartu Demo** (`bg #FFFFFF`, `border 1px solid #E5E2DC`, badge pill `DEMO` `#202022` teks `#FFFFFF`, judul `Coba langsung dengan data warung contoh tanpa daftar`, tombol Signal Orange `#F55814` `Masuk Mode Demo`, caption `PIN demo: 123456` dengan digit `font-mono`) terlihat tanpa scroll · Tabs `Masuk` / `Daftar Toko` · tombol Google `Masuk dengan Google` (komponen resmi `@react-oauth/google`, tema outline, lebar penuh, 48px) · pemisah `atau` · Email, Kata Sandi (toggle lihat), `Lupa kata sandi?` · tombol Structural `#202022` `Masuk ke Toko`. Tanpa top bar/nav. |
+| **P1-01 Login / Masuk** | Header branding ringkas (logo 40, `Notara`, `Catat penjualan, stok, kasbon, dan restock warung lewat suara`) · **Kartu Demo** (`bg #FFFFFF`, `border 1px solid #E5E2DC`, badge pill `DEMO` `#202022` teks `#FFFFFF`, judul `Coba langsung dengan data warung contoh tanpa daftar`, tombol Signal Orange `#F55814` `Masuk Mode Demo`, caption `PIN demo: 123456` dengan digit `font-mono`) terlihat tanpa scroll · Tabs `Masuk` / `Daftar Toko` · tombol Google `Lanjutkan dengan Google` (komponen resmi `@react-oauth/google`, tema outline, lebar penuh, 48px) · pemisah `atau` · Email, Kata Sandi (toggle lihat), `Lupa kata sandi?` · tombol Structural `#202022` `Masuk ke Toko`. Tanpa top bar/nav. |
 | P1-02 Daftar Toko | Sama, tab `Daftar Toko`: Nama Pemilik, Nama Warung, Email, Kata Sandi, Konfirmasi, PIN 6 digit + keterangan PIN · `Daftar & Buka Toko`. |
 | P1-03 Lengkapi Toko (Onboarding Google) | Sheet wajib (tanpa tombol tutup): Nama & Email Google (read-only), Nama Warung, PIN 6 digit · `Simpan & Buka Toko`. |
 | P1-04 Menyiapkan Demo | Overlay penuh `#FBFAF6`, spinner 24 + `Menyiapkan data contoh warung...`. |
 | P1-05 Lupa Kata Sandi | Sheet: Email · `Kirim Tautan Reset`. |
 | P1-06 Error Inline | Login dengan pesan `Email atau kata sandi salah.` |
-| **P2-01 Beranda / Default** | Judul sapaan `Selamat pagi, mau catat apa?` sebagai bagian dari Hero card · **Grid 2×2 metrik**: Omzet Hari Ini (+ `12 transaksi · Kas masuk Rp ...`), Untung Bersih, Kasbon Aktif (+ `3 pelanggan`), Peringatan Stok (badge pill kritis jika > 0), tiap kartu ikon `ChevronRight` 16 kecil sebagai tanda bisa diketuk · **Hero Voice Card** (tombol Secondary besar 56px `Tekan & Bicara ke Jarvis` + chips) · **Perlu perhatian** (maks 3 kartu ber-border `1px solid #E5E2DC`: C1 stok menipis `Nabati Keju 500g sisa 15, laku 12/hari. Habis sekitar 1 hari lagi.` + badge pill `Menipis` + `Urus Restock`; C2 kasbon `Bu Siti · Rp 15.000, lewat 7 hari` + badge pill `Lewat 7 hari` + `Tagih WA`) · **Transaksi terakhir** + `Lihat Semua →` (5 baris: ikon jenis, ringkasan, `HH:mm`, nominal, tombol `Koreksi`). |
+| **P2-01 Beranda / Default** | Judul sapaan `Selamat pagi, mau catat apa?` sebagai bagian dari Hero card · **Grid 2×2 metrik**: Omzet Hari Ini (+ `12 transaksi · Kas masuk Rp ...`), Untung Bersih, Kasbon Aktif (+ `3 pelanggan`), Peringatan Stok (badge pill kritis jika > 0), tiap kartu ikon `ChevronRight` 16 kecil sebagai tanda bisa diketuk · **Hero Voice Card** (tombol Secondary besar 56px `Bicara dengan Notara` + chips) · **Perlu perhatian** (maks 3 kartu ber-border `1px solid #E5E2DC`: C1 stok menipis `Nabati Keju 500g sisa 15, laku 12/hari. Habis sekitar 1 hari lagi.` + badge pill `Menipis` + `Urus Restock`; C2 kasbon `Bu Siti · Rp 15.000, lewat 7 hari` + badge pill `Lewat 7 hari` + `Tagih WA`) · **Transaksi terakhir** + `Lihat Semua →` (5 baris: ikon jenis, ringkasan, `HH:mm`, nominal, tombol `Koreksi`). |
 | P2-02 Beranda / Loading | Skeleton semua bagian. |
 | P2-03 Beranda / Toko Baru | Metrik `Rp 0` + `Belum ada transaksi hari ini`, kartu `Semua stok & kasbon aman`, empty state transaksi. |
-| P2-04 Beranda + Jarvis Listening | Layar dasar redup + drawer 50%. |
+| P2-04 Beranda + Notara Listening | Layar dasar redup + drawer 50%. |
 | **P3-01 Produk / Katalog** | Judul `Produk` · Tabs `Katalog Produk` / `Supplier` / `Stok Opname` · Search `Cari nama, panggilan, atau varian` · chips status (`Semua`, `Menipis`, `Habis`) + chips kategori · baris 2 tombol `+ Tambah Manual` (Secondary) & `Tambah via Suara` (Secondary + `Mic`) · daftar kartu produk (`border 1px solid #E5E2DC`): nama + badge varian, kategori/alias (caption), `Modal Rp 2.000 · Jual Rp 3.000 · Untung Rp 1.000/pcs` (tabular), badge pill stok (`Sisa 40` aman / `Sisa 5` peringatan / `Habis` kritis), supplier, ikon `Pencil` & `Trash2` 48×48. |
 | P3-02 Form Produk (Tambah) | Sheet: field PRD + banner produk mirip (`bg #FFFFFF`, `border 1px solid #E5E2DC`, badge pill `#FEF9C3`/`#854D0E`) + dropdown supplier dengan label `Sesuai Sektor` · footer `Batal` / `Simpan Produk`. |
 | P3-03 Form Produk (Edit) | Stok read-only + `Koreksi Stok` & `Catat Barang Masuk`. |
 | P3-04 Hapus Produk | Dialog risiko tinggi: nama produk, dampak (`Riwayat transaksi lama tetap tersimpan.`) → `Hapus Permanen` (Destructive `#DC2626`) → PIN Modal. |
 | P3-05 Supplier | Chips sektor · kartu supplier: nama, nomor WA, badge pill sektor (netral), `Harga terakhir Rp 42.000/dus = Rp 1.750/botol` atau `Belum ada riwayat kulakan` · `+ Tambah Supplier`. |
 | P3-06 Form Supplier | Nama, Nomor WA (`628...`), tag sektor multi-pilih, catatan · `Simpan`. |
-| P3-07 Stok Opname / Mulai | G1 pilih cakupan + `Mulai Cek Manual` / `Pandu dengan Suara Jarvis` · kartu `Lanjutkan Opname` · riwayat opname. |
+| P3-07 Stok Opname / Mulai | G1 pilih cakupan + `Mulai Cek Manual` / `Pandu dengan Suara Notara` · kartu `Lanjutkan Opname` · riwayat opname. |
 | P3-08 Stok Opname / Hitung | G2 baris: nama, `Sistem 15`, input `Fisik`, badge pill selisih `-3` · sticky `Tinjau Selisih`. |
 | P3-09 Stok Opname / Ringkasan | G3 hanya item berselisih + pilihan penyebab + `Catat juga sebagai penjualan tunai` (toggle) + Sebelum→Sesudah · `Konfirmasi Penyesuaian Stok`. |
 | **P4-01 Transaksi / Riwayat Penjualan** | Tabs `Riwayat Penjualan` / `Buku Kasbon` · search · chips periode · chips jenis (`Semua`, `Tunai`, `Kasbon`, `Pelunasan`, `Dibatalkan`) · kartu transaksi: `10 Des, 14:32`, badge pill jenis + status, ringkasan item, total & untung (kanan), `Detail / Koreksi`. |
 | P4-02 Detail & Koreksi | Sheet Risiko Sedang: rincian item, `Ubah Jumlah Item` (stepper) / `Batalkan Transaksi`, kotak pratinjau dampak, alasan opsional · `Batal` / `Konfirmasi Perubahan`. |
 | P4-03 Buku Kasbon | Ringkasan (Total Piutang, Jumlah Pelanggan) + `Tagih Semua Lewat Jatuh Tempo (WA)` + `+ Catat Kasbon` · chips · kartu pelanggan: nama, nomor/badge `Nomor WA belum ada`, sisa utang (kanan, `text-card` 700), badge pill umur (`Lewat 9 hari` kritis / `5 hari` peringatan / `2 hari` netral), `Terakhir ditagih 3 hari lalu`, tombol `Catat Bayar` & `Tagih WA`. |
 | P4-04 Catat Bayar | Sisa utang (display), input nominal, `Lunas Penuh`, pratinjau sisa · `Simpan Pembayaran`. |
-| P4-05 Draf Tagih WA | Draf per pelanggan (editable), alasan Jarvis, bagian `Dilewati (tanpa nomor)` · `Tolak` / `Approve & Kirim WA` → PIN · varian hasil `2 terkirim, 1 gagal` + `Kirim Ulang yang Gagal`. |
+| P4-05 Draf Tagih WA | Draf per pelanggan (editable), alasan Notara, bagian `Dilewati (tanpa nomor)` · `Tolak` / `Approve & Kirim WA` → PIN · varian hasil `2 terkirim, 1 gagal` + `Kirim Ulang yang Gagal`. |
 | P4-06 Catat Kasbon | Segmented `Utang Barang` / `Utang Uang`, nama pelanggan + saran, banner `Maksud Anda Bu Siti?`, nomor WA, item+stepper / nominal, pratinjau dampak · `Simpan Kasbon`. |
 | P4-07 Detail Pelanggan | Nama & nomor (edit inline), utang aktif per entri, riwayat bayar, status tagih · `Catat Bayar` / `Tagih WA`. |
-| **P5-01 Restock / Perlu Restock** | Tabs `Perlu Restock` / `Menunggu Barang` / `Riwayat PO` · kartu pemicu (`6 produk segera habis` + Primary `Minta Jarvis Susun Pesanan Semua`) · kartu produk: nama, sektor, `Sisa 15 · laku 12/hari · ±1 hari lagi`, `Saran beli: 2 dus`, supplier rekomendasi + harga referensi atau `Harga mengikuti konfirmasi supplier`, `Buat Draf PO` · bagian ringkas `Sudah Dipesan (2)` · varian `Belum Ada Supplier Cocok` + `Tambah Supplier`. |
-| P5-02 Draf PO | Sheet Risiko Tinggi: supplier tujuan, item + stepper, estimasi total (display), alasan Jarvis, teks pesan WA (editable) · `Tolak` / `Approve & Kirim WA ke Supplier` → PIN · varian `Draf 1/3` + `Approve & Kirim Semua (3 PO)`. |
+| **P5-01 Restock / Perlu Restock** | Tabs `Perlu Restock` / `Menunggu Barang` / `Riwayat PO` · kartu pemicu (`6 produk segera habis` + Primary `Minta Notara Susun Pesanan Semua`) · kartu produk: nama, sektor, `Sisa 15 · laku 12/hari · ±1 hari lagi`, `Saran beli: 2 dus`, supplier rekomendasi + harga referensi atau `Harga mengikuti konfirmasi supplier`, `Buat Draf PO` · bagian ringkas `Sudah Dipesan (2)` · varian `Belum Ada Supplier Cocok` + `Tambah Supplier`. |
+| P5-02 Draf PO | Sheet Risiko Tinggi: supplier tujuan, item + stepper, estimasi total (display), alasan Notara, teks pesan WA (editable) · `Tolak` / `Approve & Kirim WA ke Supplier` → PIN · varian `Draf 1/3` + `Approve & Kirim Semua (3 PO)`. |
 | P5-03 Menunggu Barang | `+ Barang Masuk Langsung` · kartu PO: kode PO (`font-mono`), supplier, tanggal kirim, item, badge pill `Terkirim`/`Simulasi`/`Gagal Kirim`, `Menunggu Barang`/`Menunggu Sisa`, `Catat Konfirmasi Harga`, `Terima Barang Datang` (Primary), `Batalkan PO` (Ghost); varian gagal: `Kirim Ulang` + `Buka via WhatsApp`. |
 | P5-04 Terima Barang | Jumlah diterima per item (satuan kulakan → konversi), total nota, pratinjau Harga Modal Baru, pilihan parsial, `+ Item di Luar Pesanan` · `Konfirmasi Barang Masuk`. |
 | P5-05 Barang Masuk Langsung | Supplier / `Beli di pasar/toko`, item, total nota, pratinjau · `Konfirmasi Barang Masuk`. |
 | P5-06 Riwayat PO | Daftar PO: kode PO (`font-mono`), badge pill sumber (`Pesanan Agen`/`Langsung`), status akhir, tanggal terima, total aktual. |
-| **P6-01 Laporan / Hari Ini** | Chips periode (`Hari Ini`, `Kemarin`, `Minggu Ini`, `Bulan Ini`) + `Tanya Jarvis soal Laporan` (Secondary + `Mic`) · grid 2×2: Omzet, Modal (HPP), Untung Bersih (+ `Margin 33,3%`), Kasbon Belum Kembali · grafik `recharts` (bar omzet `#202022`, garis untung `#F55814` 2px, grid `#E5E2DC`, label `#66645E` 12px tabular, tooltip kartu putih ber-border `1px solid #E5E2DC`) · sub-tab `Terlaris` / `Jarang Laku` (baris: nama, unit, kontribusi laba rata kanan) · kartu `Catatan Jarvis` (teks lugas tanpa em-dash dan tanpa ikon kilau). |
+| **P6-01 Laporan / Hari Ini** | Chips periode (`Hari Ini`, `Kemarin`, `Minggu Ini`, `Bulan Ini`) + `Tanya Notara soal Laporan` (Secondary + `Mic`) · grid 2×2: Omzet, Modal (HPP), Untung Bersih (+ `Margin 33,3%`), Kasbon Belum Kembali · grafik `recharts` (bar omzet `#202022`, garis untung `#F55814` 2px, grid `#E5E2DC`, label `#66645E` 12px tabular, tooltip kartu putih ber-border `1px solid #E5E2DC`) · sub-tab `Terlaris` / `Jarang Laku` (baris: nama, unit, kontribusi laba rata kanan) · kartu `Catatan Notara` (teks lugas tanpa em-dash dan tanpa ikon kilau). |
 | P6-02 Laporan / Minggu Ini | Grafik per hari. |
 | **P7-01 Riwayat Agen** | Strip 3 kartu mini (Total Aksi, Disetujui, Ditolak/Gagal) · search · chips risiko · chips status · dropdown periode · timeline kartu (`border 1px solid #E5E2DC`): `10 Des, 14:32` (`font-mono`) + ikon pemicu (`Mic`/`Keyboard`/`BellRing`/`Hand`) + badge pill risiko + badge pill status, ringkasan kalimat, `Disetujui dengan PIN 6 digit`, `Lihat Detail`. |
-| P7-02 Detail Log | Sheet 5 blok berpemisah (bukan 5 kartu): Perintah, Alasan Jarvis, Detail Aksi (Sebelum→Sesudah), Bukti Persetujuan, Hasil + `Lihat Data Terkait`. |
-| **P8-01 Pengaturan** | Kartu Profil (nama warung + `Simpan Profil`, `Ubah Kata Sandi`/`Buat Kata Sandi`) · Kartu Keamanan (`PIN aktif`, `PIN Default Demo: 123456`, `Ubah PIN`) · Kartu WhatsApp (2 radio card `Mode Simulasi Inbox (Aman untuk Uji Coba)` / `Mode Real WhatsApp (Gateway Aktif)`, input nomor uji bila Real, `Buka Simulasi Inbox WA`) · Kartu Suara Jarvis (pilihan mesin, `Mode Senyap`, `Tes Suara Jarvis`) · Kartu Mode Demo (`Reset Demo Data ke Kondisi Awal`, Destructive) · `Pasang Aplikasi di Layar Utama` · `Keluar dari Akun` (Destructive full width, paling bawah). |
+| P7-02 Detail Log | Sheet 5 blok berpemisah (bukan 5 kartu): Perintah, Alasan Notara, Detail Aksi (Sebelum→Sesudah), Bukti Persetujuan, Hasil + `Lihat Data Terkait`. |
+| **P8-01 Pengaturan** | Kartu Profil (nama warung + `Simpan Profil`, `Ubah Kata Sandi`/`Buat Kata Sandi`) · Kartu Keamanan (`PIN aktif`, `PIN Default Demo: 123456`, `Ubah PIN`) · Kartu WhatsApp (2 radio card `Mode Simulasi Inbox (Aman untuk Uji Coba)` / `Mode Real WhatsApp (Gateway Aktif)`, input nomor uji bila Real, `Buka Simulasi Inbox WA`) · Kartu Suara Notara (pilihan mesin, `Mode Senyap`, `Tes Suara Notara`) · Kartu Mode Demo (`Reset Demo Data ke Kondisi Awal`, Destructive) · `Pasang Aplikasi di Layar Utama` · `Keluar dari Akun` (Destructive full width, paling bawah). |
 | P8-02 Ubah PIN | Sheet: PIN Lama, PIN Baru, Konfirmasi (6 kotak masing-masing) + `Lupa PIN?`. |
 | P8-03 Simulasi Inbox WA | Sheet: gelembung pesan (penerima, nomor, isi, waktu tabular, badge pill status & jenis), gelembung `bg #F2EFE9`, bukan hijau WhatsApp. |
 

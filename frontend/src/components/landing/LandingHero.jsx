@@ -42,7 +42,7 @@ export function LandingHero({ onStartDemo, isEnteringDemo = false, onNavigateAnc
                 variant="underline"
                 className="font-sans font-bold tracking-tight text-[#F55814]"
               >
-                W.A.R.V.I.S.
+                Notara.
               </RoughUnderline>
             </SplitWords>
 

@@ -472,7 +472,7 @@ export function HITLCard({
         {/* Alasan Jarvis */}
         {card.reasoning && riskLevel !== 'low' ? (
           <div className="rounded-sm bg-muted p-3 text-body-sm">
-            <p className="text-caption font-semibold text-muted-foreground">Alasan Jarvis</p>
+            <p className="text-caption font-semibold text-muted-foreground">Alasan Notara</p>
             <p className="mt-1 text-foreground">{card.reasoning}</p>
           </div>
         ) : null}

@@ -568,7 +568,7 @@ export function JarvisProvider({ children }) {
         return response;
       } catch (err) {
         setVoiceState('idle');
-        const errMsg = err?.message || 'Gagal menghubungi Jarvis. Coba lagi sebentar.';
+        const errMsg = err?.message || 'Gagal menghubungi Notara. Coba lagi sebentar.';
         showToast(errMsg, 'danger');
         return null;
       }

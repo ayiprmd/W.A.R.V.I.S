@@ -794,11 +794,11 @@ export function AppShell({ children }) {
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand font-mono-code text-body-sm font-semibold text-white">
-                W
+                N
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-card text-foreground">{storeName}</p>
-                <p className="truncate text-caption text-muted-foreground">Warung Jarvis</p>
+                <p className="truncate text-caption text-muted-foreground">Asisten Usaha</p>
               </div>
             </div>
 

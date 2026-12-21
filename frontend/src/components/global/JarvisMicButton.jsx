@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 const STATE_CONFIG = {
   idle: {
-    ariaLabel: 'Bicara ke Jarvis',
+    ariaLabel: 'Bicara ke Notara',
     buttonClass: 'bg-brand text-white hover:bg-brand-hover active:bg-brand-hover',
   },
   listening: {
@@ -13,11 +13,11 @@ const STATE_CONFIG = {
     buttonClass: 'bg-destructive text-white hover:bg-destructive-hover',
   },
   processing: {
-    ariaLabel: 'Jarvis sedang memproses',
+    ariaLabel: 'Notara sedang memproses',
     buttonClass: 'bg-primary text-white cursor-wait',
   },
   speaking: {
-    ariaLabel: 'Hentikan suara Jarvis',
+    ariaLabel: 'Hentikan suara Notara',
     buttonClass:
       'bg-primary text-white ring-2 ring-brand ring-offset-2 ring-offset-card hover:bg-primary-hover',
   },

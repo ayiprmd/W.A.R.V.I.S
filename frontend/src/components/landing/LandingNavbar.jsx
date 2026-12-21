@@ -82,10 +82,10 @@ export function LandingNavbar({ onNavigateAnchor }) {
               <JarvisMascot variant="idle" size="xs" />
               <span className="min-w-0 leading-none">
                 <span className="block truncate text-sm font-bold tracking-tight text-[#202022] sm:text-[15px]">
-                  W.A.R.V.I.S
+                  Notara
                 </span>
                 <span className="block truncate text-[11px] leading-tight text-[#66645E]">
-                  Warung Jarvis
+                  Asisten Usaha
                 </span>
               </span>
             </a>

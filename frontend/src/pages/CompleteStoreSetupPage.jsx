@@ -90,11 +90,11 @@ export function CompleteStoreSetupPage() {
       <div className="w-full max-w-[420px] space-y-5">
         <header className="flex items-center gap-2.5">
           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#202022] font-mono-code text-section font-semibold text-white">
-            W
+            N
           </span>
           <div className="min-w-0">
-            <h1 className="text-title font-bold text-[#202022]">W.A.R.V.I.S</h1>
-            <p className="text-caption text-[#66645E]">Warung Jarvis</p>
+            <h1 className="text-title font-bold text-[#202022]">Notara</h1>
+            <p className="text-caption text-[#66645E]">Asisten Usaha</p>
           </div>
         </header>
 

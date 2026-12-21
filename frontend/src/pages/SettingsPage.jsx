@@ -360,7 +360,7 @@ export function SettingsPage() {
       <header className="space-y-1">
         <h1 className="text-title text-[#202022]">Pengaturan Toko</h1>
         <p className="text-body-sm text-[#66645E]">
-          Kelola profil warung, PIN 6 digit, WhatsApp supplier, suara Jarvis, dan sesi akun.
+          Kelola profil warung, PIN 6 digit, WhatsApp supplier, suara Notara, dan sesi akun.
         </p>
       </header>
 
@@ -722,11 +722,11 @@ export function SettingsPage() {
               </div>
             </SettingsAccordionItem>
 
-            {/* 4. Pengaturan Suara Jarvis (TTS) */}
+            {/* 4. Pengaturan Suara Notara (TTS) */}
             <SettingsAccordionItem
               id="voice"
               icon={isMuted ? VolumeX : Volume2}
-              title="Suara Jarvis (TTS)"
+              title="Suara Notara (TTS)"
               preview={voicePreview}
               isOpen={openSectionId === 'voice'}
               onToggle={handleToggleSection}
@@ -739,7 +739,7 @@ export function SettingsPage() {
                 </div>
 
                 <p className="text-body-sm text-[#66645E]">
-                  Pilih mesin suara balasan Jarvis. Otomatis beralih ke suara browser bila kuota
+                  Pilih mesin suara balasan Notara. Otomatis beralih ke suara browser bila kuota
                   habis.
                 </p>
 
@@ -810,14 +810,14 @@ export function SettingsPage() {
                     type="button"
                     variant="secondary"
                     onClick={() =>
-                      speak('Siap. Suara Warung Jarvis aktif dan siap mencatat penjualan warung.', {
+                      speak('Siap. Suara Notara aktif dan siap mencatat penjualan warung.', {
                         forceVisualSpeaking: true,
                       })
                     }
                     className="w-full sm:w-auto"
                   >
                     <Volume2 className="h-5 w-5" aria-hidden="true" />
-                    <span>Tes Suara Jarvis</span>
+                    <span>Tes Suara Notara</span>
                   </Button>
 
                   <Button

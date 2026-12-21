@@ -1,8 +1,8 @@
-# Warung Jarvis (W.A.R.V.I.S)
+# Notara
 
-**Asisten AI Agent Voice-First berbasis PWA untuk Operasional UMKM Warung & Sembako — Tech League 2026**
+**Asisten AI Agent Voice-First berbasis PWA untuk Operasional UMKM Warung & Sembako - Tech League 2026**
 
-Warung Jarvis membantu pemilik warung sembako mencatat penjualan tunai/kasbon, memantau stok menipis, melakukan stock opname, menyiapkan draf pesanan restock (PO) ke supplier, hingga melihat laporan laba harian **cukup lewat perintah suara Bahasa Indonesia** — tanpa harus berhenti melayani pembeli atau menghafal menu yang rumit.
+Notara membantu pemilik warung sembako mencatat penjualan tunai/kasbon, memantau stok menipis, melakukan stock opname, menyiapkan draf pesanan restock (PO) ke supplier, hingga melihat laporan laba harian **cukup lewat perintah suara Bahasa Indonesia**, tanpa harus berhenti melayani pembeli atau menghafal menu yang rumit.
 
 ---
 
@@ -15,7 +15,7 @@ Pemilik warung harian sering menghadapi empat hambatan operasional sekaligus:
 3. **Salah hitung stok & restock terlambat:** barang terlaris baru sadar habis saat pembeli datang, dan tidak punya acuan harga beli terakhir dari supplier.
 4. **Risiko kesalahan otomatisasi:** asisten AI tanpa pengaman berisiko salah mencatat transaksi, membatalkan nota, atau mengirim pesan WhatsApp ke pihak luar tanpa persetujuan pemilik.
 
-Warung Jarvis menyelesaikan semuanya lewat antarmuka **Progressive Web App (PWA) Voice-First** dengan pengamanan **Human-in-the-Loop (HITL)** dan **verifikasi PIN 6 digit** untuk aksi berisiko tinggi.
+Notara menyelesaikan semuanya lewat antarmuka **Progressive Web App (PWA) Voice-First** dengan pengamanan **Human-in-the-Loop (HITL)** dan **verifikasi PIN 6 digit** untuk aksi berisiko tinggi.
 
 ---
 
@@ -90,7 +90,7 @@ flowchart LR
 ## 4. Struktur Monorepo
 
 ```text
-WarungJarvis/
+Notara/
 ├── package.json              # Root npm workspaces (frontend + backend) & script concurrently
 ├── frontend/                 # Aplikasi React + Vite + PWA (Root Directory Vercel)
 │   ├── vercel.json           # Rewrite SPA agar route seperti /transaksi tidak 404
@@ -106,7 +106,7 @@ WarungJarvis/
 │   ├── .env.example          # Template env backend
 │   └── src/
 │       ├── index.js          # Entry point (trust proxy, CORS multi-origin, 0.0.0.0 di produksi)
-│       ├── ai/               # Model factory, Jarvis agent, read/write tools, HITL & executor
+│       ├── ai/               # Model factory, agen AI Notara, read/write tools, HITL & executor
 │       ├── controllers/      # Controller REST API
 │       ├── services/         # Logika bisnis (termasuk voice.service.js & 3-tier restock)
 │       ├── routes/           # Definisi endpoint Express
@@ -131,8 +131,8 @@ WarungJarvis/
 
 ### Langkah 1 — Clone & Install Dependencies (Semua OS)
 ```bash
-git clone <url-repo-warung-jarvis>
-cd WarungJarvis
+git clone <url-repo-notara>
+cd Notara
 npm install
 ```
 
@@ -206,7 +206,7 @@ npm run dev:fe   # Frontend Vite (:5173)
 |---|---|---|---|
 | `PORT` | Tidak | `5001` | Port HTTP Express (Railway mengisi otomatis) |
 | `NODE_ENV` | Produksi | `production` | Mengaktifkan listen di `0.0.0.0` dan SSL pool Postgres otomatis |
-| `FRONTEND_URL` | Ya | `http://localhost:5173` | Origin CORS yang diizinkan; pisahkan dengan koma untuk multi-origin (contoh: `http://localhost:5173,https://warung-jarvis.vercel.app`) |
+| `FRONTEND_URL` | Ya | `http://localhost:5173` | Origin CORS yang diizinkan; pisahkan dengan koma untuk multi-origin (contoh: `http://localhost:5173,https://notara.vercel.app`) |
 | `DATABASE_URL` | Ya | `postgresql://user:password@localhost:5432/warung_jarvis` | Connection string PostgreSQL |
 | `PGSSLMODE` | Opsional | `require` / `disable` | Pool otomatis memakai SSL untuk host non-lokal / produksi; set `disable` hanya bila memakai jaringan internal non-SSL |
 | `JWT_SECRET` | Ya | *(string acak panjang)* | Secret untuk signing JWT auth |
@@ -234,7 +234,7 @@ npm run dev:fe   # Frontend Vite (:5173)
 | Variabel | Wajib | Default / Contoh | Keterangan |
 |---|---|---|---|
 | `VITE_USE_MOCK` | Ya | `false` | `false` untuk terhubung ke Express API, `true` untuk mode data lokal tanpa backend |
-| `VITE_API_BASE_URL` | Produksi | *(kosong di lokal)* | Kosongkan saat dev agar melewati Vite proxy; di Vercel isi domain Railway tanpa trailing slash (contoh: `https://warung-jarvis-api.up.railway.app`) |
+| `VITE_API_BASE_URL` | Produksi | *(kosong di lokal)* | Kosongkan saat dev agar melewati Vite proxy; di Vercel isi domain Railway tanpa trailing slash (contoh: `https://notara-api.up.railway.app`) |
 | `VITE_GOOGLE_CLIENT_ID` | Opsional | `*.apps.googleusercontent.com` | Client ID Google OAuth untuk tombol masuk dengan Google |
 
 ---
@@ -327,7 +327,7 @@ Untuk mengembalikan data demo ke kondisi awal, gunakan fitur reset demo di menu 
    ```bash
    npm run db:setup
    ```
-6. Salin URL publik Railway (contoh: `https://warung-jarvis-api.up.railway.app`) dan uji `GET /api/health`.
+6. Salin URL publik Railway (contoh: `https://notara-api.up.railway.app`) dan uji `GET /api/health`.
 
 ### B. Frontend PWA di Vercel
 1. Import repository GitHub yang sama di [Vercel](https://vercel.com).

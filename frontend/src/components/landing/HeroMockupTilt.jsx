@@ -105,7 +105,7 @@ export function HeroMockupTilt({ className = '' }) {
       >
         <img
           src="/mockups/hero-mockup.png"
-          alt="Tampilan aplikasi mobile W.A.R.V.I.S di halaman Beranda"
+          alt="Tampilan aplikasi mobile Notara di halaman Beranda"
           loading="eager"
           decoding="async"
           draggable={false}

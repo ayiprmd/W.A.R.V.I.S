@@ -858,7 +858,7 @@ export function TransactionsPage() {
                             <span>· Pelanggan: {trx.customerName}</span>
                           ) : null}
                           {trx.source === 'agent' || trx.source === 'voice' ? (
-                            <span>· Via Jarvis</span>
+                            <span>· Via Notara</span>
                           ) : (
                             <span>· Manual</span>
                           )}

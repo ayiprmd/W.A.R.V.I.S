@@ -51,7 +51,7 @@ app.get('/api/health', async (req, res) => {
     res.json({
       status: 'ok',
       database: 'connected',
-      service: 'Warung Jarvis Backend',
+      service: 'Notara Backend',
       timestamp: new Date().toISOString()
     });
   } catch (err) {
@@ -59,7 +59,7 @@ app.get('/api/health', async (req, res) => {
     res.status(503).json({
       status: 'error',
       database: 'disconnected',
-      service: 'Warung Jarvis Backend',
+      service: 'Notara Backend',
       timestamp: new Date().toISOString()
     });
   }

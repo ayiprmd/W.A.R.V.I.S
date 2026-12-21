@@ -56,7 +56,7 @@ const WORKFLOW_STEPS = [
     number: '02',
     title: 'Konfirmasi Sebelum Jalan',
     description:
-      'Jarvis menyusun ringkasan data. Aksi penting seperti kirim pesan supplier atau koreksi besar selalu meminta persetujuan dan PIN keamanan 6 digit.',
+      'Notara menyusun ringkasan data. Aksi penting seperti kirim pesan supplier atau koreksi besar selalu meminta persetujuan dan PIN keamanan 6 digit.',
   },
   {
     number: '03',
@@ -80,7 +80,7 @@ const GUARDRAIL_ITEMS = [
   {
     icon: History,
     title: 'Riwayat Aktivitas Agen',
-    description: 'Setiap tindakan Jarvis tercatat rapi sehingga pemilik warung selalu pegang kendali.',
+    description: 'Setiap tindakan Notara tercatat rapi sehingga pemilik warung selalu pegang kendali.',
   },
 ];
 
@@ -89,13 +89,13 @@ const FAQ_ITEMS = [
     id: 'hp-biasa',
     question: 'Apakah bisa dipakai di HP Android biasa tanpa instal aplikasi berat?',
     answer:
-      'Bisa. W.A.R.V.I.S berjalan langsung di browser HP seperti aplikasi web ringan, dan bisa dipasang ke layar utama kalau mau akses cepat.',
+      'Bisa. Notara berjalan langsung di browser HP seperti aplikasi web ringan, dan bisa dipasang ke layar utama kalau mau akses cepat.',
   },
   {
     id: 'keamanan-pin',
     question: 'Bagaimana jika suara salah tangkap atau ada aksi kirim pesan ke supplier?',
     answer:
-      'Jarvis selalu menampilkan pratinjau kartu persetujuan sebelum mengubah data. Untuk aksi sensitif seperti kirim pesanan WA ke supplier, tagih kasbon, atau hapus barang, aplikasi wajib meminta PIN 6 digit pemilik warung.',
+      'Notara selalu menampilkan pratinjau kartu persetujuan sebelum mengubah data. Untuk aksi sensitif seperti kirim pesanan WA ke supplier, tagih kasbon, atau hapus barang, aplikasi wajib meminta PIN 6 digit pemilik warung.',
   },
   {
     id: 'catat-kasbon',
@@ -107,7 +107,7 @@ const FAQ_ITEMS = [
     id: 'tanpa-ketik',
     question: 'Apakah tetap bisa mencatat atau mengedit secara manual tanpa suara?',
     answer:
-      'Tentu. Setiap halaman tetap menyediakan tombol manual, input ketik perintah teks di panel Jarvis, dan formulir edit yang cepat dipakai saat warung sedang ramai.',
+      'Tentu. Setiap halaman tetap menyediakan tombol manual, input ketik perintah teks di panel Notara, dan formulir edit yang cepat dipakai saat warung sedang ramai.',
   },
 ];
 
@@ -393,7 +393,7 @@ export function LandingPage() {
                     Catat Penjualan &amp; Laba Otomatis
                   </h3>
                   <p className="text-sm leading-relaxed text-[#B8B5AE]">
-                    Sebut barang yang laku, Jarvis langsung menghitung omzet, modal pokok, dan
+                    Sebut barang yang laku, Notara langsung menghitung omzet, modal pokok, dan
                     margin harian.
                   </p>
                 </div>
@@ -485,7 +485,7 @@ export function LandingPage() {
                     Draf Pesanan Supplier via WA
                   </h3>
                   <p className="text-sm leading-relaxed text-[#66645E]">
-                    Jarvis menyiapkan draf pesan kulakan otomatis ke supplier, siap kirim setelah
+                    Notara menyiapkan draf pesan kulakan otomatis ke supplier, siap kirim setelah
                     Anda setujui dengan PIN.
                   </p>
                 </div>
@@ -625,7 +625,7 @@ export function LandingPage() {
       <footer ref={footerRef} className="border-t border-[#E5E2DC] bg-[#FBFAF6] py-8">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:text-left">
           <div>
-            <p className="text-sm font-bold text-[#202022]">W.A.R.V.I.S · Warung Jarvis</p>
+            <p className="text-sm font-bold text-[#202022]">Notara · Asisten Usaha</p>
             <p className="mt-1 text-xs text-[#66645E]">
               Buku catatan warung harian berbasis suara.
             </p>
@@ -660,7 +660,7 @@ export function LandingPage() {
             </Link>
           </div>
 
-          <p className="text-xs text-[#66645E]">2026 Warung Jarvis</p>
+          <p className="text-xs text-[#66645E]">2026 Notara</p>
         </div>
       </footer>
 

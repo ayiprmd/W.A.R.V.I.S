@@ -138,7 +138,7 @@ export async function executePendingAction(
       const res = await recordKasbonPayment(storeId, payload.customerId, {
         amount: Number(payload.amount),
         source,
-        notes: payload.notes || 'Pembayaran kasbon via Jarvis',
+        notes: payload.notes || 'Pembayaran kasbon via Notara',
       });
       referenceCode = res.paymentTransaction?.transactionCode || null;
       relatedEntityType = 'customer';
@@ -250,7 +250,7 @@ export async function executePendingAction(
       executionResult = res.message || `Produk ${payload.productName} berhasil dinonaktifkan.`;
     } else if (toolName === 'cancelTransaction') {
       const trx = await cancelTransaction(storeId, payload.transactionId, {
-        reason: payload.reason || 'Dibatalkan via Jarvis',
+        reason: payload.reason || 'Dibatalkan via Notara',
       });
       referenceCode = trx.transactionCode;
       relatedEntityType = 'transaction';

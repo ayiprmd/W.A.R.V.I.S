@@ -3673,7 +3673,7 @@ export const agentService = {
           totalAmount: paid,
           totalCost: 0,
           totalProfit: 0,
-          note: 'Pelunasan via Jarvis',
+          note: 'Pelunasan via Notara',
           corrections: [],
         };
         db.transactions.unshift(trx);

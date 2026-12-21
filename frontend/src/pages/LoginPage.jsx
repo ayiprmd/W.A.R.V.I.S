@@ -29,7 +29,7 @@ const PROMO_SLIDES = [
   },
   {
     titleLine1: 'Stok Menipis,',
-    titleLine2: 'Jarvis Urus Restock.',
+    titleLine2: 'Notara Urus Restock.',
     subtitle: 'Hitung kecepatan jual, cocokkan supplier sektor, dan susun draf WA pesanan.',
   },
   {
@@ -43,7 +43,7 @@ const PROMO_SLIDES = [
     subtitle: 'Tanya omzet, produk terlaris, stok mengendap, hingga stok opname lewat suara.',
   },
   {
-    titleLine1: 'Jarvis Membantu,',
+    titleLine1: 'Notara Membantu,',
     titleLine2: 'Kendali Tetap di Anda.',
     subtitle: 'Aksi penting selalu butuh persetujuan Anda, terlindungi pratinjau & PIN 6 digit.',
   },
@@ -836,7 +836,7 @@ export function LoginPage({ initialMode }) {
         <div className="relative flex min-h-dvh w-full flex-col justify-between overflow-hidden bg-white md:hidden">
           {/* Hero Atas Mobile */}
           <section
-            aria-label="Visual W.A.R.V.I.S"
+            aria-label="Visual Notara"
             className="relative flex flex-1 flex-col justify-between overflow-hidden px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-12"
           >
             <div
@@ -849,7 +849,7 @@ export function LoginPage({ initialMode }) {
                 ID
               </span>
               <span className="text-center text-[20px] font-bold tracking-tight text-white">
-                W.A.R.V.I.S
+                Notara
               </span>
               <div aria-hidden="true" />
             </header>
@@ -1336,7 +1336,7 @@ export function LoginPage({ initialMode }) {
             <div aria-hidden="true" className="login-blob-gradient absolute inset-0" />
 
             <div className="relative flex h-full min-h-dvh w-full flex-col justify-between px-8 py-7 lg:px-11 lg:py-9 xl:px-14">
-              {/* Brand W.A.R.V.I.S: Teknik dual-translate3d agar ikon & teks meluncur mulus Kiri <-> Kanan */}
+              {/* Brand Notara: Teknik dual-translate3d agar ikon & teks meluncur mulus Kiri <-> Kanan */}
               <header className="w-full overflow-visible">
                 <div
                   style={{
@@ -1356,10 +1356,10 @@ export function LoginPage({ initialMode }) {
                         isRegister ? 'rotate-[360deg]' : 'rotate-0',
                       )}
                     >
-                      W
+                      N
                     </span>
                     <span className="text-[18px] font-bold tracking-tight text-white lg:text-[20px]">
-                      W.A.R.V.I.S
+                      Notara
                     </span>
                   </div>
                 </div>

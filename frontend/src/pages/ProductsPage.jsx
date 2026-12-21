@@ -1409,7 +1409,7 @@ export function ProductsPage() {
           <SheetHeader>
             <SheetTitle>{editingSupplier ? 'Edit Supplier' : 'Tambah Supplier Baru'}</SheetTitle>
             <SheetDescription>
-              Tentukan sektor khusus agar Jarvis dapat mencocokkan pesanan restock otomatis.
+              Tentukan sektor khusus agar Notara dapat mencocokkan pesanan restock otomatis.
             </SheetDescription>
           </SheetHeader>
 

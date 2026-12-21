@@ -477,7 +477,7 @@ export function createWriteTools({
             amount: payAmount,
             beforeBalance,
             afterBalance,
-            notes: notes ? String(notes).trim() : 'Pembayaran kasbon via Jarvis',
+            notes: notes ? String(notes).trim() : 'Pembayaran kasbon via Notara',
             cardTitle: `Bayar Kasbon · ${custRes.customer.name}`,
             cardDescription:
               afterBalance === 0
@@ -805,7 +805,7 @@ export function createWriteTools({
           customerId: resolvedCustomer?.id || undefined,
           customerName: !resolvedCustomer && customerName ? String(customerName).trim() : undefined,
           notes: notes != null ? String(notes).trim() : undefined,
-          reason: reason ? String(reason).trim() : 'Koreksi via Jarvis',
+          reason: reason ? String(reason).trim() : 'Koreksi via Notara',
         };
 
         return registerPending({
@@ -1298,7 +1298,7 @@ export function createWriteTools({
           .where(eq(transactionItems.transactionId, trx.id));
 
         const cleanReason =
-          reason && reason.trim() ? reason.trim() : 'Dibatalkan atas permintaan pemilik via Jarvis';
+          reason && reason.trim() ? reason.trim() : 'Dibatalkan atas permintaan pemilik via Notara';
 
         const impacts = [
           `Nilai transaksi dibatalkan: ${formatRupiahPlain(trx.totalAmount)}.`,

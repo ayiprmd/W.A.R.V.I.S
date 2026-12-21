@@ -149,7 +149,7 @@ export function ReportsPage() {
           className="w-full shrink-0 sm:w-auto"
         >
           <Mic className="h-5 w-5" aria-hidden="true" />
-          <span>Tanya Jarvis soal Laporan</span>
+          <span>Tanya Notara soal Laporan</span>
         </Button>
       </header>
 

@@ -117,11 +117,11 @@ function ResetPasswordPage() {
       <div className="mx-auto flex w-full max-w-[420px] flex-col gap-5">
         <header className="flex items-center gap-2.5">
           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary font-mono-code text-section font-semibold text-white">
-            W
+            N
           </span>
           <div>
-            <h1 className="text-title font-bold text-foreground">W.A.R.V.I.S</h1>
-            <p className="text-caption text-muted-foreground">Warung Jarvis</p>
+            <h1 className="text-title font-bold text-foreground">Notara</h1>
+            <p className="text-caption text-muted-foreground">Asisten Usaha</p>
           </div>
         </header>
 

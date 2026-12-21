@@ -367,7 +367,7 @@ export function AgentHistoryPage() {
       <header className="space-y-1">
         <h1 className="text-title text-foreground">Riwayat Aktivitas Agen</h1>
         <p className="text-body-sm text-muted-foreground">
-          Catatan lengkap setiap tindakan Jarvis, tingkat risiko HITL, dan bukti persetujuan PIN.
+          Catatan lengkap setiap tindakan Notara, tingkat risiko HITL, dan bukti persetujuan PIN.
         </p>
       </header>
 

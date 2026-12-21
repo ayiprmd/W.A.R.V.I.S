@@ -140,7 +140,7 @@ export function JarvisVoiceDrawer() {
       <SheetContent
         side="responsive"
         desktopWidth="md:w-[420px]"
-        ariaLabel="Panel suara Jarvis"
+        ariaLabel="Panel suara Notara"
         className="h-[85dvh] overflow-hidden md:inset-y-3 md:right-3 md:h-[calc(100dvh-1.5rem)] md:rounded-[20px] md:border md:border-[#E5E2DC] md:shadow-[0_16px_40px_rgba(32,32,34,0.14)]"
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:h-full md:rounded-[19px]">
@@ -166,7 +166,7 @@ export function JarvisVoiceDrawer() {
             <button
               type="button"
               onClick={toggleMute}
-              aria-label={isMuted ? 'Aktifkan suara Jarvis' : 'Senyapkan suara Jarvis'}
+              aria-label={isMuted ? 'Aktifkan suara Notara' : 'Senyapkan suara Notara'}
               className="inline-flex h-12 w-12 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {isMuted ? (
@@ -178,7 +178,7 @@ export function JarvisVoiceDrawer() {
             <button
               type="button"
               onClick={closeDrawer}
-              aria-label="Tutup panel Jarvis"
+              aria-label="Tutup panel Notara"
               className="-mr-2 inline-flex h-12 w-12 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -214,7 +214,7 @@ export function JarvisVoiceDrawer() {
               </div>
             ) : (
               <div key={msg.id} className="flex flex-col items-start gap-1">
-                <span className="px-1 text-caption text-muted-foreground">Jarvis</span>
+                <span className="px-1 text-caption text-muted-foreground">Notara</span>
                 <div className="max-w-[92%] rounded-xl border border-border bg-card px-3.5 py-2.5 text-body text-foreground">
                   {msg.text}
                 </div>
@@ -303,7 +303,7 @@ export function JarvisVoiceDrawer() {
         <div className="shrink-0 border-t border-border bg-card px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
           {!isOnline ? (
             <p className="mb-2 text-body-sm text-muted-foreground">
-              Sedang offline. Jarvis bisa dipakai lagi setelah tersambung.
+              Sedang offline. Notara bisa dipakai lagi setelah tersambung.
             </p>
           ) : shouldHighlightTextFallback ? (
             <p className="mb-2 text-body-sm font-medium text-status-warning-fg">
@@ -318,7 +318,7 @@ export function JarvisVoiceDrawer() {
               onChange={(e) => setInputText(e.target.value)}
               placeholder="Ketik perintah..."
               disabled={!isOnline || voiceState === 'processing'}
-              aria-label="Ketik perintah untuk Jarvis"
+              aria-label="Ketik perintah untuk Notara"
               className="flex-1"
             />
 
