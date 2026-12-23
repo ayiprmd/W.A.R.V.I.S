@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
-import { JarvisMascot } from '@/components/global/JarvisMascot';
+import NotaraLogo from '@/components/common/NotaraLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
@@ -104,15 +104,7 @@ export function StoreSetupPage() {
     <main className="flex min-h-dvh w-full flex-col items-center justify-center overflow-x-clip bg-background px-4 py-8 text-foreground">
       <div className="w-full max-w-[460px] space-y-5">
         <header className="flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <JarvisMascot variant="idle" size="xs" showBackdrop />
-            <div className="leading-tight">
-              <p className="font-heading text-base font-semibold tracking-[-0.02em] text-foreground">
-                Notara
-              </p>
-              <p className="text-xs text-muted-foreground">Asisten Usaha</p>
-            </div>
-          </div>
+          <NotaraLogo className="h-6 w-auto" />
           <ThemeToggle size="sm" />
         </header>
 

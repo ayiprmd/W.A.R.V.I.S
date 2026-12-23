@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 392 102" fill="none" role="img" aria-label="Notara">
+  <path d="M 14 88 L 14 57 A 19 19 0 0 1 52 57 L 52 69 A 13 13 0 0 0 75.32 76.91 L 98.54 46.62 A 22 22 0 1 1 98.66 73.55" stroke="#F55814" stroke-width="12" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M 163 14 L 175 14 L 175 32 L 188 32 L 188 43 L 175 43 L 175 68 A 8 9 0 0 0 183 77 L 188 77 L 188 88 L 183 88 A 20 20 0 0 1 163 68 L 163 43 L 151 43 L 151 32 L 163 32 Z" fill="#202022"/>
+  <path fill-rule="evenodd" d="M 241 37.02 A 28 28 0 1 0 241 82.98 L 241 88 L 253 88 L 253 33 L 241 33 Z M 209 60 A 16 17 0 1 0 241 60 A 16 17 0 1 0 209 60 Z" fill="#202022"/>
+  <path d="M 268 33 L 280 33 L 280 42 C 282.5 35.5 288.5 32 297.5 32 L 299 32 L 299 43.5 L 297.5 43.5 C 286.5 43.5 280 47.5 280 57 L 280 88 L 268 88 Z" fill="#202022"/>
+  <path fill-rule="evenodd" d="M 346 37.02 A 28 28 0 1 0 346 82.98 L 346 88 L 358 88 L 358 33 L 346 33 Z M 314 60 A 16 17 0 1 0 346 60 A 16 17 0 1 0 314 60 Z" fill="#202022"/>
+  <circle cx="375.5" cy="80.5" r="7.5" fill="#F55814"/>
+</svg>

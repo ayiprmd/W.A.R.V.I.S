@@ -32,6 +32,7 @@ import {
 import { JarvisMicButton } from '@/components/global/JarvisMicButton';
 import { JarvisVoiceDrawer } from '@/components/global/JarvisVoiceDrawer';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
+import NotaraLogo from '@/components/common/NotaraLogo';
 import { cn, formatRupiah } from '@/lib/utils';
 
 const ALL_NAV_ITEMS = [
@@ -806,14 +807,15 @@ export function AppShell({ children }) {
       <aside className="fixed inset-y-0 left-0 z-10 hidden w-64 flex-col border-r border-border bg-card md:flex">
         <div className="flex flex-col gap-2 border-b border-border px-4 py-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand font-mono-code text-body-sm font-semibold text-white">
-                N
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-card text-foreground">{storeName}</p>
-                <p className="truncate text-caption text-muted-foreground">Asisten Usaha</p>
-              </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <Link
+                to="/"
+                aria-label="Notara, kembali ke beranda"
+                className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <NotaraLogo className="h-6 w-auto" />
+              </Link>
+              <p className="truncate text-caption text-muted-foreground">{storeName}</p>
             </div>
 
             <button
@@ -909,12 +911,20 @@ export function AppShell({ children }) {
         {/* Top App Bar Mobile (< 768px, sticky top, 56px) */}
         <header className="sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-card px-4 pt-safe md:hidden">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="truncate text-card font-semibold text-foreground">{storeName}</span>
+            <Link
+              to="/"
+              onClick={() => closeMoreMenu({ immediate: true })}
+              aria-label="Notara, kembali ke beranda"
+              className="inline-flex shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <NotaraLogo className="h-5 w-auto" />
+            </Link>
             {isDemo ? (
               <Link
                 to="/pengaturan"
                 onClick={() => closeMoreMenu({ immediate: true })}
                 aria-label="Mode demo aktif, buka pengaturan"
+                className="shrink-0"
               >
                 <Badge variant="demo" className="shrink-0">
                   DEMO

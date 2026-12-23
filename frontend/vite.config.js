@@ -20,6 +20,10 @@ export default defineConfig({
       },
       includeAssets: [
         'favicon.svg',
+        'brand/notara-favicon.svg',
+        'brand/notara-monogram.svg',
+        'brand/notara-wordmark-light.svg',
+        'brand/notara-wordmark-dark.svg',
         'pwa-192x192.png',
         'pwa-512x512.png',
         'pwa-maskable-512x512.png',
@@ -40,6 +44,12 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         icons: [
+          {
+            src: '/brand/notara-favicon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'any',
+          },
           {
             src: '/pwa-192x192.png',
             sizes: '192x192',

@@ -6,6 +6,7 @@ import { useJarvis } from '@/context/JarvisContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import NotaraLogo from '@/components/common/NotaraLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 
 /**
@@ -90,17 +91,7 @@ export function CompleteStoreSetupPage() {
     <main className="flex min-h-dvh w-full flex-col items-center justify-center bg-background px-4 py-8 text-foreground">
       <div className="w-full max-w-[420px] space-y-5">
         <header className="flex items-center justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary font-mono-code text-section font-semibold text-primary-foreground">
-              N
-            </span>
-            <div className="min-w-0">
-              <h1 className="font-heading text-title font-semibold tracking-[-0.02em] text-foreground">
-                Notara
-              </h1>
-              <p className="text-caption text-muted-foreground">Asisten Usaha</p>
-            </div>
-          </div>
+          <NotaraLogo className="h-6 w-auto" />
           <ThemeToggle size="sm" />
         </header>
 
