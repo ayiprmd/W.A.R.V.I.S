@@ -813,11 +813,15 @@ export async function receivePurchaseOrder(
       }
 
       const deltaPacks = nextReceived - prevReceived;
+      const rawUnitsPerPack =
+        reqItem.unitsPerPack !== undefined && reqItem.unitsPerPack !== null
+          ? reqItem.unitsPerPack
+          : reqItem.unitsPerPurchase;
       const unitsPerPack =
-        reqItem.unitsPerPack !== undefined &&
-        reqItem.unitsPerPack !== null &&
-        Number(reqItem.unitsPerPack) > 0
-          ? Math.floor(Number(reqItem.unitsPerPack))
+        rawUnitsPerPack !== undefined &&
+        rawUnitsPerPack !== null &&
+        Number(rawUnitsPerPack) > 0
+          ? Math.floor(Number(rawUnitsPerPack))
           : null;
       return {
         productId,
@@ -873,6 +877,19 @@ export async function receivePurchaseOrder(
       } else {
         packConversion = 1;
       }
+
+      if (
+        entry.deltaPacks > 0 &&
+        !isSameUnitLabel(poPackUnit, product.unit) &&
+        packConversion <= 1
+      ) {
+        throw createHttpError(
+          400,
+          'PACK_CONVERSION_REQUIRED',
+          `Isi per ${poPackUnit} untuk ${product.name} belum diatur. Masukkan jumlah ${product.unit} per 1 ${poPackUnit} (minimal 2) agar penambahan stok akurat.`,
+        );
+      }
+
       let effectiveUnitPrice =
         entry.actualUnitPrice !== undefined &&
         entry.actualUnitPrice !== null &&
@@ -888,11 +905,16 @@ export async function receivePurchaseOrder(
         effectiveUnitPrice = Math.round(Number(actualTotal) / entry.deltaPacks);
       }
 
-      // 1. Update purchase_order_items
+      // 1. Update purchase_order_items (termasuk qtyBaseUnits jika konversi baru diisi)
+      const nextQtyBaseUnits =
+        packConversion > 1 && derivedPoConversion <= 1
+          ? Number(entry.poItem.qtyPacks || 0) * packConversion
+          : null;
       await tx
         .update(purchaseOrderItems)
         .set({
           receivedQtyPacks: entry.nextReceived,
+          ...(nextQtyBaseUnits !== null ? { qtyBaseUnits: nextQtyBaseUnits } : {}),
           ...(effectiveUnitPrice !== null
             ? { actualUnitPrice: effectiveUnitPrice }
             : {}),

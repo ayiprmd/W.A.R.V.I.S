@@ -25,7 +25,36 @@ function getTodayWibLabel() {
   }).format(new Date());
 }
 
-async function buildCompactStoreContext(store, recentExecutionContext = '') {
+export function getProviderAgentProfile(aiInfo = {}) {
+  const provider = String(aiInfo?.provider || '').trim().toLowerCase();
+  const modelName = String(aiInfo?.modelName || '').trim().toLowerCase();
+  if (provider === 'groq') {
+    return {
+      provider: 'groq',
+      historyLimit: 8,
+      maxHistoryChars: 500,
+      maxProductsInContext: 60,
+      maxOutputTokens: 650,
+      reasoningEffort: modelName.includes('gpt-oss') ? 'low' : null,
+      timeoutMs: 25000,
+    };
+  }
+  return {
+    provider: provider || 'default',
+    historyLimit: 12,
+    maxHistoryChars: 900,
+    maxProductsInContext: 80,
+    maxOutputTokens: 1200,
+    reasoningEffort: null,
+    timeoutMs: 30000,
+  };
+}
+
+async function buildCompactStoreContext(
+  store,
+  recentExecutionContext = '',
+  { maxProducts = 80 } = {},
+) {
   const storeId = store.id;
 
   const [
@@ -54,7 +83,7 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
       .from(products)
       .where(and(eq(products.storeId, storeId), eq(products.isActive, true)))
       .orderBy(asc(products.name))
-      .limit(80),
+      .limit(maxProducts),
     getKasbonSummary(storeId, { filter: 'active' }),
     db
       .select()
@@ -197,10 +226,16 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
     lines.push(`Baru dieksekusi: ${recentExecutionContext}`);
   }
 
-  return lines.join('\n');
+  return {
+    contextText: lines.join('\n'),
+    hasPendingActions: pendingRows.length > 0,
+  };
 }
 
-function buildSystemInstructions(storeContext) {
+function buildSystemInstructions(storeContext, { hasPendingActions = false } = {}) {
+  const pendingApprovalRule = hasPendingActions
+    ? `  * Jika di Pending HITL ada kartu tertunda dan user secara JELAS menyatakan setuju/konfirmasi untuk menyimpan kartu yang sudah ada (mis. "okei", "sip", "gaskeun", "simpan yang Aqua kecil saja") ATAU secara JELAS meminta membatalkan sebagian/semua kartu pending, panggil tool resolvePendingAction — JANGAN memanggil ulang write tool yang sama. DILARANG memanggil resolvePendingAction jika user bertanya, meminta perubahan/revisi data, ragu-ragu, atau memberi perintah baru tanpa persetujuan eksplisit.`
+    : '';
   return `Kamu Notara, asisten suara cerdas untuk UMKM warung sembako Indonesia.
 Gaya: Bahasa Indonesia ramah, natural seperti asisten sungguhan (bukan robot), ringkas (2-3 kalimat polos). DILARANG memakai **, #, ·, tabel, atau emoji karena balasan dibacakan TTS.
 Cakupan warung: penjualan, kasbon & kontak pelanggan, produk (cari/tambah/ubah/hapus/satuan kemasan), stok & opname, supplier (tambah/ubah WA/hubungkan produk/hapus), draf & kirim WA PO, terima barang PO/langsung, laporan, pengaturan warung (profil/WA/TTS).
@@ -226,8 +261,7 @@ Aturan HITL, Satuan & Akurasi:
   * Saat detail sudah lengkap, panggil manageProduct(action:'create') dengan costPrice, sellPrice, stock, minStock (jika disebut), unit (sesuai ucapan user), packUnit & packConversion (jika user menyebut satuan grosir & isinya), dan pilih otomatis category paling cocok dari Kategori produk warung.
 - Revisi/koreksi/ubah jumlah stok fisik produk LAMA yang sudah ada di katalog ("revisi stok jadi 3", "ubah stok jadi 10", "ternyata masih ada 3 di rak", "stok opname") WAJIB panggil prepareStockOpname, BUKAN manageProduct.
 - Pending HITL, Konfirmasi & Revisi:
-  * Jika di Pending HITL ada kartu tertunda dan user mengirim ungkapan setuju/konfirmasi (termasuk variasi santai/typo seperti "okei", "sip", "gaskeun", "bungkus", "simpan yang Aqua kecil saja") ATAU minta membatalkan sebagian/semua kartu pending, WAJIB panggil tool resolvePendingAction — JANGAN memanggil ulang write tool yang sama dan JANGAN mengulang kartu konfirmasi yang sudah ada!
-  * Jika user melengkapi atau merevisi detail pada kartu Pending HITL (misal ganti harga modal, harga jual, stok awal, minStock, qty/satuan PO, atau nomor WA), WAJIB panggil kembali write tool yang sama (untuk revisi kartu Tambah Produk yang masih pending, panggil manageProduct action:'create' beserta nilai terbarunya, BUKAN prepareStockOpname) — sistem akan otomatis memperbarui kartu pending yang sama tanpa duplikat. Khusus jika Pending HITL memiliki kartu recordSale lalu user menambah item (misal "sama <produk B> 1 ya", "tambah <produk B>"), sertakan seluruh item lama + item baru ke pemanggilan recordSale agar tergabung rapi di satu kartu.
+${pendingApprovalRule ? `${pendingApprovalRule}\n` : ''}  * Jika user melengkapi atau merevisi detail pada kartu Pending HITL (misal ganti harga modal, harga jual, stok awal, minStock, qty/satuan PO, atau nomor WA), WAJIB panggil kembali write tool yang sama (untuk revisi kartu Tambah Produk yang masih pending, panggil manageProduct action:'create' beserta nilai terbarunya, BUKAN prepareStockOpname) — sistem akan otomatis memperbarui kartu pending yang sama tanpa duplikat. Khusus jika Pending HITL memiliki kartu recordSale lalu user menambah item (misal "sama <produk B> 1 ya", "tambah <produk B>"), sertakan seluruh item lama + item baru ke pemanggilan recordSale agar tergabung rapi di satu kartu.
 - Risiko low/medium: bilang kartu siap, minta cek lalu tekan Konfirmasi atau ucapkan/ketik oke.
 - Risiko high (WA/hapus/batal): bilang kartu siap dan wajib PIN 6 digit di layar (TIDAK BISA disetujui lewat suara/teks).
 - Jika validation_error, sampaikan alasannya secara ramah dan singkat.
@@ -235,14 +269,14 @@ KONTEKS:
 ${storeContext}`;
 }
 
-function sanitizeHistory(history) {
+function sanitizeHistory(history, { maxMessages = 12, maxChars = 900 } = {}) {
   if (!Array.isArray(history)) return [];
   const cleaned = [];
-  for (const item of history.slice(-12)) {
+  for (const item of history.slice(-maxMessages)) {
     const role = item?.role === 'assistant' ? 'assistant' : item?.role === 'user' ? 'user' : null;
     const text = String(item?.content ?? item?.text ?? '').trim();
     if (!role || !text) continue;
-    cleaned.push({ role, content: text.slice(0, 900) });
+    cleaned.push({ role, content: text.slice(0, maxChars) });
   }
   return cleaned;
 }
@@ -459,6 +493,7 @@ export async function runJarvisAgent({
 }) {
   const model = getAgentModel();
   const aiInfo = getActiveAiInfo();
+  const profile = getProviderAgentProfile(aiInfo);
 
   const executedTools = [];
   const collectedPendingCards = [];
@@ -466,8 +501,13 @@ export async function runJarvisAgent({
     executed: [],
     cancelled: [],
   };
-  const storeContext = await buildCompactStoreContext(store, recentExecutionContext);
-  const instructions = buildSystemInstructions(storeContext);
+  const { contextText: storeContext, hasPendingActions } =
+    await buildCompactStoreContext(store, recentExecutionContext, {
+      maxProducts: profile.maxProductsInContext,
+    });
+  const instructions = buildSystemInstructions(storeContext, {
+    hasPendingActions,
+  });
 
   const tools = {
     ...createReadTools({ storeId: store.id, executedTools }),
@@ -478,17 +518,21 @@ export async function runJarvisAgent({
       executedTools,
       collectedPendingCards,
       resolvedPendingEvents,
+      includeResolvePending: hasPendingActions,
     }),
   };
 
   const messages = [
-    ...sanitizeHistory(history),
+    ...sanitizeHistory(history, {
+      maxMessages: profile.historyLimit,
+      maxChars: profile.maxHistoryChars,
+    }),
     { role: 'user', content: String(message || '').trim() },
   ];
 
   const extraOptions =
-    aiInfo.provider === 'groq' && aiInfo.modelName.includes('gpt-oss')
-      ? { providerOptions: { groq: { reasoningEffort: 'medium' } } }
+    profile.provider === 'groq' && profile.reasoningEffort
+      ? { providerOptions: { groq: { reasoningEffort: profile.reasoningEffort } } }
       : {};
 
   const startedAt = Date.now();
@@ -520,9 +564,9 @@ export async function runJarvisAgent({
         return hasPendingHitlResult;
       },
     ],
-    maxOutputTokens: 1200,
+    maxOutputTokens: profile.maxOutputTokens,
     maxRetries: 0,
-    abortSignal: AbortSignal.timeout(30000),
+    abortSignal: AbortSignal.timeout(profile.timeoutMs),
     temperature: 0.25,
     ...extraOptions,
   });

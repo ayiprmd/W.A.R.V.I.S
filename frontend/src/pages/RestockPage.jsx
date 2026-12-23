@@ -418,12 +418,26 @@ export function RestockPage() {
     const initialItems = (po.items || []).map((item) => {
       const remaining = Math.max(0, Number(item.qtyOrdered || 0) - Number(item.qtyReceived || 0));
       const pricePerPurchase = Number(item.unitPriceActual || item.unitPriceEstimate || 0);
+      const normUnit = (v) => {
+        const s = String(v || '').trim().toLowerCase();
+        return s === 'buah' || s === 'biji' || s === 'pc' ? 'pcs' : s;
+      };
+      const isDifferentUnit =
+        Boolean(item.purchaseUnit) &&
+        Boolean(item.sellUnit) &&
+        normUnit(item.purchaseUnit) !== normUnit(item.sellUnit);
+      const conversionUnknown =
+        Boolean(item.conversionUnknown) ||
+        (isDifferentUnit && Number(item.unitsPerPurchase || 1) <= 1);
+      const initialConv = conversionUnknown ? 0 : item.unitsPerPurchase || 1;
       return {
         productId: item.productId,
         productName: item.productName,
         purchaseUnit: item.purchaseUnit,
         sellUnit: item.sellUnit,
-        unitsPerPurchase: item.unitsPerPurchase || 1,
+        unitsPerPurchase: initialConv,
+        unitsPerPurchaseInput: conversionUnknown ? '' : String(initialConv),
+        conversionUnknown,
         qtyOrdered: Number(item.qtyOrdered || 0),
         qtyAlreadyReceived: Number(item.qtyReceived || 0),
         remainingOrdered: remaining,
@@ -442,6 +456,22 @@ export function RestockPage() {
     setReceiveTotalInput(String(calcTotal));
     setPartialAction('close');
     setReceiveError('');
+  };
+
+  const updateReceiveItemConversion = (productId, rawValue) => {
+    setReceiveError('');
+    const cleanNum = Math.max(0, Math.floor(Number(rawValue) || 0));
+    setReceiveItems((prev) =>
+      prev.map((it) =>
+        it.productId === productId
+          ? {
+              ...it,
+              unitsPerPurchaseInput: rawValue,
+              unitsPerPurchase: cleanNum,
+            }
+          : it,
+      ),
+    );
   };
 
   const updateReceiveItemQty = (productId, delta) => {
@@ -487,7 +517,12 @@ export function RestockPage() {
   const totalSellUnitsAdded = React.useMemo(
     () =>
       receiveItems.reduce(
-        (sum, it) => sum + Number(it.qtyReceivedNow || 0) * Number(it.unitsPerPurchase || 1),
+        (sum, it) =>
+          sum +
+          Number(it.qtyReceivedNow || 0) *
+            (it.conversionUnknown
+              ? Number(it.unitsPerPurchase || 0)
+              : Number(it.unitsPerPurchase || 1)),
         0,
       ),
     [receiveItems],
@@ -504,11 +539,25 @@ export function RestockPage() {
       return;
     }
 
+    const missingConvItem = receiveItems.find(
+      (it) =>
+        Number(it.qtyReceivedNow || 0) > 0 &&
+        it.conversionUnknown &&
+        Number(it.unitsPerPurchase || 0) < 2,
+    );
+    if (missingConvItem) {
+      setReceiveError(
+        `Masukkan isi per ${missingConvItem.purchaseUnit} untuk ${missingConvItem.productName} (minimal 2 ${missingConvItem.sellUnit}) agar penambahan stok akurat.`,
+      );
+      return;
+    }
+
     setIsReceiving(true);
     try {
       const payloadItems = receiveItems.map((it) => ({
         productId: it.productId,
         qtyReceivedNow: it.qtyReceivedNow,
+        unitsPerPack: it.unitsPerPurchase,
         unitsPerPurchase: it.unitsPerPurchase,
         pricePerPurchaseUnit: it.pricePerPurchaseUnit,
         newCostPerSellUnit:
@@ -1176,7 +1225,11 @@ export function RestockPage() {
 
                 <div className="space-y-3">
                   {receiveItems.map((item) => {
-                    const addedUnits = item.qtyReceivedNow * item.unitsPerPurchase;
+                    const needsConvInput =
+                      item.conversionUnknown && Number(item.unitsPerPurchase || 0) < 2;
+                    const addedUnits = needsConvInput
+                      ? 0
+                      : item.qtyReceivedNow * Number(item.unitsPerPurchase || 1);
                     return (
                       <div
                         key={item.productId}
@@ -1192,10 +1245,41 @@ export function RestockPage() {
                               {item.qtyAlreadyReceived} {item.purchaseUnit}
                             </p>
                           </div>
-                          <Badge variant="safe" className="tabular-nums">
-                            +{formatNumber(addedUnits)} {item.sellUnit}
-                          </Badge>
+                          {needsConvInput ? (
+                            <Badge variant="warning">
+                              Isi per {item.purchaseUnit}?
+                            </Badge>
+                          ) : (
+                            <Badge variant="safe" className="tabular-nums">
+                              +{formatNumber(addedUnits)} {item.sellUnit}
+                            </Badge>
+                          )}
                         </div>
+
+                        {item.conversionUnknown ? (
+                          <div className="space-y-1 rounded-sm border border-border bg-muted/60 p-2.5">
+                            <Label htmlFor={`conv-${item.productId}`}>
+                              Isi per {item.purchaseUnit} (berapa {item.sellUnit}?) *
+                            </Label>
+                            <Input
+                              id={`conv-${item.productId}`}
+                              type="number"
+                              min="2"
+                              step="1"
+                              inputMode="numeric"
+                              placeholder={`Contoh: 12 atau 24 ${item.sellUnit}`}
+                              value={item.unitsPerPurchaseInput}
+                              onChange={(e) =>
+                                updateReceiveItemConversion(item.productId, e.target.value)
+                              }
+                              className="bg-card tabular-nums"
+                            />
+                            <p className="text-caption text-muted-foreground">
+                              Konversi kemasan belum diatur di produk. Cukup isi sekali di sini,
+                              otomatis tersimpan ke master produk.
+                            </p>
+                          </div>
+                        ) : null}
 
                         <div className="flex items-center justify-between gap-3">
                           <span className="text-caption font-medium text-muted-foreground">
@@ -1310,9 +1394,20 @@ export function RestockPage() {
               <SheetFooter className="flex flex-col gap-3">
                 <div className="flex w-full items-center justify-between text-body-sm">
                   <span className="text-muted-foreground">Total Penambahan Stok</span>
-                  <span className="font-bold text-foreground tabular-nums">
-                    +{formatNumber(totalSellUnitsAdded)} satuan jual
-                  </span>
+                  {receiveItems.some(
+                    (it) =>
+                      Number(it.qtyReceivedNow || 0) > 0 &&
+                      it.conversionUnknown &&
+                      Number(it.unitsPerPurchase || 0) < 2,
+                  ) ? (
+                    <span className="font-semibold text-status-warning-fg">
+                      Lengkapi isi per kemasan dulu
+                    </span>
+                  ) : (
+                    <span className="font-bold text-foreground tabular-nums">
+                      +{formatNumber(totalSellUnitsAdded)} satuan jual
+                    </span>
+                  )}
                 </div>
                 <div className="flex w-full gap-2">
                   <Button
@@ -1327,7 +1422,13 @@ export function RestockPage() {
                   <Button
                     type="submit"
                     variant="default"
-                    disabled={isReceiving || totalSellUnitsAdded <= 0}
+                    disabled={
+                      isReceiving ||
+                      receiveItems.reduce(
+                        (sum, it) => sum + Number(it.qtyReceivedNow || 0),
+                        0,
+                      ) <= 0
+                    }
                     className="flex-1"
                   >
                     <Check className="h-4 w-4" aria-hidden="true" />

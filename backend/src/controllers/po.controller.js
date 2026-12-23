@@ -59,6 +59,7 @@ const receiveItemSchema = z
       .nullable()
       .optional(),
     unitsPerPack: z.coerce.number().int().min(1).nullable().optional(),
+    unitsPerPurchase: z.coerce.number().int().min(1).nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (
@@ -76,7 +77,10 @@ const receiveItemSchema = z
     productId: data.productId,
     receivedQtyPacks: data.receivedQtyPacks,
     qtyReceivedNow: data.qtyReceivedNow,
-    unitsPerPack: data.unitsPerPack ?? null,
+    unitsPerPack:
+      data.unitsPerPack !== undefined && data.unitsPerPack !== null
+        ? data.unitsPerPack
+        : data.unitsPerPurchase ?? null,
     actualUnitPrice:
       data.actualUnitPrice !== undefined
         ? data.actualUnitPrice

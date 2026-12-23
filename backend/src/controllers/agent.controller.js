@@ -75,7 +75,6 @@ const STRONG_APPROVAL_WORDS = new Set([
   'iyes',
   'baik',
   'baiklah',
-  'bungkus',
   'deal',
   'fix',
   'fiks',
@@ -89,6 +88,10 @@ const STRONG_APPROVAL_WORDS = new Set([
   'lakukan',
   'lanjutin',
 ]);
+
+// Kata kasual yang juga merupakan nama satuan barang di warung (mis. "bungkus").
+// HANYA sah sebagai persetujuan murni jika kalimat tanpa angka/nama produk dan TIDAK boleh memicu approve_and_chain.
+const PURE_ONLY_APPROVAL_WORDS = new Set(['bungkus']);
 
 // Kata perintah eksekusi langsung untuk kartu pending tanpa wajib didahului "ok"/"oke"
 const DIRECT_EXECUTION_WORDS = new Set([
@@ -630,6 +633,7 @@ function buildCollapsedSet(wordSet) {
 }
 
 const COLLAPSED_STRONG_APPROVAL_WORDS = buildCollapsedSet(STRONG_APPROVAL_WORDS);
+const COLLAPSED_PURE_ONLY_APPROVAL_WORDS = buildCollapsedSet(PURE_ONLY_APPROVAL_WORDS);
 const COLLAPSED_AMBIGUOUS_WORDS = buildCollapsedSet(AMBIGUOUS_CONTINUATION_WORDS);
 const COLLAPSED_SAVE_WORDS = buildCollapsedSet(SAVE_APPROVAL_WORDS);
 const COLLAPSED_SOFT_WORDS = buildCollapsedSet(SOFT_APPROVAL_WORDS);
@@ -662,6 +666,14 @@ function isStrongApprovalToken(tok) {
       STRONG_APPROVAL_WORDS,
       COLLAPSED_STRONG_APPROVAL_WORDS,
     )
+  );
+}
+
+function isPureOnlyApprovalToken(tok) {
+  return matchesSetWithElongation(
+    tok,
+    PURE_ONLY_APPROVAL_WORDS,
+    COLLAPSED_PURE_ONLY_APPROVAL_WORDS,
   );
 }
 
@@ -1074,10 +1086,12 @@ export function parseConfirmationIntent(rawMessage, pendingActions = []) {
     return { kind: 'none' };
   }
 
+  const hasAnyDigit = /\d/.test(normalized);
   const isRejectToken = (t) => isRejectSingleToken(t);
   const isBatchToken = (t) => BATCH_QUANTIFIER_WORDS.has(t);
   const isConfirmToken = (t) =>
     isStrongApprovalToken(t) ||
+    (!hasAnyDigit && isPureOnlyApprovalToken(t)) ||
     isAmbiguousContinuationToken(t) ||
     isSaveApprovalToken(t) ||
     isSoftApprovalToken(t);
@@ -1699,11 +1713,24 @@ export async function postChat(req, res, next) {
             ? `${baseExecutionReply}${failedSuffix}${highRiskSuffix} ${chainReply}`.trim()
             : `${baseExecutionReply}${failedSuffix}${highRiskSuffix}`.trim();
 
+          const mergedExecutedActions = [
+            ...executedResults,
+            ...(Array.isArray(chainResult.executedActions)
+              ? chainResult.executedActions
+              : []),
+          ];
+          const mergedCancelledActions = Array.isArray(chainResult.cancelledActions)
+            ? chainResult.cancelledActions
+            : [];
+
           return res.json(withSpokenText({
             ...chainResult,
             reply: combinedReply,
-            executedAction: executed,
-            executedActions: executedResults,
+            executedAction: executed || chainResult.executedAction || null,
+            executedActions: mergedExecutedActions,
+            cancelledAction:
+              chainResult.cancelledAction || mergedCancelledActions[0] || null,
+            cancelledActions: mergedCancelledActions,
             pendingAction: resolvedPendingAction,
             pendingApprovals: remaining,
             executedTools: [
@@ -1712,7 +1739,8 @@ export async function postChat(req, res, next) {
                 ...chainTools,
               ]),
             ],
-            shouldRefreshData: executedResults.length > 0,
+            shouldRefreshData:
+              executedResults.length > 0 || Boolean(chainResult.shouldRefreshData),
             requiresPin:
               Boolean(resolvedPendingAction?.requiresPin) ||
               remaining.some((c) => c.riskLevel === 'high'),
@@ -1754,14 +1782,24 @@ export async function postChat(req, res, next) {
 
     let dbPending = await listPendingActions(req.store.id);
     let finalReply = result.reply;
-    let finalPendingAction = result.pendingAction || null;
+    let finalPendingAction = result.pendingAction || dbPending[0] || null;
     const finalTools = [...(result.executedTools || [])];
+    const resolvedExecutedActions = Array.isArray(result.executedActions)
+      ? result.executedActions
+      : [];
+    const resolvedCancelledActions = Array.isArray(result.cancelledActions)
+      ? result.cancelledActions
+      : [];
+    const shouldRefreshData =
+      Boolean(result.shouldRefreshData) ||
+      resolvedExecutedActions.length > 0 ||
+      resolvedCancelledActions.length > 0;
 
     // Safeguard anti-halusinasi di turn biasa: jangan biarkan respons mengklaim kartu/PIN siap tanpa pendingAction di DB
     if (
       !finalPendingAction &&
       dbPending.length === 0 &&
-      !result.shouldRefreshData &&
+      !shouldRefreshData &&
       claimsCardOrPinReady(finalReply)
     ) {
       if (isSendDraftPoFollowUp(parsed.message)) {
@@ -1788,9 +1826,14 @@ export async function postChat(req, res, next) {
     return res.json(withSpokenText({
       ...result,
       reply: finalReply,
+      executedAction: result.executedAction || resolvedExecutedActions[0] || null,
+      executedActions: resolvedExecutedActions,
+      cancelledAction: result.cancelledAction || resolvedCancelledActions[0] || null,
+      cancelledActions: resolvedCancelledActions,
       pendingAction: finalPendingAction,
       pendingApprovals: dbPending,
       executedTools: [...new Set(finalTools)],
+      shouldRefreshData,
       requiresPin:
         Boolean(finalPendingAction?.requiresPin) ||
         dbPending.some((c) => c.riskLevel === 'high'),

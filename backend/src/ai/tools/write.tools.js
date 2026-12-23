@@ -751,6 +751,7 @@ export function createWriteTools({
   executedTools,
   collectedPendingCards,
   resolvedPendingEvents = null,
+  includeResolvePending = true,
 }) {
   const storeId = store.id;
 
@@ -797,166 +798,211 @@ export function createWriteTools({
 
   return {
     // ── RESOLUSI KARTU PENDING (FALLBACK KONFIRMASI / BATAL CERDAS) ────
-    resolvePendingAction: tool({
-      description:
-        'Eksekusi (approve) atau batalkan (reject) kartu HITL yang sedang pending ketika user memberikan persetujuan/konfirmasi natural (termasuk variasi bahasa/typo seperti "okei", "gas", "bungkus", "simpan yg X aja") atau minta membatalkan sebagian/semua kartu. GUARDRAIL MUTLAK: kartu risiko high TIDAK PERNAH bisa di-approve lewat tool ini (wajib PIN 6 digit di layar).',
-      inputSchema: z.object({
-        decision: z.enum(['approve', 'reject']),
-        scope: z
-          .enum(['latest_batch', 'all', 'specific'])
-          .nullish()
-          .describe(
-            'latest_batch = kartu dari giliran terakhir (default), all = semua kartu pending, specific = kartu tertentu sesuai targetName.',
-          ),
-        targetName: optStr().describe(
-          'Nama produk, supplier, pelanggan, atau judul kartu jika scope="specific".',
-        ),
-      }),
-      execute: async ({ decision, scope, targetName }) => {
-        executedTools.push('resolvePendingAction');
-        const pendingRows = await listPendingActionRows(storeId);
-        if (pendingRows.length === 0) {
-          return {
-            status: 'validation_error',
-            message: 'Saat ini tidak ada kartu konfirmasi yang sedang menunggu.',
-          };
-        }
-
-        const effectiveScope = scope || (targetName ? 'specific' : 'latest_batch');
-        let targetRows = [];
-
-        if (effectiveScope === 'all') {
-          targetRows = [...pendingRows];
-        } else if (effectiveScope === 'specific' && String(targetName || '').trim()) {
-          const needle = String(targetName).trim().toLowerCase();
-          targetRows = pendingRows.filter((row) => {
-            const p =
-              row.actionPayload && typeof row.actionPayload === 'object'
-                ? row.actionPayload
-                : {};
-            const haystack = [
-              row.actionSummary,
-              p.cardTitle,
-              p.name,
-              p.productName,
-              p.supplierName,
-              p.customerName,
-              p.productData?.name,
-            ]
-              .filter(Boolean)
-              .join(' ')
-              .toLowerCase();
-            return haystack.includes(needle);
-          });
-          if (targetRows.length === 0) {
-            return {
-              status: 'validation_error',
-              message: `Kartu pending untuk "${targetName}" tidak ditemukan di antrean saat ini.`,
-            };
-          }
-        } else {
-          const latest = pendingRows[0];
-          const latestTs = latest.createdAt
-            ? new Date(latest.createdAt).getTime()
-            : Date.now();
-          const latestPrompt = String(latest.rawPrompt || '').trim().toLowerCase();
-          targetRows = pendingRows.filter((row) => {
-            if (row.id === latest.id) return true;
-            const rowTs = row.createdAt ? new Date(row.createdAt).getTime() : 0;
-            const diffMs = Math.abs(latestTs - rowTs);
-            const rowPrompt = String(row.rawPrompt || '').trim().toLowerCase();
-            if (
-              latestPrompt &&
-              rowPrompt &&
-              rowPrompt === latestPrompt &&
-              diffMs <= 60_000
-            ) {
-              return true;
-            }
-            return diffMs <= 15_000;
-          });
-        }
-
-        if (decision === 'reject') {
-          const cancelled = [];
-          for (const row of [...targetRows].reverse()) {
-            try {
-              const rej = await rejectPendingAction(storeId, row);
-              cancelled.push(rej);
-              if (resolvedPendingEvents?.cancelled) {
-                resolvedPendingEvents.cancelled.push(rej);
+    ...(includeResolvePending
+      ? {
+          resolvePendingAction: tool({
+            description:
+              'HANYA panggil tool ini jika user secara JELAS menyatakan setuju/konfirmasi untuk menyimpan kartu pending yang sudah ada ATAU secara JELAS meminta membatalkan kartu pending. DILARANG memanggil saat user bertanya, meminta perubahan/revisi data, ragu-ragu, atau memberi perintah baru tanpa persetujuan eksplisit. GUARDRAIL MUTLAK: kartu risiko high TIDAK PERNAH bisa di-approve lewat tool ini (wajib PIN 6 digit di layar).',
+            inputSchema: z.object({
+              decision: z.enum(['approve', 'reject']),
+              scope: z
+                .enum(['latest_batch', 'all', 'specific'])
+                .nullish()
+                .describe(
+                  'latest_batch = kartu dari giliran terakhir (default), all = semua kartu pending, specific = kartu tertentu sesuai targetName.',
+                ),
+              targetName: optStr().describe(
+                'Nama produk, supplier, pelanggan, atau judul kartu jika scope="specific".',
+              ),
+            }),
+            execute: async ({ decision, scope, targetName }) => {
+              executedTools.push('resolvePendingAction');
+              const promptStr = String(rawPrompt || '').trim();
+              const isQuestionPrompt =
+                promptStr.includes('?') ||
+                /^(?:apa|apakah|berapa|gimana|bagaimana|kenapa|mengapa|siapa|kapan|mana)\b/i.test(
+                  promptStr,
+                );
+              if (isQuestionPrompt) {
+                return {
+                  status: 'validation_error',
+                  message:
+                    'Pesan user adalah pertanyaan, bukan persetujuan atau pembatalan. Jawab pertanyaan user tanpa mengeksekusi atau membatalkan kartu pending.',
+                };
               }
-            } catch (err) {
-              console.error('resolvePendingAction reject error:', err?.message || err);
-            }
-          }
-          return {
-            status: 'resolved',
-            decision: 'reject',
-            count: cancelled.length,
-            message:
-              cancelled.length === 1
-                ? cancelled[0].reply
-                : `${cancelled.length} kartu konfirmasi berhasil dibatalkan.`,
-          };
+
+              if (
+                decision === 'approve' &&
+                scope !== 'specific' &&
+                /\b(?:ganti|ubah|revisi|edit|koreksi|salah|keliru|belum|kurang)\b/i.test(
+                  promptStr,
+                )
+              ) {
+                return {
+                  status: 'validation_error',
+                  message:
+                    'User tampak ingin merevisi atau mengoreksi data kartu, bukan menyetujui langsung. Panggil write tool terkait untuk memperbarui kartu atau tanyakan detail perubahannya.',
+                };
+              }
+
+              const pendingRows = await listPendingActionRows(storeId);
+              if (pendingRows.length === 0) {
+                return {
+                  status: 'validation_error',
+                  message: 'Saat ini tidak ada kartu konfirmasi yang sedang menunggu.',
+                };
+              }
+
+              const effectiveScope =
+                scope || (targetName ? 'specific' : 'latest_batch');
+              let targetRows = [];
+
+              if (effectiveScope === 'all') {
+                targetRows = [...pendingRows];
+              } else if (
+                effectiveScope === 'specific' &&
+                String(targetName || '').trim()
+              ) {
+                const needle = String(targetName).trim().toLowerCase();
+                targetRows = pendingRows.filter((row) => {
+                  const p =
+                    row.actionPayload && typeof row.actionPayload === 'object'
+                      ? row.actionPayload
+                      : {};
+                  const haystack = [
+                    row.actionSummary,
+                    p.cardTitle,
+                    p.name,
+                    p.productName,
+                    p.supplierName,
+                    p.customerName,
+                    p.productData?.name,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+                  return haystack.includes(needle);
+                });
+                if (targetRows.length === 0) {
+                  return {
+                    status: 'validation_error',
+                    message: `Kartu pending untuk "${targetName}" tidak ditemukan di antrean saat ini.`,
+                  };
+                }
+              } else {
+                const latest = pendingRows[0];
+                const latestTs = latest.createdAt
+                  ? new Date(latest.createdAt).getTime()
+                  : Date.now();
+                const latestPrompt = String(latest.rawPrompt || '')
+                  .trim()
+                  .toLowerCase();
+                targetRows = pendingRows.filter((row) => {
+                  if (row.id === latest.id) return true;
+                  const rowTs = row.createdAt
+                    ? new Date(row.createdAt).getTime()
+                    : 0;
+                  const diffMs = Math.abs(latestTs - rowTs);
+                  const rowPrompt = String(row.rawPrompt || '')
+                    .trim()
+                    .toLowerCase();
+                  if (
+                    latestPrompt &&
+                    rowPrompt &&
+                    rowPrompt === latestPrompt &&
+                    diffMs <= 60_000
+                  ) {
+                    return true;
+                  }
+                  return diffMs <= 15_000;
+                });
+              }
+
+              if (decision === 'reject') {
+                const cancelled = [];
+                for (const row of [...targetRows].reverse()) {
+                  try {
+                    const rej = await rejectPendingAction(storeId, row);
+                    cancelled.push(rej);
+                    if (resolvedPendingEvents?.cancelled) {
+                      resolvedPendingEvents.cancelled.push(rej);
+                    }
+                  } catch (err) {
+                    console.error(
+                      'resolvePendingAction reject error:',
+                      err?.message || err,
+                    );
+                  }
+                }
+                return {
+                  status: 'resolved',
+                  decision: 'reject',
+                  count: cancelled.length,
+                  message:
+                    cancelled.length === 1
+                      ? cancelled[0].reply
+                      : `${cancelled.length} kartu konfirmasi berhasil dibatalkan.`,
+                };
+              }
+
+              // decision === 'approve': GUARDRAIL KETAT, lewati semua high-risk
+              const executableRows = targetRows
+                .filter((r) => r.riskLevel === 'low' || r.riskLevel === 'medium')
+                .reverse();
+              const skippedHighRows = targetRows
+                .filter((r) => r.riskLevel === 'high')
+                .reverse();
+
+              if (executableRows.length === 0) {
+                return {
+                  status: 'validation_error',
+                  requiresPin: true,
+                  message:
+                    'Kartu konfirmasi tersebut berisiko tinggi sehingga tidak bisa disetujui lewat suara atau chat. Minta user memeriksa kartu di layar dan memasukkan PIN 6 digit.',
+                };
+              }
+
+              const approvalMethod =
+                inputSource === 'voice' ? 'voice_ok' : 'direct_click';
+              const executed = [];
+              const errors = [];
+
+              for (const row of executableRows) {
+                try {
+                  const resExec = await executePendingAction(storeId, row, {
+                    approvalMethod,
+                  });
+                  executed.push(resExec);
+                  if (resolvedPendingEvents?.executed) {
+                    resolvedPendingEvents.executed.push(resExec);
+                  }
+                } catch (err) {
+                  errors.push(err?.message || 'Gagal mengeksekusi tindakan.');
+                }
+              }
+
+              const resultsSummary = executed
+                .map((e) => e.executionResult)
+                .filter(Boolean)
+                .join(' ');
+              const highNote =
+                skippedHighRows.length > 0
+                  ? ` Ada ${skippedHighRows.length} aksi berisiko tinggi yang dilewati karena wajib verifikasi PIN 6 digit di layar.`
+                  : '';
+              const errNote =
+                errors.length > 0 ? ` Gagal: ${errors.join(' ')}` : '';
+
+              return {
+                status: 'resolved',
+                decision: 'approve',
+                count: executed.length,
+                skippedHighCount: skippedHighRows.length,
+                message: `${resultsSummary}${errNote}${highNote}`.trim(),
+              };
+            },
+          }),
         }
-
-        // decision === 'approve': GUARDRAIL KETAT, lewati semua high-risk
-        const executableRows = targetRows
-          .filter((r) => r.riskLevel === 'low' || r.riskLevel === 'medium')
-          .reverse();
-        const skippedHighRows = targetRows
-          .filter((r) => r.riskLevel === 'high')
-          .reverse();
-
-        if (executableRows.length === 0) {
-          return {
-            status: 'validation_error',
-            requiresPin: true,
-            message:
-              'Kartu konfirmasi tersebut berisiko tinggi sehingga tidak bisa disetujui lewat suara atau chat. Minta user memeriksa kartu di layar dan memasukkan PIN 6 digit.',
-          };
-        }
-
-        const approvalMethod =
-          inputSource === 'voice' ? 'voice_ok' : 'direct_click';
-        const executed = [];
-        const errors = [];
-
-        for (const row of executableRows) {
-          try {
-            const resExec = await executePendingAction(storeId, row, {
-              approvalMethod,
-            });
-            executed.push(resExec);
-            if (resolvedPendingEvents?.executed) {
-              resolvedPendingEvents.executed.push(resExec);
-            }
-          } catch (err) {
-            errors.push(err?.message || 'Gagal mengeksekusi tindakan.');
-          }
-        }
-
-        const resultsSummary = executed
-          .map((e) => e.executionResult)
-          .filter(Boolean)
-          .join(' ');
-        const highNote =
-          skippedHighRows.length > 0
-            ? ` Ada ${skippedHighRows.length} aksi berisiko tinggi yang dilewati karena wajib verifikasi PIN 6 digit di layar.`
-            : '';
-        const errNote =
-          errors.length > 0 ? ` Gagal: ${errors.join(' ')}` : '';
-
-        return {
-          status: 'resolved',
-          decision: 'approve',
-          count: executed.length,
-          skippedHighCount: skippedHighRows.length,
-          message: `${resultsSummary}${errNote}${highNote}`.trim(),
-        };
-      },
-    }),
+      : {}),
 
     // ── RISIKO RENDAH ──────────────────────────────────────────────────
     recordSale: tool({

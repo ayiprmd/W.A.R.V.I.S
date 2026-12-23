@@ -275,6 +275,7 @@ export function normalizeTextForIndonesianTTS(rawText) {
     .replace(/\bbtl\b/gi, 'botol')
     .replace(/\bbks\b/gi, 'bungkus')
     .replace(/\brtg\b/gi, 'renceng')
+    .replace(/\bref\.?(?=\s|$|[,.;:!?])/gi, 'referensi')
     .replace(/\bWA\b/gi, 'WhatsApp')
     .replace(/\bPO\b/gi, 'pesanan')
     .replace(/\bOK\b/g, 'oke')
