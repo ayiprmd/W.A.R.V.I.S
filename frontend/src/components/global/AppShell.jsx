@@ -700,6 +700,16 @@ export function AppShell({ children }) {
     }
   }, [clearMoreCloseTimer, closeMoreMenu, isMoreMenuOpen, location.pathname]);
 
+  React.useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.surface = 'dashboard';
+    return () => {
+      if (root.dataset.surface === 'dashboard') {
+        delete root.dataset.surface;
+      }
+    };
+  }, []);
+
   React.useEffect(() => () => clearMoreCloseTimer(), [clearMoreCloseTimer]);
 
   React.useEffect(() => {
