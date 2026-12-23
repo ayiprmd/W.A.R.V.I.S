@@ -57,6 +57,22 @@ function normalizePhone(raw) {
   return digits;
 }
 
+function deriveDisplayNameFromEmail(email) {
+  const localPart = String(email || '').split('@')[0] || '';
+  const withoutPlusTag = localPart.split('+')[0] || localPart;
+  const cleaned = withoutPlusTag
+    .replace(/[._-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length < 2) return 'Pemilik Warung';
+  return cleaned
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+    .slice(0, 80);
+}
+
 function parseIdentifier(rawValue) {
   const trimmed = String(rawValue || '').trim();
   if (!trimmed) return { type: null, value: '' };
@@ -146,22 +162,51 @@ async function findPrimaryStore(ownerId) {
 // ── Zod Schemas ─────────────────────────────────────────────────────────
 const registerSchema = z
   .object({
-    ownerName: z.string().trim().min(2, 'Nama pemilik minimal 2 karakter.').optional(),
-    name: z.string().trim().min(2, 'Nama pemilik minimal 2 karakter.').optional(),
-    storeName: z.string().trim().min(2, 'Nama warung minimal 2 karakter.'),
-    email: z.string().trim().optional(),
-    phone: z.string().trim().optional(),
-    identifier: z.string().trim().optional(),
-    password: z.string().min(8, 'Kata sandi minimal 8 karakter.'),
-    pin: z.string().regex(PIN_REGEX, 'PIN keamanan harus terdiri dari tepat 6 digit angka.'),
+    ownerName: z
+      .string()
+      .trim()
+      .min(2, 'Nama pemilik minimal 2 karakter.')
+      .max(100, 'Nama pemilik maksimal 100 karakter.')
+      .optional(),
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Nama pemilik minimal 2 karakter.')
+      .max(100, 'Nama pemilik maksimal 100 karakter.')
+      .optional(),
+    storeName: z
+      .string()
+      .trim()
+      .min(2, 'Nama warung minimal 2 karakter.')
+      .max(100, 'Nama warung maksimal 100 karakter.')
+      .optional(),
+    email: z.string().trim().max(254, 'Email maksimal 254 karakter.').optional(),
+    phone: z.string().trim().max(30, 'Nomor HP maksimal 30 karakter.').optional(),
+    identifier: z.string().trim().max(254, 'Email atau nomor HP maksimal 254 karakter.').optional(),
+    password: z
+      .string()
+      .min(8, 'Kata sandi minimal 8 karakter.')
+      .max(72, 'Kata sandi maksimal 72 karakter.'),
+    pin: z
+      .string()
+      .regex(PIN_REGEX, 'PIN keamanan harus terdiri dari tepat 6 digit angka.')
+      .optional(),
+    website_url: z.string().optional(),
   })
   .superRefine((data, ctx) => {
-    const resolvedOwner = data.ownerName || data.name;
-    if (!resolvedOwner) {
+    const hasStoreName = Boolean(data.storeName);
+    const hasPin = Boolean(data.pin);
+    if (hasStoreName && !hasPin) {
       ctx.addIssue({
         code: 'custom',
-        path: ['ownerName'],
-        message: 'Nama pemilik wajib diisi.',
+        path: ['pin'],
+        message: 'PIN keamanan harus terdiri dari tepat 6 digit angka.',
+      });
+    } else if (!hasStoreName && hasPin) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['storeName'],
+        message: 'Nama warung minimal 2 karakter.',
       });
     }
 
@@ -205,10 +250,14 @@ const registerSchema = z
 
 const loginSchema = z
   .object({
-    email: z.string().trim().optional(),
-    phone: z.string().trim().optional(),
-    identifier: z.string().trim().optional(),
-    password: z.string().min(1, 'Kata sandi wajib diisi.'),
+    email: z.string().trim().max(254, 'Email maksimal 254 karakter.').optional(),
+    phone: z.string().trim().max(30, 'Nomor HP maksimal 30 karakter.').optional(),
+    identifier: z.string().trim().max(254, 'Email atau nomor HP maksimal 254 karakter.').optional(),
+    password: z
+      .string()
+      .min(1, 'Kata sandi wajib diisi.')
+      .max(128, 'Kata sandi terlalu panjang.'),
+    website_url: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     const rawId = data.identifier || data.email || data.phone;
@@ -246,7 +295,17 @@ const googleSchema = z
   });
 
 const completeOnboardingSchema = z.object({
-  storeName: z.string().trim().min(2, 'Nama warung minimal 2 karakter.'),
+  ownerName: z
+    .string()
+    .trim()
+    .min(2, 'Nama pemilik minimal 2 karakter.')
+    .max(100, 'Nama pemilik maksimal 100 karakter.')
+    .optional(),
+  storeName: z
+    .string()
+    .trim()
+    .min(2, 'Nama warung minimal 2 karakter.')
+    .max(100, 'Nama warung maksimal 100 karakter.'),
   pin: z.string().regex(PIN_REGEX, 'PIN keamanan harus terdiri dari tepat 6 digit angka.'),
 });
 
@@ -254,8 +313,6 @@ const completeOnboardingSchema = z.object({
 export async function register(req, res, next) {
   try {
     const parsed = registerSchema.parse(req.body ?? {});
-    const ownerName = (parsed.ownerName || parsed.name).trim();
-    const storeName = parsed.storeName.trim();
 
     let userEmail = null;
     let userPhone = null;
@@ -269,22 +326,39 @@ export async function register(req, res, next) {
       if (idResult.type === 'phone') userPhone = idResult.value;
     }
 
+    const ownerName =
+      (parsed.ownerName || parsed.name)?.trim() ||
+      (userEmail ? deriveDisplayNameFromEmail(userEmail) : 'Pemilik Warung');
+    const hasInitialStoreSetup = Boolean(parsed.storeName && parsed.pin);
+    const storeName = parsed.storeName?.trim() || '';
+
     const duplicateChecks = [];
     if (userEmail) duplicateChecks.push(eq(users.email, userEmail));
     if (userPhone) duplicateChecks.push(eq(users.phone, userPhone));
 
     if (duplicateChecks.length > 0) {
       const [existing] = await db
-        .select({ id: users.id, email: users.email, phone: users.phone })
+        .select({
+          id: users.id,
+          email: users.email,
+          phone: users.phone,
+          googleId: users.googleId,
+          passwordHash: users.passwordHash,
+        })
         .from(users)
         .where(duplicateChecks.length === 1 ? duplicateChecks[0] : or(...duplicateChecks))
         .limit(1);
 
       if (existing) {
-        const message =
-          userEmail && existing.email === userEmail
-            ? 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.'
-            : 'Nomor HP sudah terdaftar. Silakan masuk atau gunakan nomor lain.';
+        let message;
+        if (userEmail && existing.email === userEmail) {
+          message =
+            existing.googleId && !existing.passwordHash
+              ? 'Email ini sudah terdaftar lewat Google. Silakan masuk menggunakan tombol Google.'
+              : 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
+        } else {
+          message = 'Nomor HP sudah terdaftar. Silakan masuk atau gunakan nomor lain.';
+        }
         return res.status(409).json({
           success: false,
           code: 'ACCOUNT_EXISTS',
@@ -293,6 +367,31 @@ export async function register(req, res, next) {
       }
     }
 
+    if (!hasInitialStoreSetup) {
+      // Alur pendaftaran ringkas 2 langkah: buat akun user dulu, lalu lengkapi warung & PIN di /lengkapi-toko
+      const passwordHash = await bcrypt.hash(parsed.password, 10);
+      const [createdUser] = await db
+        .insert(users)
+        .values({
+          name: ownerName,
+          email: userEmail,
+          phone: userPhone,
+          passwordHash,
+          isOnboardingComplete: false,
+        })
+        .returning();
+
+      const token = signAuthToken(createdUser, null);
+      return res.status(201).json({
+        token,
+        user: serializeUser(createdUser, null),
+        store: null,
+        needsOnboarding: true,
+        needsStoreSetup: true,
+      });
+    }
+
+    // Alur pendaftaran lengkap 1 langkah (tetap didukung untuk kompatibilitas API)
     const [passwordHash, pinHash] = await Promise.all([
       bcrypt.hash(parsed.password, 10),
       bcrypt.hash(parsed.pin, 10),
@@ -583,6 +682,7 @@ export async function completeOnboarding(req, res, next) {
       const [updatedUser] = await tx
         .update(users)
         .set({
+          ...(parsed.ownerName ? { name: parsed.ownerName } : {}),
           isOnboardingComplete: true,
           updatedAt: new Date(),
         })

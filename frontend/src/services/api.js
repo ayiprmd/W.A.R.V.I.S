@@ -56,7 +56,7 @@ function normalizeApiError(error) {
     return networkErr;
   }
 
-  const { status, data } = error.response;
+  const { status, data, headers } = error.response;
   const serverMessage =
     (typeof data?.message === 'string' && data.message.trim()) ||
     (typeof data?.error === 'string' && data.error.trim()) ||
@@ -78,6 +78,13 @@ function normalizeApiError(error) {
   }
   if (data?.lockedUntil !== undefined) {
     normalized.lockedUntil = data.lockedUntil;
+  }
+  const retryHeader = Number(headers?.['retry-after'] ?? headers?.['Retry-After']);
+  const retryAfterSeconds = Number(
+    data?.retryAfterSeconds ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : 0),
+  );
+  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+    normalized.retryAfterSeconds = Math.ceil(retryAfterSeconds);
   }
   return normalized;
 }

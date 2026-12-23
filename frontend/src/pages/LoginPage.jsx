@@ -235,6 +235,24 @@ export function LoginPage({ initialMode, forceLight }) {
   const [regFieldErrors, setRegFieldErrors] = React.useState({});
   const [regSubmitError, setRegSubmitError] = React.useState('');
   const [isRegSubmitting, setIsRegSubmitting] = React.useState(false);
+  const [regCooldownSec, setRegCooldownSec] = React.useState(0);
+  const [loginCooldownSec, setLoginCooldownSec] = React.useState(0);
+
+  React.useEffect(() => {
+    if (regCooldownSec <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setRegCooldownSec((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [regCooldownSec]);
+
+  React.useEffect(() => {
+    if (loginCooldownSec <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setLoginCooldownSec((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [loginCooldownSec]);
 
   // Animasi Typewriter untuk judul dinamis Auth (desktop & mobile)
   const [isTypewriterPaused, setIsTypewriterPaused] = React.useState(false);
@@ -425,6 +443,10 @@ export function LoginPage({ initialMode, forceLight }) {
         navigate('/', { replace: true });
       }
     } catch (err) {
+      if (err?.status === 429) {
+        const waitSec = Math.min(Math.max(Number(err?.retryAfterSeconds) || 60, 1), 3600);
+        setLoginCooldownSec(waitSec);
+      }
       setSubmitError(err?.message || 'Email atau kata sandi tidak sesuai.');
     } finally {
       setIsSubmitting(false);
@@ -452,6 +474,8 @@ export function LoginPage({ initialMode, forceLight }) {
       nextErrors.password = 'Kata sandi wajib diisi.';
     } else if (regPassword.length < 8) {
       nextErrors.password = 'Kata sandi minimal 8 karakter.';
+    } else if (regPassword.length > 72) {
+      nextErrors.password = 'Kata sandi maksimal 72 karakter.';
     }
 
     if (!regConfirmPassword) {
@@ -490,18 +514,11 @@ export function LoginPage({ initialMode, forceLight }) {
         });
       }
     } catch (err) {
-      const rawMsg = String(err?.message || '');
-      const isLegacyRequiredFieldsError =
-        err?.status === 400 &&
-        /nama pemilik|nama warung|pin keamanan|ownername|storename/i.test(rawMsg);
-
-      if (isLegacyRequiredFieldsError) {
-        setRegSubmitError(
-          'Server pendaftaran saat ini masih mewajibkan nama pemilik, nama warung, dan PIN. Sesuaikan endpoint /api/auth/register di backend atau daftar lewat Google.',
-        );
-      } else {
-        setRegSubmitError(rawMsg || 'Gagal membuat akun. Silakan coba lagi.');
+      if (err?.status === 429) {
+        const waitSec = Math.min(Math.max(Number(err?.retryAfterSeconds) || 60, 1), 3600);
+        setRegCooldownSec(waitSec);
       }
+      setRegSubmitError(err?.message || 'Gagal membuat akun. Silakan coba lagi.');
     } finally {
       setIsRegSubmitting(false);
     }
@@ -711,10 +728,10 @@ export function LoginPage({ initialMode, forceLight }) {
         type="submit"
         variant="brand"
         loading={isSubmitting}
-        disabled={isEnteringDemo || isRegSubmitting}
+        disabled={isEnteringDemo || isRegSubmitting || loginCooldownSec > 0}
         className="auth-press-brand h-12 w-full rounded-full bg-[#F55814] text-body-sm font-bold text-white hover:bg-[#D9480A]"
       >
-        Masuk ke Toko
+        {loginCooldownSec > 0 ? `Coba lagi dalam ${loginCooldownSec}d` : 'Masuk ke Toko'}
       </Button>
     </form>
   );
@@ -851,10 +868,10 @@ export function LoginPage({ initialMode, forceLight }) {
         type="submit"
         variant="brand"
         loading={isRegSubmitting}
-        disabled={isEnteringDemo || isSubmitting}
+        disabled={isEnteringDemo || isSubmitting || regCooldownSec > 0}
         className="auth-press-brand mt-1 h-12 w-full rounded-full bg-[#F55814] text-body-sm font-bold text-white hover:bg-[#D9480A]"
       >
-        Buat Akun
+        {regCooldownSec > 0 ? `Coba lagi dalam ${regCooldownSec}d` : 'Buat Akun'}
       </Button>
     </form>
   );
