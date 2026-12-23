@@ -48,14 +48,32 @@ export async function generateNextPoCode(tx, storeId) {
   return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
 }
 
+function isSameUnitLabel(a, b) {
+  const norm = (val) => {
+    const clean = String(val || '').trim().toLowerCase();
+    if (clean === 'buah' || clean === 'biji' || clean === 'pc' || clean === 'piece') {
+      return 'pcs';
+    }
+    return clean;
+  };
+  const na = norm(a);
+  const nb = norm(b);
+  return Boolean(na && nb && na === nb);
+}
+
 function buildWaPoDraftMessage(storeName, supplierName, items, estimatedTotal) {
   const hasMissingPrice = items.some(
     (it) => it.refUnitPrice === null || it.refUnitPrice === undefined,
   );
-  const lines = items.map(
-    (it) =>
-      `- ${it.productName}: ${it.qtyPacks} ${it.packUnit} (${it.qtyBaseUnits} ${it.unit})`,
-  );
+  const lines = items.map((it) => {
+    const showConversion =
+      !it.conversionUnknown &&
+      Number(it.packConversion || 1) > 1 &&
+      !isSameUnitLabel(it.packUnit, it.unit);
+    return showConversion
+      ? `- ${it.productName}: ${it.qtyPacks} ${it.packUnit} (${it.qtyBaseUnits} ${it.unit})`
+      : `- ${it.productName}: ${it.qtyPacks} ${it.packUnit}`;
+  });
 
   const closing = hasMissingPrice
     ? 'Mohon info total harga terbaru dan jadwal kirim ya. Terima kasih.'
@@ -69,12 +87,20 @@ function mergePoItems(items = []) {
   for (const item of items) {
     const productId = assertValidUuid(item.productId, 'productId');
     const qtyPacks = Number(item.qtyPacks);
-    map.set(productId, (map.get(productId) || 0) + qtyPacks);
+    const requestedPackUnit = item.packUnit ? String(item.packUnit).trim() : null;
+    const requestedPackConversion =
+      item.packConversion != null && Number(item.packConversion) > 0
+        ? Math.floor(Number(item.packConversion))
+        : null;
+    const prev = map.get(productId);
+    map.set(productId, {
+      productId,
+      qtyPacks: (prev?.qtyPacks || 0) + qtyPacks,
+      packUnit: requestedPackUnit || prev?.packUnit || null,
+      packConversion: requestedPackConversion || prev?.packConversion || null,
+    });
   }
-  return [...map.entries()].map(([productId, qtyPacks]) => ({
-    productId,
-    qtyPacks,
-  }));
+  return [...map.values()];
 }
 
 async function getLatestRefPriceMap(tx, storeId, supplierId, productIds) {
@@ -101,17 +127,29 @@ async function getLatestRefPriceMap(tx, storeId, supplierId, productIds) {
   return map;
 }
 
-function computeRefPackPrice(historyEntry, product) {
+function computeRefPackPrice(
+  historyEntry,
+  product,
+  { packUnitOverride = null, packConversionOverride = null, conversionUnknown = false } = {},
+) {
   if (!historyEntry) return null;
   const price = Number(historyEntry.unitPrice || 0);
-  const packConversion = Math.max(1, Number(product.packConversion || 1));
-  const entryLabel = String(historyEntry.unitLabel || '').toLowerCase();
-  const packLabel = String(product.packUnit || product.unit || '').toLowerCase();
-  const baseLabel = String(product.unit || '').toLowerCase();
+  const effectivePackUnit = packUnitOverride || product.packUnit || product.unit;
+  const packConversion = Math.max(
+    1,
+    Number(packConversionOverride || product.packConversion || 1),
+  );
+  const entryLabel = String(historyEntry.unitLabel || '').trim().toLowerCase();
+  const packLabel = String(effectivePackUnit || '').trim().toLowerCase();
+  const baseLabel = String(product.unit || '').trim().toLowerCase();
 
   if (!packLabel || entryLabel === packLabel) return price;
-  if (entryLabel === baseLabel && packConversion > 1) return price * packConversion;
-  return price;
+  if (isSameUnitLabel(entryLabel, baseLabel)) {
+    if (isSameUnitLabel(packLabel, baseLabel)) return price;
+    if (!conversionUnknown && packConversion > 1) return price * packConversion;
+    return null;
+  }
+  return null;
 }
 
 async function hydratePurchaseOrders(txOrDb, poRows) {
@@ -194,10 +232,34 @@ async function preparePoItemsAndTotals(tx, storeId, supplierId, requestedItems) 
       );
     }
 
-    const packUnit = product.packUnit || product.unit;
-    const packConversion = Math.max(1, Number(product.packConversion || 1));
+    const requestedUnit = reqItem.packUnit ? String(reqItem.packUnit).trim() : null;
+    const packUnit = requestedUnit || product.packUnit || product.unit;
+    let packConversion = 1;
+    if (isSameUnitLabel(packUnit, product.unit)) {
+      packConversion = 1;
+    } else if (reqItem.packConversion && reqItem.packConversion > 1) {
+      packConversion = reqItem.packConversion;
+    } else if (
+      product.packUnit &&
+      isSameUnitLabel(packUnit, product.packUnit) &&
+      Number(product.packConversion || 1) > 1
+    ) {
+      packConversion = Math.max(1, Number(product.packConversion || 1));
+    } else {
+      packConversion = 1;
+    }
+    const conversionUnknown =
+      !isSameUnitLabel(packUnit, product.unit) && packConversion <= 1;
     const qtyBaseUnits = reqItem.qtyPacks * packConversion;
-    const refUnitPrice = computeRefPackPrice(refPriceMap.get(product.id), product);
+    const refUnitPrice = computeRefPackPrice(
+      refPriceMap.get(product.id),
+      product,
+      {
+        packUnitOverride: packUnit,
+        packConversionOverride: packConversion,
+        conversionUnknown,
+      },
+    );
 
     if (refUnitPrice !== null) {
       estimatedTotal += refUnitPrice * reqItem.qtyPacks;
@@ -212,6 +274,7 @@ async function preparePoItemsAndTotals(tx, storeId, supplierId, requestedItems) 
       qtyPacks: reqItem.qtyPacks,
       packUnit,
       packConversion,
+      conversionUnknown,
       qtyBaseUnits,
       refUnitPrice,
     });
@@ -750,12 +813,19 @@ export async function receivePurchaseOrder(
       }
 
       const deltaPacks = nextReceived - prevReceived;
+      const unitsPerPack =
+        reqItem.unitsPerPack !== undefined &&
+        reqItem.unitsPerPack !== null &&
+        Number(reqItem.unitsPerPack) > 0
+          ? Math.floor(Number(reqItem.unitsPerPack))
+          : null;
       return {
         productId,
         poItem,
         prevReceived,
         nextReceived,
         deltaPacks,
+        unitsPerPack,
         actualUnitPrice: reqItem.actualUnitPrice,
       };
     });
@@ -776,7 +846,33 @@ export async function receivePurchaseOrder(
         );
       }
 
-      const packConversion = Math.max(1, Number(product.packConversion || 1));
+      const poPackUnit = entry.poItem.packUnit || product.packUnit || product.unit;
+      const derivedPoConversion =
+        Number(entry.poItem.qtyPacks || 0) > 0 &&
+        Number(entry.poItem.qtyBaseUnits || 0) > 0
+          ? Math.max(
+              1,
+              Math.round(
+                Number(entry.poItem.qtyBaseUnits) / Number(entry.poItem.qtyPacks),
+              ),
+            )
+          : 1;
+      let packConversion = 1;
+      if (isSameUnitLabel(poPackUnit, product.unit)) {
+        packConversion = 1;
+      } else if (entry.unitsPerPack && entry.unitsPerPack > 1) {
+        packConversion = entry.unitsPerPack;
+      } else if (derivedPoConversion > 1) {
+        packConversion = derivedPoConversion;
+      } else if (
+        product.packUnit &&
+        isSameUnitLabel(poPackUnit, product.packUnit) &&
+        Number(product.packConversion || 1) > 1
+      ) {
+        packConversion = Math.max(1, Number(product.packConversion || 1));
+      } else {
+        packConversion = 1;
+      }
       let effectiveUnitPrice =
         entry.actualUnitPrice !== undefined &&
         entry.actualUnitPrice !== null &&
@@ -810,6 +906,15 @@ export async function receivePurchaseOrder(
 
       // 2. Tambah stok produk sejumlah deltaPacks * packConversion
       const productPatch = {};
+      if (
+        entry.unitsPerPack &&
+        entry.unitsPerPack > 1 &&
+        !isSameUnitLabel(poPackUnit, product.unit) &&
+        (!product.packUnit || Number(product.packConversion || 1) <= 1)
+      ) {
+        productPatch.packUnit = poPackUnit;
+        productPatch.packConversion = entry.unitsPerPack;
+      }
       if (entry.deltaPacks > 0) {
         const addedBaseUnits = entry.deltaPacks * packConversion;
         const nextStock = Number(product.stock || 0) + addedBaseUnits;

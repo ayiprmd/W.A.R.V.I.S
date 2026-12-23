@@ -1,6 +1,6 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../../db/index.js';
-import { agentAuditLogs } from '../../db/schema.js';
+import { agentAuditLogs, products } from '../../db/schema.js';
 import {
   recordKasbonPayment,
   sendKasbonReminder,
@@ -272,6 +272,19 @@ export async function executePendingAction(
       executionResult = `Transaksi ${trx.transactionCode} dibatalkan dan stok barang telah dikembalikan.`;
     } else if (toolName === 'manageSupplier') {
       const action = payload.action;
+      const linkProductIds = Array.isArray(payload.linkProductIds)
+        ? payload.linkProductIds.filter(Boolean)
+        : [];
+      const linkedProductNames = Array.isArray(payload.linkedProductNames)
+        ? payload.linkedProductNames.filter(Boolean)
+        : [];
+      const formatLinkedList = (names) => {
+        if (names.length === 0) return '';
+        if (names.length === 1) return names[0];
+        if (names.length === 2) return `${names[0]} dan ${names[1]}`;
+        return `${names.slice(0, -1).join(', ')}, dan ${names[names.length - 1]}`;
+      };
+
       if (action === 'create') {
         const created = await createSupplier(storeId, {
           name: payload.name,
@@ -279,6 +292,18 @@ export async function executePendingAction(
           specialtyCategories: payload.specialtyCategories || [],
           notes: payload.notes || null,
         });
+        if (linkProductIds.length > 0) {
+          await db
+            .update(products)
+            .set({ defaultSupplierId: created.id, updatedAt: new Date() })
+            .where(
+              and(
+                eq(products.storeId, storeId),
+                eq(products.isActive, true),
+                inArray(products.id, linkProductIds),
+              ),
+            );
+        }
         referenceCode = created.whatsappNumber;
         relatedEntityType = 'supplier';
         relatedEntityId = created.id;
@@ -286,14 +311,38 @@ export async function executePendingAction(
           supplierId: created.id,
           name: created.name,
           whatsappNumber: created.whatsappNumber,
+          linkedProductIds: linkProductIds,
         };
-        executionResult = `Supplier ${created.name} (${created.whatsappNumber}) berhasil ditambahkan.`;
+        executionResult =
+          linkedProductNames.length > 0
+            ? `Supplier ${created.name} (${created.whatsappNumber}) berhasil ditambahkan dan dihubungkan ke ${formatLinkedList(linkedProductNames)}.`
+            : `Supplier ${created.name} (${created.whatsappNumber}) berhasil ditambahkan.`;
       } else if (action === 'update') {
-        const updated = await updateSupplier(
-          storeId,
-          payload.supplierId,
-          payload.updates || {},
-        );
+        const hasSupplierFieldUpdates =
+          payload.updates && Object.keys(payload.updates).length > 0;
+        const updated = hasSupplierFieldUpdates
+          ? await updateSupplier(
+              storeId,
+              payload.supplierId,
+              payload.updates || {},
+            )
+          : {
+              id: payload.supplierId,
+              name: payload.supplierName,
+              whatsappNumber: payload.whatsappNumber,
+            };
+        if (linkProductIds.length > 0) {
+          await db
+            .update(products)
+            .set({ defaultSupplierId: updated.id, updatedAt: new Date() })
+            .where(
+              and(
+                eq(products.storeId, storeId),
+                eq(products.isActive, true),
+                inArray(products.id, linkProductIds),
+              ),
+            );
+        }
         referenceCode = updated.whatsappNumber;
         relatedEntityType = 'supplier';
         relatedEntityId = updated.id;
@@ -301,8 +350,15 @@ export async function executePendingAction(
           supplierId: updated.id,
           name: updated.name,
           whatsappNumber: updated.whatsappNumber,
+          linkedProductIds: linkProductIds,
         };
-        executionResult = `Data supplier ${updated.name} berhasil diperbarui (${updated.whatsappNumber}).`;
+        if (hasSupplierFieldUpdates && linkedProductNames.length > 0) {
+          executionResult = `Data supplier ${updated.name} berhasil diperbarui dan dihubungkan ke ${formatLinkedList(linkedProductNames)}.`;
+        } else if (linkedProductNames.length > 0) {
+          executionResult = `${formatLinkedList(linkedProductNames)} berhasil dihubungkan ke supplier ${updated.name}.`;
+        } else {
+          executionResult = `Data supplier ${updated.name} berhasil diperbarui (${updated.whatsappNumber}).`;
+        }
       } else if (action === 'delete') {
         const res = await softDeleteSupplier(storeId, payload.supplierId);
         referenceCode = payload.whatsappNumber || null;

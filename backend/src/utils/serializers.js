@@ -444,11 +444,30 @@ export function serializePurchaseOrderItem(item, product = null) {
   const qtyPacks = Number(item.qtyPacks ?? 0);
   const receivedQtyPacks = Number(item.receivedQtyPacks ?? 0);
   const qtyBaseUnits = Number(item.qtyBaseUnits ?? 0);
-  const packConversion = Math.max(
-    1,
-    Number(product?.packConversion ?? (qtyPacks > 0 ? Math.round(qtyBaseUnits / qtyPacks) : 1)),
-  );
   const unit = product?.unit || 'pcs';
+  const normUnit = (v) => {
+    const s = String(v || '').trim().toLowerCase();
+    return s === 'buah' || s === 'biji' || s === 'pc' ? 'pcs' : s;
+  };
+  const derivedConversion =
+    qtyPacks > 0 && qtyBaseUnits > 0
+      ? Math.max(1, Math.round(qtyBaseUnits / qtyPacks))
+      : 1;
+  const packMatchesProductPack =
+    Boolean(product?.packUnit) &&
+    normUnit(item.packUnit) === normUnit(product.packUnit);
+  const packConversion =
+    normUnit(item.packUnit) === normUnit(unit)
+      ? 1
+      : derivedConversion > 1
+        ? derivedConversion
+        : packMatchesProductPack
+          ? Math.max(1, Number(product?.packConversion ?? 1))
+          : 1;
+  const conversionUnknown =
+    Boolean(item.packUnit) &&
+    normUnit(item.packUnit) !== normUnit(unit) &&
+    packConversion <= 1;
   const refUnitPrice =
     item.refUnitPrice !== null && item.refUnitPrice !== undefined
       ? Number(item.refUnitPrice)
@@ -472,6 +491,7 @@ export function serializePurchaseOrderItem(item, product = null) {
     purchaseUnit: item.packUnit,
     packConversion,
     unitsPerPurchase: packConversion,
+    conversionUnknown,
     qtyBaseUnits,
     receivedQtyPacks,
     qtyReceived: receivedQtyPacks,

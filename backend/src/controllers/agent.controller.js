@@ -26,8 +26,17 @@ function withSpokenText(payload) {
 const STRONG_APPROVAL_WORDS = new Set([
   'ok',
   'oke',
+  'okei',
   'okey',
   'okay',
+  'okeh',
+  'okie',
+  'oki',
+  'okesip',
+  'oksip',
+  'okelah',
+  'oklah',
+  'okein',
   'siap',
   'setuju',
   'setujui',
@@ -36,13 +45,49 @@ const STRONG_APPROVAL_WORDS = new Set([
   'confirm',
   'approve',
   'boleh',
+  'bolehlah',
   'gas',
+  'gaskeun',
+  'gaskan',
+  'cus',
+  'cuss',
   'acc',
   'eksekusi',
   'dieksekusi',
   'yaudah',
+  'yodah',
+  'ywdh',
+  'yudh',
+  'yasudah',
   'beres',
   'mantap',
+  'mantul',
+  'yoi',
+  'yap',
+  'yaps',
+  'yup',
+  'yups',
+  'yep',
+  'yeps',
+  'hooh',
+  'iyap',
+  'iyaps',
+  'iyes',
+  'baik',
+  'baiklah',
+  'bungkus',
+  'deal',
+  'fix',
+  'fiks',
+  'sah',
+  'cucok',
+  'proses',
+  'diproses',
+  'jalankan',
+  'dijalankan',
+  'laksanakan',
+  'lakukan',
+  'lanjutin',
 ]);
 
 // Kata perintah eksekusi langsung untuk kartu pending tanpa wajib didahului "ok"/"oke"
@@ -98,7 +143,16 @@ const SAVE_APPROVAL_WORDS = new Set([
   'dicatet',
 ]);
 
-const SOFT_APPROVAL_WORDS = new Set(['ya', 'iya', 'yaa', 'iyaa', 'yes']);
+const SOFT_APPROVAL_WORDS = new Set([
+  'ya',
+  'iya',
+  'yaa',
+  'iyaa',
+  'yes',
+  'yo',
+  'heeh',
+  'heem',
+]);
 
 // Kata validasi natural saat user meninjau kartu pending ("sudah sesuai", "udah benar", "udah pas")
 const VALIDATION_WORDS = new Set([
@@ -160,6 +214,24 @@ const PENDING_REF_WORDS = new Set([
   'variannya',
   'item',
   'itemnya',
+  'pesanan',
+  'pesanannya',
+  'draf',
+  'draft',
+  'drafnya',
+  'draftnya',
+  'po',
+  'ponya',
+  'supplier',
+  'suppliernya',
+  'penjualan',
+  'penjualannya',
+  'transaksi',
+  'transaksinya',
+  'kasbon',
+  'kasbonnya',
+  'opname',
+  'opnamenya',
   'itu',
   'ini',
   'tadi',
@@ -198,8 +270,12 @@ const APPROVAL_FILLER_WORDS = new Set([
   'aja',
   'saja',
   'nih',
+  'tuh',
   'lah',
   'yah',
+  'kan',
+  'banget',
+  'sangat',
   'udah',
   'sudah',
   'dah',
@@ -213,9 +289,27 @@ const APPROVAL_FILLER_WORDS = new Set([
   'mohon',
   'silakan',
   'silahkan',
+  'notara',
+  'tara',
   'jarvis',
   'vis',
+  'bos',
+  'bosku',
+  'kak',
+  'bang',
+  'mas',
+  'mba',
+  'mbak',
+  'pak',
+  'bu',
+  'min',
+  'terima',
+  'kasih',
   'makasih',
+  'makasi',
+  'trims',
+  'thanks',
+  'tq',
 ]);
 
 // Konektor yang aman berada di dalam kalimat persetujuan/penolakan murni
@@ -233,28 +327,73 @@ const REJECT_PHRASES = new Set([
   'batal',
   'batalkan',
   'batalin',
+  'batal aja',
+  'batalkan aja',
+  'batalin aja',
   'jangan',
+  'jgn',
   'tidak',
+  'tdk',
   'enggak',
+  'engga',
   'nggak',
+  'ngga',
   'gak',
   'ga',
+  'gk',
+  'ndak',
   'tolak',
   'cancel',
+  'cansel',
+  'kancel',
+  'cancel aja',
   'stop',
+  'skip',
+  'skip aja',
+  'skip dulu',
+  'urung',
+  'urungkan',
   'gajadi',
+  'gakjadi',
+  'gausah',
+  'nope',
+  'no',
   'jangan jadi',
   'tidak jadi',
   'ga jadi',
   'gak jadi',
+  'gk jadi',
+  'ngga jadi',
   'nggak jadi',
   'enggak jadi',
+  'engga jadi',
+  'ndak jadi',
   'jangan dulu',
+  'nanti dulu',
   'tidak usah',
   'ga usah',
   'gak usah',
+  'gk usah',
+  'ngga usah',
   'nggak usah',
   'enggak usah',
+  'engga usah',
+  'ndak usah',
+  'ga perlu',
+  'gak perlu',
+  'gk perlu',
+  'tidak perlu',
+  'tidak setuju',
+  'ga setuju',
+  'gak setuju',
+  'gk setuju',
+  'nggak setuju',
+  'ngga setuju',
+  'gak oke',
+  'ga oke',
+  'gk oke',
+  'tidak oke',
+  'nggak oke',
 ]);
 
 const REJECT_SINGLE_TOKENS = new Set([
@@ -262,14 +401,33 @@ const REJECT_SINGLE_TOKENS = new Set([
   'batalkan',
   'batalin',
   'jangan',
+  'jgn',
+  'jngn',
   'tidak',
+  'tdk',
   'enggak',
+  'engga',
   'nggak',
+  'ngga',
+  'nga',
+  'ngak',
   'gak',
   'ga',
+  'gk',
+  'tak',
+  'ndak',
   'tolak',
   'cancel',
+  'cansel',
+  'kancel',
+  'skip',
+  'urung',
+  'urungkan',
   'gajadi',
+  'gakjadi',
+  'gausah',
+  'nope',
+  'no',
 ]);
 
 const REJECT_MODIFIER_WORDS = new Set([
@@ -287,6 +445,22 @@ const REJECT_MODIFIER_WORDS = new Set([
   'dieksekusi',
   'diproses',
   'dijalankan',
+  'setuju',
+  'oke',
+  'ok',
+]);
+
+const QUESTION_WORDS = new Set([
+  'apa',
+  'apakah',
+  'berapa',
+  'gimana',
+  'bagaimana',
+  'kenapa',
+  'mengapa',
+  'mana',
+  'siapa',
+  'kapan',
 ]);
 
 const CONTRAST_HESITATION_WORDS = new Set([
@@ -297,6 +471,10 @@ const CONTRAST_HESITATION_WORDS = new Set([
   'bukan',
   'bukannya',
   'melainkan',
+  'belum',
+  'kurang',
+  'salah',
+  'keliru',
 ]);
 
 // Guard ketat agar kalimat revisi, penolakan, atau perintah baru tidak diklasifikasikan sebagai approve langsung
@@ -439,10 +617,102 @@ const chatBodySchema = z.object({
 
 const PIN_REGEX = /^\d{6}$/;
 
+function collapseRepeatedChars(token) {
+  return String(token || '').replace(/(.)\1+/gu, '$1');
+}
+
+function buildCollapsedSet(wordSet) {
+  const out = new Set();
+  for (const w of wordSet) {
+    out.add(collapseRepeatedChars(w));
+  }
+  return out;
+}
+
+const COLLAPSED_STRONG_APPROVAL_WORDS = buildCollapsedSet(STRONG_APPROVAL_WORDS);
+const COLLAPSED_AMBIGUOUS_WORDS = buildCollapsedSet(AMBIGUOUS_CONTINUATION_WORDS);
+const COLLAPSED_SAVE_WORDS = buildCollapsedSet(SAVE_APPROVAL_WORDS);
+const COLLAPSED_SOFT_WORDS = buildCollapsedSet(SOFT_APPROVAL_WORDS);
+const COLLAPSED_VALIDATION_WORDS = buildCollapsedSet(VALIDATION_WORDS);
+const COLLAPSED_REJECT_TOKENS = buildCollapsedSet(REJECT_SINGLE_TOKENS);
+const COLLAPSED_FILLER_WORDS = buildCollapsedSet(APPROVAL_FILLER_WORDS);
+
+// Pattern aman khusus keluarga kata "OK" (ok, oke, okei, okey, okay, okeh, okie, oki, okesip, oksip, okelah, oklah, okee, okeii, okke, dst.)
+const OK_FAMILY_REGEX =
+  /^o+k+(?:e+i*|e+y*|a+y*|i+e*|e+h+|e*lah|e*sip|e*s|e*in|in)?$/;
+
+function isOkFamilyToken(tok) {
+  if (!tok || tok.length < 2 || tok.length > 12) return false;
+  return OK_FAMILY_REGEX.test(tok);
+}
+
+function matchesSetWithElongation(tok, exactSet, collapsedSet) {
+  if (!tok) return false;
+  if (exactSet.has(tok)) return true;
+  if (tok.length < 3) return false;
+  const collapsed = collapseRepeatedChars(tok);
+  return collapsed !== tok && collapsedSet.has(collapsed);
+}
+
+function isStrongApprovalToken(tok) {
+  return (
+    isOkFamilyToken(tok) ||
+    matchesSetWithElongation(
+      tok,
+      STRONG_APPROVAL_WORDS,
+      COLLAPSED_STRONG_APPROVAL_WORDS,
+    )
+  );
+}
+
+function isAmbiguousContinuationToken(tok) {
+  return matchesSetWithElongation(
+    tok,
+    AMBIGUOUS_CONTINUATION_WORDS,
+    COLLAPSED_AMBIGUOUS_WORDS,
+  );
+}
+
+function isSaveApprovalToken(tok) {
+  return matchesSetWithElongation(tok, SAVE_APPROVAL_WORDS, COLLAPSED_SAVE_WORDS);
+}
+
+function isSoftApprovalToken(tok) {
+  return matchesSetWithElongation(tok, SOFT_APPROVAL_WORDS, COLLAPSED_SOFT_WORDS);
+}
+
+function isValidationWordToken(tok) {
+  return matchesSetWithElongation(
+    tok,
+    VALIDATION_WORDS,
+    COLLAPSED_VALIDATION_WORDS,
+  );
+}
+
+function isRejectSingleToken(tok) {
+  return matchesSetWithElongation(
+    tok,
+    REJECT_SINGLE_TOKENS,
+    COLLAPSED_REJECT_TOKENS,
+  );
+}
+
+function isApprovalFillerToken(tok) {
+  return matchesSetWithElongation(
+    tok,
+    APPROVAL_FILLER_WORDS,
+    COLLAPSED_FILLER_WORDS,
+  );
+}
+
 function normalizeConfirmationPhrase(text) {
   return String(text || '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(
+      /\b(o+k+[a-z]{0,4}|i?ya+|sip+|siap+|gas+|batal|simpan|simpen)2\b/g,
+      '$1',
+    )
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -643,9 +913,9 @@ function matchDirectPendingApproval({
   let idx = 0;
   while (
     idx < rawTokens.length &&
-    (APPROVAL_FILLER_WORDS.has(rawTokens[idx]) ||
-      SOFT_APPROVAL_WORDS.has(rawTokens[idx]) ||
-      (STRONG_APPROVAL_WORDS.has(rawTokens[idx]) &&
+    (isApprovalFillerToken(rawTokens[idx]) ||
+      isSoftApprovalToken(rawTokens[idx]) ||
+      (isStrongApprovalToken(rawTokens[idx]) &&
         !DIRECT_EXECUTION_WORDS.has(rawTokens[idx])))
   ) {
     idx += 1;
@@ -684,14 +954,14 @@ function matchDirectPendingApproval({
 
   const isKnownConfirmationToken = (t) =>
     DIRECT_EXECUTION_WORDS.has(t) ||
-    STRONG_APPROVAL_WORDS.has(t) ||
-    SAVE_APPROVAL_WORDS.has(t) ||
-    SOFT_APPROVAL_WORDS.has(t) ||
-    VALIDATION_WORDS.has(t) ||
+    isStrongApprovalToken(t) ||
+    isSaveApprovalToken(t) ||
+    isSoftApprovalToken(t) ||
+    isValidationWordToken(t) ||
     isBatchToken(t) ||
     COLLECTIVE_NUMERAL_WORDS.has(t) ||
     PENDING_REF_WORDS.has(t) ||
-    APPROVAL_FILLER_WORDS.has(t) ||
+    isApprovalFillerToken(t) ||
     INLINE_APPROVAL_CONNECTORS.has(t) ||
     t === 'ke';
 
@@ -779,35 +1049,47 @@ function matchDirectPendingApproval({
  * - { kind: 'none' }
  */
 export function parseConfirmationIntent(rawMessage, pendingActions = []) {
-  const normalized = normalizeConfirmationPhrase(rawMessage);
+  const rawStr = String(rawMessage || '').trim();
+  const normalized = normalizeConfirmationPhrase(rawStr);
   if (!normalized) return { kind: 'none' };
 
   const tokens = normalized.split(' ').filter(Boolean);
   if (tokens.length === 0) return { kind: 'none' };
 
+  // Kalimat tanya ("Sudah benar?", "Oke berapa totalnya?") tidak boleh otomatis mengeksekusi kartu
+  if (rawStr.includes('?') || tokens.some((t) => QUESTION_WORDS.has(t))) {
+    return { kind: 'none' };
+  }
+
   const canonNormalized = canonicalizeBatchPhrase(normalized);
   const canonTokens = canonNormalized.split(' ').filter(Boolean);
 
-  // Kata kontras/pengecualian ("tapi", "tetapi", "namun", "kecuali", "bukan") menandakan user masih ingin revisi -> teruskan ke LLM
+  // Frasa penolakan eksplisit multi-kata diperiksa lebih dulu sebelum hesitation words
+  if (REJECT_PHRASES.has(normalized) || REJECT_PHRASES.has(canonNormalized)) {
+    return { kind: 'reject' };
+  }
+
+  // Kata kontras/pengecualian/keraguan ("tapi", "belum", "kurang", "salah", "keliru", "bukan") -> teruskan ke LLM
   if (canonTokens.some((t) => CONTRAST_HESITATION_WORDS.has(t))) {
     return { kind: 'none' };
   }
 
-  const isRejectToken = (t) => REJECT_SINGLE_TOKENS.has(t);
+  const isRejectToken = (t) => isRejectSingleToken(t);
   const isBatchToken = (t) => BATCH_QUANTIFIER_WORDS.has(t);
   const isConfirmToken = (t) =>
-    STRONG_APPROVAL_WORDS.has(t) ||
-    AMBIGUOUS_CONTINUATION_WORDS.has(t) ||
-    SAVE_APPROVAL_WORDS.has(t) ||
-    SOFT_APPROVAL_WORDS.has(t);
-  const isValidationToken = (t) => VALIDATION_WORDS.has(t);
+    isStrongApprovalToken(t) ||
+    isAmbiguousContinuationToken(t) ||
+    isSaveApprovalToken(t) ||
+    isSoftApprovalToken(t);
+  const isValidationToken = (t) => isValidationWordToken(t);
 
   const isPureRejectAllowed = (t) =>
     isRejectToken(t) ||
     REJECT_MODIFIER_WORDS.has(t) ||
+    isOkFamilyToken(t) ||
     isBatchToken(t) ||
     PENDING_REF_WORDS.has(t) ||
-    APPROVAL_FILLER_WORDS.has(t) ||
+    isApprovalFillerToken(t) ||
     INLINE_APPROVAL_CONNECTORS.has(t);
 
   const isPureApprovalAllowed = (t) =>
@@ -815,17 +1097,19 @@ export function parseConfirmationIntent(rawMessage, pendingActions = []) {
     isValidationToken(t) ||
     isBatchToken(t) ||
     PENDING_REF_WORDS.has(t) ||
-    APPROVAL_FILLER_WORDS.has(t) ||
+    isApprovalFillerToken(t) ||
     INLINE_APPROVAL_CONNECTORS.has(t);
 
-  // 1. Penolakan murni / penolakan batch (mis. "batal", "batal semua", "batalkan semuanya", "cancel semua", "jangan semua")
-  if (REJECT_PHRASES.has(normalized)) {
-    return { kind: 'reject' };
-  }
+  // 1. Penolakan murni / penolakan batch (mis. "batal", "batal semua", "gak oke", "tidak setuju", "jangan disimpan")
   if (canonTokens.every(isPureRejectAllowed) && canonTokens.some(isRejectToken)) {
     return {
       kind: canonTokens.some(isBatchToken) ? 'reject_all' : 'reject',
     };
+  }
+
+  // Jika ada kata negasi + kata validasi ("tidak sesuai", "ga bener", "nggak pas") -> revisi lewat LLM, JANGAN approve
+  if (canonTokens.some(isRejectToken) && canonTokens.some(isValidationToken)) {
+    return { kind: 'none' };
   }
 
   // 2. Persetujuan murni / persetujuan batch (termasuk frasa validasi natural)
@@ -871,27 +1155,27 @@ export function parseConfirmationIntent(rawMessage, pendingActions = []) {
 
   while (consumed < tokens.length) {
     const tok = tokens[consumed];
-    if (STRONG_APPROVAL_WORDS.has(tok)) {
+    if (isStrongApprovalToken(tok)) {
       strongCount += 1;
       consumed += 1;
       continue;
     }
-    if (AMBIGUOUS_CONTINUATION_WORDS.has(tok)) {
+    if (isAmbiguousContinuationToken(tok)) {
       ambiguousCount += 1;
       consumed += 1;
       continue;
     }
-    if (SAVE_APPROVAL_WORDS.has(tok)) {
+    if (isSaveApprovalToken(tok)) {
       saveCount += 1;
       consumed += 1;
       continue;
     }
-    if (SOFT_APPROVAL_WORDS.has(tok)) {
+    if (isSoftApprovalToken(tok)) {
       softCount += 1;
       consumed += 1;
       continue;
     }
-    if (consumed > 0 && VALIDATION_WORDS.has(tok)) {
+    if (consumed > 0 && isValidationWordToken(tok)) {
       consumed += 1;
       continue;
     }
@@ -910,7 +1194,7 @@ export function parseConfirmationIntent(rawMessage, pendingActions = []) {
       consumed += 2;
       continue;
     }
-    if (consumed > 0 && APPROVAL_FILLER_WORDS.has(tok)) {
+    if (consumed > 0 && isApprovalFillerToken(tok)) {
       consumed += 1;
       continue;
     }
@@ -951,7 +1235,7 @@ export function parseConfirmationIntent(rawMessage, pendingActions = []) {
           : 'reject',
     };
   }
-  if (REJECT_PHRASES.has(remNormalized) || REJECT_SINGLE_TOKENS.has(firstRem)) {
+  if (REJECT_PHRASES.has(remNormalized) || isRejectSingleToken(firstRem)) {
     return {
       kind:
         hasBatchInPrefix || remCanonTokens.some(isBatchToken)
@@ -1068,16 +1352,17 @@ function selectSameBatchPendingRows(pendingRows) {
 function buildHighRiskPinNotice(skippedHighRows, { standalone = false } = {}) {
   if (!Array.isArray(skippedHighRows) || skippedHighRows.length === 0) return '';
   const cards = skippedHighRows.map((row) => serializeHitlCard(row));
+  const cleanTitle = (t) => String(t || '').replace(/\s*[·•]\s*/g, ' ').trim();
   if (standalone) {
     if (cards.length === 1) {
-      return `Tindakan "${cards[0].title}" berisiko tinggi sehingga tidak bisa dikonfirmasi lewat suara atau kata setuju. Silakan periksa kartu di layar dan masukkan PIN 6 digit Anda.`;
+      return `Tindakan "${cleanTitle(cards[0].title)}" berisiko tinggi sehingga tidak bisa dikonfirmasi lewat suara atau chat. Silakan periksa kartu di layar dan masukkan PIN 6 digit Anda.`;
     }
     const labels = formatIndonesianList(buildBatchItemLabels(skippedHighRows));
-    return `Ada ${cards.length} tindakan berisiko tinggi (${labels}) yang tidak bisa dikonfirmasi lewat suara. Silakan periksa kartu di layar dan masukkan PIN 6 digit Anda.`;
+    return `Ada ${cards.length} tindakan berisiko tinggi (${labels}) yang tidak bisa dikonfirmasi lewat suara atau chat. Silakan periksa kartu di layar dan masukkan PIN 6 digit Anda.`;
   }
 
   if (cards.length === 1) {
-    return `Untuk "${cards[0].title}" yang berisiko tinggi, tetap wajib konfirmasi dengan PIN 6 digit di layar.`;
+    return `Untuk "${cleanTitle(cards[0].title)}" yang berisiko tinggi, tetap wajib konfirmasi dengan PIN 6 digit di layar.`;
   }
   return `Ada ${cards.length} aksi berisiko tinggi yang dilewati karena tetap wajib konfirmasi dengan PIN 6 digit di layar.`;
 }
@@ -1106,7 +1391,7 @@ function claimsCardOrPinReady(replyText) {
     /\bmasukkan\s+pin\s+6\s+digit\b/.test(text) ||
     /\b(?:sudah|telah)\s+(?:saya\s+)?siapkan\s+(?:draf|kartu)\b/.test(text) ||
     /\bsaya\s+siapkan\s+draf\s+po\b/.test(text) ||
-    /\btekan\s+konfirmasi\s+atau\s+ucapkan\s+ok\b/.test(text)
+    /\btekan\s+konfirmasi\s+atau\s+(?:ucapkan|ketik)\s+(?:ok|oke)\b/.test(text)
   );
 }
 
@@ -1476,6 +1761,7 @@ export async function postChat(req, res, next) {
     if (
       !finalPendingAction &&
       dbPending.length === 0 &&
+      !result.shouldRefreshData &&
       claimsCardOrPinReady(finalReply)
     ) {
       if (isSendDraftPoFollowUp(parsed.message)) {

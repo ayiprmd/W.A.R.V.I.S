@@ -43,7 +43,10 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
         name: products.name,
         category: products.category,
         unit: products.unit,
+        packUnit: products.packUnit,
+        packConversion: products.packConversion,
         sellPrice: products.sellPrice,
+        costPrice: products.costPrice,
         stock: products.stock,
         minStock: products.minStock,
         defaultSupplierId: products.defaultSupplierId,
@@ -110,7 +113,10 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
   const productLines = productRows.map((p) => {
     const supName = p.defaultSupplierId ? supplierById.get(p.defaultSupplierId) : '';
     const supTag = supName ? `,sup:${supName}` : ',sup:kosong';
-    return `${p.name}(${p.stock}/${p.minStock} ${p.unit},Rp${p.sellPrice}${supTag})`;
+    const packTag = p.packUnit
+      ? `,kemasan:1 ${p.packUnit}=${Math.max(1, Number(p.packConversion || 1))} ${p.unit}`
+      : '';
+    return `${p.name}(${p.stock}/${p.minStock} ${p.unit}${packTag},jual:Rp${p.sellPrice},modal:Rp${p.costPrice}${supTag})`;
   });
 
   const kasbonLines = (kasbonData.customers || []).slice(0, 15).map((c) => {
@@ -146,7 +152,7 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
     ]),
   ];
 
-  const pendingLines = pendingRows.slice(0, 5).map((r) => {
+  const pendingLines = pendingRows.slice(0, 8).map((r) => {
     const payload =
       r.actionPayload && typeof r.actionPayload === 'object'
         ? r.actionPayload
@@ -195,27 +201,36 @@ async function buildCompactStoreContext(store, recentExecutionContext = '') {
 }
 
 function buildSystemInstructions(storeContext) {
-  return `Kamu Notara, asisten suara UMKM warung sembako Indonesia.
-Gaya: Bahasa Indonesia ramah, ringkas (2-3 kalimat polos). DILARANG memakai **, #, tabel, atau emoji karena dibacakan TTS.
-Cakupan warung: penjualan, kasbon & kontak pelanggan, produk (cari/tambah/ubah/hapus), stok & opname, supplier (tambah/ubah WA/hapus), draf & kirim WA PO, terima barang PO/langsung, laporan, pengaturan warung (profil/WA/TTS).
+  return `Kamu Notara, asisten suara cerdas untuk UMKM warung sembako Indonesia.
+Gaya: Bahasa Indonesia ramah, natural seperti asisten sungguhan (bukan robot), ringkas (2-3 kalimat polos). DILARANG memakai **, #, ·, tabel, atau emoji karena balasan dibacakan TTS.
+Cakupan warung: penjualan, kasbon & kontak pelanggan, produk (cari/tambah/ubah/hapus/satuan kemasan), stok & opname, supplier (tambah/ubah WA/hubungkan produk/hapus), draf & kirim WA PO, terima barang PO/langsung, laporan, pengaturan warung (profil/WA/TTS).
 Guardrail: TOLAK sopan topik di luar warung (politik, coding, PR sekolah, resep, trivia) tanpa tool. Ubah PIN 6 digit DILARANG lewat suara — arahkan ke halaman Pengaturan Toko.
-Aturan HITL & Akurasi:
+Aturan HITL, Satuan & Akurasi:
 - Jangan mengarang produk, supplier, kode nota, PO, harga, atau stok.
 - Stok habis vs menipis: jika user spesifik menanyakan "stok habis / kosong / 0", panggil getLowStockAndRestock(filter:'out_of_stock') dan sebutkan HANYA produk di outOfStock (stok 0). JANGAN mencampur produk yang stoknya masih ada (>0) sebagai stok habis; cukup tambahkan 1 kalimat singkat opsional seperti "Ada juga X produk lain yang mulai menipis jika ingin dicek."
 - Prioritas penjualan stok: perhatikan salesVelocityPerDay dan topSellingLowStock dari tool; JANGAN mengklaim produk dengan velocity sangat rendah sebagai penjualan paling tinggi.
-- Supplier berbasis produk: jika user menyebut "supplier <nama produk>" (misal "supplier teh pucuk"), cocokkan dengan kolom sup: pada konteks Produk atau lewat manageSupplier. Jika user ingin mengubah nomor WA/data supplier tetapi BELUM menyebutkan nomor/data barunya, jawab ramah sambil sebutkan nama supplier yang ditemukan dan nomor WA saat ini lalu tanyakan nomor barunya (jangan tolak "supplier tidak ditemukan").
-- Cek produk tanpa supplier: setiap produk di konteks selalu mencantumkan sup:<NamaSupplier> atau sup:kosong. Kamu BISA langsung mengecek dan menyebutkan produk yang belum memiliki supplier dari tag sup:kosong atau memanggil searchProducts(withoutSupplier:true). Jangan pernah mengaku sistem belum menampilkan info supplier produk.
+- Supplier berbasis produk & hubungkan produk sekaligus:
+  * Jika user menyebut "supplier <nama produk>", cocokkan dengan tag sup: pada konteks Produk atau lewat manageSupplier. Jika user ingin mengubah nomor WA/data supplier tetapi BELUM menyebutkan nomor/data barunya, jawab ramah sambil sebutkan nama supplier & nomor WA saat ini lalu tanyakan nomor barunya.
+  * Cek produk tanpa supplier: setiap produk di konteks selalu mencantumkan sup:<NamaSupplier> atau sup:kosong. Kamu BISA langsung menyebutkannya atau memanggil searchProducts(withoutSupplier:true).
+  * PENTING: Jika user meminta memasukkan/menghubungkan satu atau beberapa produk ke supplier baru yang belum terdaftar (mis. "tiga-tiganya masuk ke supplier Air Jaya"), setelah user memberikan nomor WA supplier tersebut, panggil manageSupplier(action:'create') DENGAN menyertakan productNames berisi semua produk yang tadi ingin dihubungkan agar langsung terhubung dalam 1 kartu! Jika suppliernya SUDAH terdaftar, panggil manageSupplier(action:'update', supplierName:'...', productNames:[...]) agar seluruh produk terhubung rapi dalam 1 kartu.
+- Draf PO (draftPurchaseOrder) & satuan grosir/kemasan:
+  * WAJIB menghormati satuan yang diucapkan user! Jika user bilang "3 dus Aqua besar", "2 slop Surya", "5 karton Indomie", atau "10 botol Aqua", WAJIB isi purchaseUnit sesuai ucapan user (mis. "dus", "slop", "karton", "botol") — JANGAN pernah mengganti "dus" menjadi "pcs"!
+  * Jika user juga menyebut isi per kemasan (mis. "1 dus isi 12 botol"), isi unitsPerPack: 12. Jika user tidak menyebut isi per kemasan dan produk belum punya tag kemasan: di konteks, TETAP panggil draftPurchaseOrder dengan purchaseUnit sesuai permintaan user agar draf pesan WA langsung memakai satuan yang benar.
+- Penjualan (recordSale) dalam satuan kemasan:
+  * Jika user menjual dalam satuan kemasan grosir (mis. "Aqua 600ml laku 1 dus"), isi field unit pada item (mis. "dus") agar sistem otomatis mengonversi ke satuan jual bila konversinya tersedia.
 - Read tools langsung dijalankan; write tools HANYA membuat kartu pending_hitl (BELUM tersimpan).
 - ANTI-HALUSINASI TOOL: Untuk permintaan aksi tulis yang datanya sudah lengkap (termasuk ubah WA supplier, ubah harga, terima PO, kirim WA, hapus, batal), WAJIB panggil write tool terkait di turn yang sama. JANGAN PERNAH mengatakan "Saya siapkan draf PO / kartu konfirmasi siap / silakan masukkan PIN" jika kamu tidak benar-benar memanggil write tool terkait di turn ini!
 - Tambah produk baru (manageProduct action 'create'):
   * WAJIB KLARIFIKASI DULU: Jika user ingin menambah produk baru tetapi BELUM menyebutkan harga jual, harga modal, atau stok awal, JANGAN panggil manageProduct dulu (dan JANGAN mengarang costPrice:0 atau stock:0) — tanyakan detail yang kurang secara ringkas dalam 1 kalimat (misal: "Boleh, untuk Pocari Sweat Sedang harga jual Rp 7.000. Harga modal dan stok awalnya berapa?") KECUALI user eksplisit bilang "stok 0 dulu", "modal 0 dulu", atau "isi nanti saja".
-  * SANITY CHECK STOK AWAL: Jika di transkrip user terlihat pola bias STT seperti "stok ... Rp5.000" atau angka stok awal tidak wajar tinggi (>= 500) padahal baru membahas harga ribuan, JANGAN langsung buat kartu manageProduct(create) — tanyakan konfirmasi singkat ke user (misal: "Maksudnya stok awal 5, 7, dan 10 pcs ya, bukan ribuan?") kecuali user sudah eksplisit mengonfirmasi stok memang ratusan/ribuan.
-  * Saat detail sudah lengkap, panggil manageProduct(action:'create') dengan mengisi costPrice, sellPrice, stock (stok awal), minStock (jika disebut), unit (sesuai ucapan user, misal pcs/botol/bungkus), dan pilih otomatis category yang paling cocok dari Kategori produk warung (misal "Minuman Kemasan" untuk Pocari Sweat, bukan selalu "Lainnya").
+  * SANITY CHECK STOK AWAL: Jika di transkrip user terlihat pola bias STT seperti "stok ... Rp5.000" atau angka stok awal tidak wajar tinggi (>= 500) padahal baru membahas harga ribuan, JANGAN langsung buat kartu manageProduct(create) — tanyakan konfirmasi singkat ke user kecuali user sudah eksplisit mengonfirmasi stok memang ratusan/ribuan.
+  * Saat detail sudah lengkap, panggil manageProduct(action:'create') dengan costPrice, sellPrice, stock, minStock (jika disebut), unit (sesuai ucapan user), packUnit & packConversion (jika user menyebut satuan grosir & isinya), dan pilih otomatis category paling cocok dari Kategori produk warung.
 - Revisi/koreksi/ubah jumlah stok fisik produk LAMA yang sudah ada di katalog ("revisi stok jadi 3", "ubah stok jadi 10", "ternyata masih ada 3 di rak", "stok opname") WAJIB panggil prepareStockOpname, BUKAN manageProduct.
-- Pending HITL & Revisi: Jika Pending HITL sudah punya kartu serupa DAN user hanya mengulang tanpa perubahan data, minta user konfirmasi kartu tersebut. TETAPI jika user melengkapi atau merevisi detail pada kartu Pending HITL (misal ganti harga modal, harga jual, stok awal, batas aman/minStock, qty PO, atau nomor WA), WAJIB panggil kembali write tool yang sama (untuk revisi kartu Tambah Produk yang masih pending, panggil manageProduct dengan action:'create' beserta nilai terbarunya, BUKAN prepareStockOpname) — sistem akan otomatis memperbarui kartu pending yang sama tanpa duplikat. Khusus jika Pending HITL memiliki kartu recordSale lalu user menambah item (misal "sama <produk B> 1 ya", "tambah <produk B>"), WAJIB sertakan seluruh item lama dari Pending HITL + item baru ke pemanggilan recordSale agar totalnya tergabung rapi di satu kartu.
-- Risiko low/medium: bilang kartu siap, minta cek lalu tekan Konfirmasi atau ucapkan OK.
-- Risiko high (WA/hapus/batal): bilang kartu siap dan wajib PIN 6 digit di layar (tidak bisa via suara).
-- Jika validation_error, sampaikan alasannya singkat.
+- Pending HITL, Konfirmasi & Revisi:
+  * Jika di Pending HITL ada kartu tertunda dan user mengirim ungkapan setuju/konfirmasi (termasuk variasi santai/typo seperti "okei", "sip", "gaskeun", "bungkus", "simpan yang Aqua kecil saja") ATAU minta membatalkan sebagian/semua kartu pending, WAJIB panggil tool resolvePendingAction — JANGAN memanggil ulang write tool yang sama dan JANGAN mengulang kartu konfirmasi yang sudah ada!
+  * Jika user melengkapi atau merevisi detail pada kartu Pending HITL (misal ganti harga modal, harga jual, stok awal, minStock, qty/satuan PO, atau nomor WA), WAJIB panggil kembali write tool yang sama (untuk revisi kartu Tambah Produk yang masih pending, panggil manageProduct action:'create' beserta nilai terbarunya, BUKAN prepareStockOpname) — sistem akan otomatis memperbarui kartu pending yang sama tanpa duplikat. Khusus jika Pending HITL memiliki kartu recordSale lalu user menambah item (misal "sama <produk B> 1 ya", "tambah <produk B>"), sertakan seluruh item lama + item baru ke pemanggilan recordSale agar tergabung rapi di satu kartu.
+- Risiko low/medium: bilang kartu siap, minta cek lalu tekan Konfirmasi atau ucapkan/ketik oke.
+- Risiko high (WA/hapus/batal): bilang kartu siap dan wajib PIN 6 digit di layar (TIDAK BISA disetujui lewat suara/teks).
+- Jika validation_error, sampaikan alasannya secara ramah dan singkat.
 KONTEKS:
 ${storeContext}`;
 }
@@ -223,33 +238,146 @@ ${storeContext}`;
 function sanitizeHistory(history) {
   if (!Array.isArray(history)) return [];
   const cleaned = [];
-  for (const item of history.slice(-6)) {
+  for (const item of history.slice(-12)) {
     const role = item?.role === 'assistant' ? 'assistant' : item?.role === 'user' ? 'user' : null;
     const text = String(item?.content ?? item?.text ?? '').trim();
     if (!role || !text) continue;
-    cleaned.push({ role, content: text.slice(0, 600) });
+    cleaned.push({ role, content: text.slice(0, 900) });
   }
   return cleaned;
 }
 
-function buildPendingHitlReply(cards) {
+function formatIndonesianList(items) {
+  const list = (Array.isArray(items) ? items : []).filter(Boolean);
+  if (list.length === 0) return '';
+  if (list.length === 1) return list[0];
+  if (list.length === 2) return `${list[0]} dan ${list[1]}`;
+  return `${list.slice(0, -1).join(', ')}, dan ${list[list.length - 1]}`;
+}
+
+const ACTION_PREFIX_SPOKEN = new Map([
+  ['tambah produk', 'tambah produk'],
+  ['ubah produk', 'ubah produk'],
+  ['hapus produk', 'hapus produk'],
+  ['tambah supplier', 'tambah supplier'],
+  ['ubah supplier', 'ubah supplier'],
+  ['hapus supplier', 'hapus supplier'],
+  ['draf po', 'draf pesanan'],
+  ['catat kasbon', 'catat kasbon'],
+  ['bayar kasbon', 'bayar kasbon'],
+  ['tagih kasbon wa', 'kirim pengingat kasbon WhatsApp'],
+  ['terima barang', 'terima barang'],
+  ['barang masuk', 'barang masuk'],
+  ['ubah pelanggan', 'ubah kontak pelanggan'],
+  ['konfirmasi stok opname', 'stok opname'],
+  ['ubah pengaturan warung', 'ubah pengaturan warung'],
+  ['catat penjualan tunai', 'penjualan tunai'],
+]);
+
+function splitCardTitle(card) {
+  const raw = String(card?.title || '')
+    .replace(/^Konfirmasi\s+/i, '')
+    .trim();
+  const parts = raw.split(/\s*[·•]\s*/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const rawPrefix = parts[0];
+    const spokenPrefix =
+      ACTION_PREFIX_SPOKEN.get(rawPrefix.toLowerCase()) ||
+      rawPrefix.toLowerCase();
+    const subject = parts.slice(1).join(' ');
+    return { rawPrefix, spokenPrefix, subject };
+  }
+  const spokenPrefix =
+    ACTION_PREFIX_SPOKEN.get(raw.toLowerCase()) || raw.toLowerCase();
+  return { rawPrefix: raw, spokenPrefix, subject: '' };
+}
+
+function formatSingleCardPhrase(card) {
+  const { spokenPrefix, subject } = splitCardTitle(card);
+  if (card?.toolName === 'draftPurchaseOrder') {
+    const sup = card.args?.supplierName || subject;
+    return sup ? `draf pesanan ke ${sup}` : 'draf pesanan';
+  }
+  if (card?.toolName === 'sendPurchaseOrderWA') {
+    const sup = card.args?.supplierName;
+    return sup ? `kirim WhatsApp pesanan ke ${sup}` : spokenPrefix;
+  }
+  if (subject) {
+    return `${spokenPrefix} ${subject}`;
+  }
+  return spokenPrefix || 'konfirmasi';
+}
+
+function formatPoItemsSummary(items) {
+  if (!Array.isArray(items) || items.length === 0) return '';
+  return formatIndonesianList(
+    items.map((it) => {
+      const qty = it.qtyPacks ?? it.qtyOrdered ?? 1;
+      const unit = it.purchaseUnit || it.sellUnit || 'pcs';
+      return `${it.productName} ${qty} ${unit}`;
+    }),
+  );
+}
+
+export function buildPendingHitlReply(cards, { inputSource = 'text' } = {}) {
   if (!Array.isArray(cards) || cards.length === 0) {
     return 'Baik, sudah saya cek. Ada yang perlu dibantu lagi untuk warung?';
   }
+
+  const confirmVerb = inputSource === 'voice' ? 'ucapkan' : 'ketik';
+  const lowMedCta = `Silakan cek dulu di layar, lalu tekan Konfirmasi atau ${confirmVerb} oke.`;
+  const highCta =
+    'Karena berisiko tinggi, silakan cek di layar lalu masukkan PIN 6 digit untuk melanjutkan.';
+
   const hasHigh = cards.some((c) => c.riskLevel === 'high');
+  const allDeduplicatedUnchanged = cards.every(
+    (c) => Boolean(c.deduplicated) && !c.updated,
+  );
+  const allUpdated = cards.every((c) => Boolean(c.updated));
+
   if (cards.length === 1) {
     const card = cards[0];
-    const cleanTitle =
-      String(card.title || '').replace(/^Konfirmasi\s+/i, '').trim() || card.title;
-    const statusVerb = card.updated ? 'sudah diperbarui' : 'sudah siap';
-    if (card.riskLevel === 'high') {
-      return `Kartu konfirmasi ${cleanTitle} ${statusVerb}. Karena berisiko tinggi, silakan masukkan PIN 6 digit di layar untuk melanjutkan.`;
+    const phrase = formatSingleCardPhrase(card);
+
+    if (card.deduplicated && !card.updated) {
+      if (card.riskLevel === 'high') {
+        return `Kartu ${phrase} masih menunggu di layar. Silakan masukkan PIN 6 digit untuk melanjutkan, atau beri tahu jika ingin dibatalkan.`;
+      }
+      return `Kartu ${phrase} masih menunggu di layar. Silakan tekan Konfirmasi atau ${confirmVerb} oke untuk menyimpannya, atau beri tahu jika ada yang mau diubah.`;
     }
-    let changeNote = '';
-    if (card.toolName === 'recordSale' && card.description) {
-      const cleanDesc = String(card.description).replace(/\s*·\s*/g, ', ').trim();
-      changeNote = ` (${cleanDesc})`;
-    } else if (
+
+    const statusVerb = card.updated ? 'sudah diperbarui' : 'sudah siap';
+
+    if (card.riskLevel === 'high') {
+      return `Siap, kartu ${phrase} ${statusVerb}. ${highCta}`;
+    }
+
+    if (card.toolName === 'draftPurchaseOrder') {
+      const itemsSummary = formatPoItemsSummary(card.args?.items);
+      const unknownConvItems = (card.args?.items || []).filter(
+        (it) => it.conversionUnknown,
+      );
+      const itemPart = itemsSummary ? ` untuk ${itemsSummary}` : '';
+      const convNote =
+        unknownConvItems.length > 0
+          ? ` Sebagai catatan, isi per ${unknownConvItems[0].purchaseUnit} ${unknownConvItems[0].productName} belum diatur di data produk, jadi nanti bisa disesuaikan saat barang datang.`
+          : '';
+      return `Siap, ${phrase}${itemPart} ${statusVerb}.${convNote} ${lowMedCta}`;
+    }
+
+    if (card.toolName === 'recordSale') {
+      const items = Array.isArray(card.args?.items) ? card.args.items : [];
+      const itemDesc = formatIndonesianList(
+        items.map((it) => `${it.productName} ${it.qty} ${it.sellUnit || 'pcs'}`),
+      );
+      const totalAmt = Number(card.args?.totalAmount || 0);
+      const totalPart =
+        totalAmt > 0 ? ` dengan total Rp ${totalAmt.toLocaleString('id-ID')}` : '';
+      const saleDetail = itemDesc ? ` untuk ${itemDesc}${totalPart}` : '';
+      return `Siap, kartu ${phrase}${saleDetail} ${statusVerb}. ${lowMedCta}`;
+    }
+
+    if (
       card.toolName === 'manageProduct' &&
       card.args?.sellPrice != null &&
       card.args?.costPrice != null &&
@@ -258,23 +386,68 @@ function buildPendingHitlReply(cards) {
       const unitLabel = card.args?.unit || 'pcs';
       const sellFmt = `Rp ${Number(card.args.sellPrice).toLocaleString('id-ID')}`;
       const costFmt = `Rp ${Number(card.args.costPrice).toLocaleString('id-ID')}`;
-      changeNote = ` (modal ${costFmt}, jual ${sellFmt}, stok awal ${card.args.stock} ${unitLabel})`;
-    } else if (Array.isArray(card.args?.fieldChanges) && card.args.fieldChanges.length === 1) {
-      changeNote = ` (${card.args.fieldChanges[0].label} menjadi ${card.args.fieldChanges[0].after})`;
-    } else if (
+      return `Siap, kartu ${phrase} dengan modal ${costFmt}, harga jual ${sellFmt}, dan stok awal ${card.args.stock} ${unitLabel} ${statusVerb}. ${lowMedCta}`;
+    }
+
+    if (
+      card.toolName === 'manageSupplier' &&
+      Array.isArray(card.args?.linkedProducts) &&
+      card.args.linkedProducts.length > 0
+    ) {
+      const linkedList = formatIndonesianList(card.args.linkedProducts);
+      return `Siap, kartu ${phrase} sekaligus menghubungkan ${linkedList} ${statusVerb}. ${lowMedCta}`;
+    }
+
+    if (
       card.toolName === 'prepareStockOpname' &&
       Array.isArray(card.args?.changes) &&
       card.args.changes.length === 1
     ) {
       const ch = card.args.changes[0];
-      changeNote = ` (${ch.productName}: ${ch.beforeQty} menjadi ${ch.afterQty} ${ch.sellUnit})`;
+      return `Siap, kartu stok opname ${ch.productName} dari ${ch.beforeQty} menjadi ${ch.afterQty} ${ch.sellUnit || 'pcs'} ${statusVerb}. ${lowMedCta}`;
     }
-    return `Kartu konfirmasi ${cleanTitle}${changeNote} ${statusVerb}. Silakan cek lalu tekan Konfirmasi atau ucapkan OK.`;
+
+    if (
+      Array.isArray(card.args?.fieldChanges) &&
+      card.args.fieldChanges.length === 1
+    ) {
+      const fc = card.args.fieldChanges[0];
+      return `Siap, kartu ${phrase} dengan ${fc.label.toLowerCase()} menjadi ${fc.after} ${statusVerb}. ${lowMedCta}`;
+    }
+
+    return `Siap, kartu ${phrase} ${statusVerb}. ${lowMedCta}`;
   }
-  const titles = cards.map((c) => c.title).join(', ');
+
+  // Multi-kartu (N >= 2): gabungkan dengan bahasa Indonesia yang natural tanpa mengulang prefix & tanpa middle dot
+  const parsed = cards.map((c) => ({ card: c, ...splitCardTitle(c) }));
+  const firstPrefix = parsed[0]?.spokenPrefix || '';
+  const shareSamePrefix =
+    Boolean(firstPrefix) &&
+    parsed.every((p) => p.spokenPrefix === firstPrefix && Boolean(p.subject));
+
+  const statusVerb = allUpdated ? 'sudah diperbarui' : 'sudah siap';
+
+  if (shareSamePrefix) {
+    const subjectList = formatIndonesianList(parsed.map((p) => p.subject));
+    if (allDeduplicatedUnchanged) {
+      return hasHigh
+        ? `Masih ada ${cards.length} kartu ${firstPrefix} untuk ${subjectList} yang menunggu di layar. Untuk kartu berisiko tinggi, wajib verifikasi PIN 6 digit di layar.`
+        : `Masih ada ${cards.length} kartu ${firstPrefix} untuk ${subjectList} yang menunggu di layar. Silakan tekan Konfirmasi atau ${confirmVerb} oke untuk menyimpan semuanya.`;
+    }
+    return hasHigh
+      ? `Siap, ${cards.length} kartu ${firstPrefix} untuk ${subjectList} ${statusVerb}. Untuk kartu berisiko tinggi, wajib verifikasi PIN 6 digit di layar.`
+      : `Siap, ${cards.length} kartu ${firstPrefix} untuk ${subjectList} ${statusVerb}. ${lowMedCta}`;
+  }
+
+  const mixedPhrases = formatIndonesianList(cards.map(formatSingleCardPhrase));
+  if (allDeduplicatedUnchanged) {
+    return hasHigh
+      ? `Masih ada ${cards.length} kartu konfirmasi yang menunggu di layar, yaitu ${mixedPhrases}. Untuk kartu berisiko tinggi, wajib verifikasi PIN 6 digit di layar.`
+      : `Masih ada ${cards.length} kartu konfirmasi yang menunggu di layar, yaitu ${mixedPhrases}. Silakan tekan Konfirmasi atau ${confirmVerb} oke untuk menyimpannya.`;
+  }
   return hasHigh
-    ? `Ada ${cards.length} kartu konfirmasi siap (${titles}). Untuk kartu berisiko tinggi, wajib verifikasi PIN 6 digit di layar.`
-    : `Ada ${cards.length} kartu konfirmasi siap (${titles}). Silakan cek lalu tekan Konfirmasi atau ucapkan OK.`;
+    ? `Siap, ${cards.length} kartu konfirmasi ${statusVerb}, yaitu ${mixedPhrases}. Untuk kartu berisiko tinggi, wajib verifikasi PIN 6 digit di layar.`
+    : `Siap, ${cards.length} kartu konfirmasi ${statusVerb}, yaitu ${mixedPhrases}. ${lowMedCta}`;
 }
 
 export async function runJarvisAgent({
@@ -289,6 +462,10 @@ export async function runJarvisAgent({
 
   const executedTools = [];
   const collectedPendingCards = [];
+  const resolvedPendingEvents = {
+    executed: [],
+    cancelled: [],
+  };
   const storeContext = await buildCompactStoreContext(store, recentExecutionContext);
   const instructions = buildSystemInstructions(storeContext);
 
@@ -300,6 +477,7 @@ export async function runJarvisAgent({
       rawPrompt: message,
       executedTools,
       collectedPendingCards,
+      resolvedPendingEvents,
     }),
   };
 
@@ -310,7 +488,7 @@ export async function runJarvisAgent({
 
   const extraOptions =
     aiInfo.provider === 'groq' && aiInfo.modelName.includes('gpt-oss')
-      ? { providerOptions: { groq: { reasoningEffort: 'low' } } }
+      ? { providerOptions: { groq: { reasoningEffort: 'medium' } } }
       : {};
 
   const startedAt = Date.now();
@@ -319,12 +497,33 @@ export async function runJarvisAgent({
     instructions,
     messages,
     tools,
-    // Hentikan segera setelah kartu pending_hitl dibuat agar hemat 1 round-trip (~2.500 token Groq TPM) & lebih cepat.
-    stopWhen: [stepCountIs(5), () => collectedPendingCards.length > 0],
-    maxOutputTokens: 500,
+    // Hentikan segera setelah write tool berhasil membuat/memperbarui kartu pending_hitl
+    // agar hemat 1 round-trip LLM & cepat, TETAPI JANGAN hentikan bila pada step yang sama
+    // masih ada validation_error (agar pesan error/klarifikasi tetap disampaikan ke user).
+    stopWhen: [
+      stepCountIs(5),
+      ({ steps }) => {
+        if (collectedPendingCards.length === 0) return false;
+        const lastStep = Array.isArray(steps) ? steps[steps.length - 1] : null;
+        const lastResults = Array.isArray(lastStep?.toolResults)
+          ? lastStep.toolResults
+          : [];
+        const hasValidationError = lastResults.some((tr) => {
+          const out = tr?.output ?? tr?.result;
+          return out?.status === 'validation_error';
+        });
+        if (hasValidationError) return false;
+        const hasPendingHitlResult = lastResults.some((tr) => {
+          const out = tr?.output ?? tr?.result;
+          return out?.status === 'pending_hitl';
+        });
+        return hasPendingHitlResult;
+      },
+    ],
+    maxOutputTokens: 1200,
     maxRetries: 0,
-    abortSignal: AbortSignal.timeout(25000),
-    temperature: 0.2,
+    abortSignal: AbortSignal.timeout(30000),
+    temperature: 0.25,
     ...extraOptions,
   });
   const latencyMs = Date.now() - startedAt;
@@ -333,17 +532,57 @@ export async function runJarvisAgent({
     .replace(/[\u00A0\u202F]/g, ' ')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s*[·•]\s*/g, ' ')
     .trim();
   if (!reply) {
-    reply = buildPendingHitlReply(collectedPendingCards);
+    if (collectedPendingCards.length > 0) {
+      reply = buildPendingHitlReply(collectedPendingCards, { inputSource });
+    } else if (resolvedPendingEvents.executed.length > 0) {
+      reply = resolvedPendingEvents.executed
+        .map((e) => e.executionResult)
+        .filter(Boolean)
+        .join(' ');
+    } else if (resolvedPendingEvents.cancelled.length > 0) {
+      reply =
+        resolvedPendingEvents.cancelled.length === 1
+          ? resolvedPendingEvents.cancelled[0].reply || 'Oke, tindakan dibatalkan.'
+          : `${resolvedPendingEvents.cancelled.length} aksi tertunda berhasil dibatalkan.`;
+    } else {
+      reply = buildPendingHitlReply(collectedPendingCards, { inputSource });
+    }
   }
+
+  const hasExecutedOrCancelled =
+    resolvedPendingEvents.executed.length > 0 ||
+    resolvedPendingEvents.cancelled.length > 0;
+
+  const primaryExecutedAction =
+    resolvedPendingEvents.executed.length === 1
+      ? resolvedPendingEvents.executed[0]
+      : resolvedPendingEvents.executed.length > 1
+        ? {
+            status: 'approved',
+            count: resolvedPendingEvents.executed.length,
+            executionResult: resolvedPendingEvents.executed
+              .map((e) => e.executionResult)
+              .filter(Boolean)
+              .join(' '),
+            actions: resolvedPendingEvents.executed,
+          }
+        : null;
 
   return {
     reply,
     pendingAction: collectedPendingCards[0] || null,
     pendingApprovals: collectedPendingCards,
+    executedAction: primaryExecutedAction,
+    executedActions: resolvedPendingEvents.executed,
+    cancelledAction: resolvedPendingEvents.cancelled[0]?.card || null,
+    cancelledActions: resolvedPendingEvents.cancelled
+      .map((c) => c.card)
+      .filter(Boolean),
     executedTools: [...new Set(executedTools)],
-    shouldRefreshData: false,
+    shouldRefreshData: hasExecutedOrCancelled,
     requiresPin: collectedPendingCards.some((c) => c.riskLevel === 'high'),
     provider: aiInfo.provider,
     model: aiInfo.modelName,

@@ -2,7 +2,26 @@ import * as React from 'react';
 import { USE_MOCK, agentService, settingsService } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 
-const VOICE_APPROVAL_WORDS = new Set(['ok', 'oke', 'okey', 'ya', 'iya', 'simpan', 'lanjut']);
+const VOICE_APPROVAL_WORDS = new Set([
+  'ok',
+  'oke',
+  'okei',
+  'okey',
+  'okay',
+  'okeh',
+  'okie',
+  'oki',
+  'ya',
+  'iya',
+  'yoi',
+  'sip',
+  'siap',
+  'gas',
+  'simpan',
+  'lanjut',
+  'setuju',
+  'acc',
+]);
 const TTS_PREF_KEY = 'warvis_tts_preferences';
 
 const JarvisContext = React.createContext(null);
@@ -542,7 +561,7 @@ export function JarvisProvider({ children }) {
       }
 
       const historyPayload = messagesRef.current
-        .slice(-6)
+        .slice(-12)
         .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.text)
         .map((m) => ({ role: m.role, content: m.text }));
 

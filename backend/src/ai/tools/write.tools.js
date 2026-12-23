@@ -24,7 +24,230 @@ import {
   parseAliases,
   parseStringArray,
 } from '../../utils/serializers.js';
+import { executePendingAction, rejectPendingAction } from './executor.js';
 import { createPendingAction, listPendingActionRows } from './hitl-card.js';
+
+const UNIT_SYNONYM_MAP = new Map([
+  ['kardus', 'dus'],
+  ['dos', 'dus'],
+  ['duz', 'dus'],
+  ['duss', 'dus'],
+  ['krt', 'karton'],
+  ['carton', 'karton'],
+  ['btl', 'botol'],
+  ['bks', 'bungkus'],
+  ['bgks', 'bungkus'],
+  ['rtg', 'renceng'],
+  ['rcg', 'renceng'],
+  ['ball', 'bal'],
+  ['pack', 'pak'],
+  ['pax', 'pak'],
+  ['kilo', 'kg'],
+  ['kilogram', 'kg'],
+  ['gr', 'gram'],
+  ['g', 'gram'],
+  ['ltr', 'liter'],
+  ['l', 'liter'],
+  ['saset', 'sachet'],
+  ['sct', 'sachet'],
+  ['lsn', 'lusin'],
+  ['pc', 'pcs'],
+  ['piece', 'pcs'],
+  ['pieces', 'pcs'],
+]);
+
+const WHOLESALE_PACK_UNITS = new Set([
+  'dus',
+  'karton',
+  'box',
+  'kotak',
+  'slop',
+  'bal',
+  'pak',
+  'renceng',
+  'lusin',
+  'kodi',
+  'gross',
+  'krat',
+  'peti',
+  'sak',
+  'karung',
+  'ikat',
+  'tray',
+  'papan',
+  'roll',
+  'gulung',
+]);
+
+const PROMPT_UNIT_PATTERN =
+  'dus|kardus|dos|duz|karton|krt|box|kotak|slop|bal|ball|pak|pack|pax|renceng|rtg|lusin|lsn|kodi|gross|krat|peti|sak|karung|kg|kilo|kilogram|gram|gr|liter|ltr|botol|btl|pcs|buah|biji|bungkus|bks|sachet|saset|sct|pouch|kaleng|cup|gelas|galon|tabung|ikat|tray|papan|lembar|roll|gulung';
+
+export function normalizeWarungUnit(rawUnit) {
+  const clean = String(rawUnit || '').trim().toLowerCase();
+  if (!clean) return '';
+  return UNIT_SYNONYM_MAP.get(clean) || clean;
+}
+
+export function isEquivalentUnit(a, b) {
+  const normBase = (u) => {
+    const n = normalizeWarungUnit(u);
+    if (n === 'buah' || n === 'biji') return 'pcs';
+    return n;
+  };
+  const na = normBase(a);
+  const nb = normBase(b);
+  return Boolean(na && nb && na === nb);
+}
+
+function escapeRegexLiteral(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function extractRequestedUnitFromPrompt(
+  rawPrompt,
+  productName,
+  qty,
+  { isSingleItem = false } = {},
+) {
+  const prompt = String(rawPrompt || '').trim();
+  if (!prompt) return '';
+
+  const prodClean = String(productName || '').trim();
+  const prodEsc = prodClean ? escapeRegexLiteral(prodClean) : '';
+  const qtyNum = Number(qty);
+  const qtyPattern =
+    Number.isFinite(qtyNum) && qtyNum > 0 ? String(Math.floor(qtyNum)) : '\\d+';
+
+  if (prodEsc) {
+    // Pola 1: "3 dus Aqua besar" atau "3 dus buat Aqua besar"
+    const beforeProd = new RegExp(
+      `\\b${qtyPattern}\\s+(${PROMPT_UNIT_PATTERN})\\b(?:\\s+(?:untuk|buat|produk|barang))?\\s+${prodEsc}\\b`,
+      'i',
+    );
+    const m1 = prompt.match(beforeProd);
+    if (m1?.[1]) return normalizeWarungUnit(m1[1]);
+
+    // Pola 2: "Aqua besar 3 dus" / "Aqua besar sebanyak 3 dus" / "Aqua besar sejumlah 3 dus"
+    const afterProd = new RegExp(
+      `\\b${prodEsc}\\b[^.,;\\n]{0,24}?\\b${qtyPattern}\\s+(${PROMPT_UNIT_PATTERN})\\b`,
+      'i',
+    );
+    const m2 = prompt.match(afterProd);
+    if (m2?.[1]) return normalizeWarungUnit(m2[1]);
+  }
+
+  // Pola 3 (khusus single-item PO): cari "<qty> <satuan>" di kalimat user
+  if (isSingleItem) {
+    const qtyUnitRe = new RegExp(
+      `\\b${qtyPattern}\\s+(${PROMPT_UNIT_PATTERN})\\b`,
+      'i',
+    );
+    const m3 = prompt.match(qtyUnitRe);
+    if (m3?.[1]) return normalizeWarungUnit(m3[1]);
+  }
+
+  return '';
+}
+
+export function extractPackConversionFromPrompt(rawPrompt, unitLabel = '') {
+  const prompt = String(rawPrompt || '').trim();
+  if (!prompt) return null;
+  const unitPat = unitLabel
+    ? `(?:${escapeRegexLiteral(unitLabel)}|dus|kardus|karton|slop|pak|bal|renceng|lusin|krat|sak|box)`
+    : '(?:dus|kardus|karton|slop|pak|bal|renceng|lusin|krat|sak|box)';
+
+  // "1 dus isi 12", "per dus isi 24 botol", "isi 12 pcs per dus", "1 dusnya 24"
+  const p1 = new RegExp(
+    `(?:1|satu|per|tiap|setiap)\\s+${unitPat}(?:nya)?\\s+(?:isi(?:nya)?|berisi|ada|=)?\\s*(\\d{1,4})\\b`,
+    'i',
+  );
+  const m1 = prompt.match(p1);
+  if (m1?.[1]) {
+    const val = Number.parseInt(m1[1], 10);
+    if (val > 1 && val <= 1000) return val;
+  }
+
+  const p2 = new RegExp(
+    `\\bisi(?:nya)?\\s+(\\d{1,4})\\s*(?:pcs|buah|botol|btl|bungkus|bks|sachet|pouch|kaleng|cup|gelas)?\\s*(?:per|\\/|tiap|dalam\\s+(?:1|satu))\\s*${unitPat}\\b`,
+    'i',
+  );
+  const m2 = prompt.match(p2);
+  if (m2?.[1]) {
+    const val = Number.parseInt(m2[1], 10);
+    if (val > 1 && val <= 1000) return val;
+  }
+
+  return null;
+}
+
+export function resolvePoItemUnitAndConversion({
+  product,
+  requestedUnit = null,
+  requestedUnitsPerPack = null,
+  rawPrompt = '',
+  qtyPacks = 1,
+  isSingleItem = false,
+}) {
+  const explicitUnit = normalizeWarungUnit(requestedUnit);
+  const inferredUnit =
+    explicitUnit ||
+    extractRequestedUnitFromPrompt(rawPrompt, product?.name, qtyPacks, {
+      isSingleItem,
+    });
+  const sellUnit = String(product?.unit || 'pcs').trim() || 'pcs';
+  const productPackUnit = product?.packUnit
+    ? String(product.packUnit).trim()
+    : '';
+  const productPackConv = Math.max(1, Number(product?.packConversion || 1));
+
+  const parsedUnitsPerPack =
+    requestedUnitsPerPack != null && Number(requestedUnitsPerPack) > 1
+      ? Math.floor(Number(requestedUnitsPerPack))
+      : extractPackConversionFromPrompt(rawPrompt, inferredUnit || productPackUnit);
+
+  if (!inferredUnit) {
+    const effectiveUnit = productPackUnit || sellUnit;
+    const effectiveConv = productPackUnit ? productPackConv : 1;
+    const conversionUnknown =
+      Boolean(productPackUnit) &&
+      !isEquivalentUnit(productPackUnit, sellUnit) &&
+      effectiveConv <= 1;
+    return {
+      purchaseUnit: effectiveUnit,
+      unitsPerPurchase: effectiveConv,
+      conversionUnknown,
+    };
+  }
+
+  if (isEquivalentUnit(inferredUnit, sellUnit)) {
+    return {
+      purchaseUnit: sellUnit,
+      unitsPerPurchase: 1,
+      conversionUnknown: false,
+    };
+  }
+
+  if (productPackUnit && isEquivalentUnit(inferredUnit, productPackUnit)) {
+    const effectiveConv =
+      parsedUnitsPerPack && parsedUnitsPerPack > 1
+        ? parsedUnitsPerPack
+        : productPackConv;
+    return {
+      purchaseUnit: productPackUnit,
+      unitsPerPurchase: effectiveConv,
+      conversionUnknown: effectiveConv <= 1,
+    };
+  }
+
+  // User meminta satuan grosir/kemasan yang berbeda dari satuan dasar dan belum diatur di produk
+  const effectiveConv =
+    parsedUnitsPerPack && parsedUnitsPerPack > 1 ? parsedUnitsPerPack : 1;
+  return {
+    purchaseUnit: inferredUnit,
+    unitsPerPurchase: effectiveConv,
+    conversionUnknown: effectiveConv <= 1,
+  };
+}
 
 const STANDARD_PRODUCT_CATEGORIES = [
   'Air Mineral',
@@ -377,27 +600,49 @@ async function resolvePurchaseOrder(storeId, { purchaseOrderId, poCode }) {
   return null;
 }
 
-function computeRefPackPrice(historyEntry, product) {
+export function computeRefPackPrice(
+  historyEntry,
+  product,
+  {
+    purchaseUnitOverride = null,
+    unitsPerPurchaseOverride = null,
+    conversionUnknown = false,
+  } = {},
+) {
   if (!historyEntry) return null;
   const price = Number(historyEntry.unitPrice || 0);
-  const packConversion = Math.max(1, Number(product.packConversion || 1));
-  const entryLabel = String(historyEntry.unitLabel || '').toLowerCase();
-  const packLabel = String(product.packUnit || product.unit || '').toLowerCase();
-  const baseLabel = String(product.unit || '').toLowerCase();
+  const effectivePackUnit =
+    purchaseUnitOverride || product.packUnit || product.unit;
+  const packConversion = Math.max(
+    1,
+    Number(unitsPerPurchaseOverride || product.packConversion || 1),
+  );
+  const entryLabel = normalizeWarungUnit(historyEntry.unitLabel);
+  const packLabel = normalizeWarungUnit(effectivePackUnit);
+  const baseLabel = normalizeWarungUnit(product.unit);
 
-  if (!packLabel || entryLabel === packLabel) return price;
-  if (entryLabel === baseLabel && packConversion > 1) return price * packConversion;
-  return price;
+  if (!packLabel || isEquivalentUnit(entryLabel, packLabel)) return price;
+  if (isEquivalentUnit(entryLabel, baseLabel)) {
+    if (isEquivalentUnit(packLabel, baseLabel)) return price;
+    if (!conversionUnknown && packConversion > 1) return price * packConversion;
+    return null;
+  }
+  return null;
 }
 
-function buildWaPoDraft(storeName, supplierName, items, estimatedTotal) {
+export function buildWaPoDraft(storeName, supplierName, items, estimatedTotal) {
   const hasMissingPrice = items.some(
     (it) => it.unitPriceEstimate === null || it.unitPriceEstimate === undefined,
   );
-  const lines = items.map(
-    (it) =>
-      `- ${it.productName}: ${it.qtyPacks} ${it.purchaseUnit} (${it.qtyPacks * it.unitsPerPurchase} ${it.sellUnit})`,
-  );
+  const lines = items.map((it) => {
+    const showConversion =
+      !it.conversionUnknown &&
+      Number(it.unitsPerPurchase || 1) > 1 &&
+      !isEquivalentUnit(it.purchaseUnit, it.sellUnit);
+    return showConversion
+      ? `- ${it.productName}: ${it.qtyPacks} ${it.purchaseUnit} (${it.qtyPacks * it.unitsPerPurchase} ${it.sellUnit})`
+      : `- ${it.productName}: ${it.qtyPacks} ${it.purchaseUnit}`;
+  });
   const closing = hasMissingPrice
     ? 'Mohon info total harga terbaru dan jadwal kirim ya. Terima kasih.'
     : `Estimasi total sekitar ${formatRupiahPlain(estimatedTotal)}. Mohon konfirmasi ketersediaan dan jadwal kirim ya. Terima kasih.`;
@@ -505,6 +750,7 @@ export function createWriteTools({
   rawPrompt,
   executedTools,
   collectedPendingCards,
+  resolvedPendingEvents = null,
 }) {
   const storeId = store.id;
 
@@ -526,7 +772,11 @@ export function createWriteTools({
       rawPrompt,
       ...config,
     });
-    upsertCollectedCard(card);
+    upsertCollectedCard({
+      ...card,
+      deduplicated: Boolean(deduplicated),
+      updated: Boolean(updated),
+    });
     return {
       status: 'pending_hitl',
       deduplicated: Boolean(deduplicated),
@@ -536,19 +786,182 @@ export function createWriteTools({
       note: updated
         ? card.riskLevel === 'high'
           ? 'Kartu pending yang sama SUDAH diperbarui dengan data terbaru. Wajib PIN 6 digit di layar.'
-          : 'Kartu pending yang sama SUDAH diperbarui dengan data terbaru. Minta user cek lalu konfirmasi atau ucapkan OK.'
+          : 'Kartu pending yang sama SUDAH diperbarui dengan data terbaru. Minta user cek lalu konfirmasi atau ucapkan oke.'
         : deduplicated
           ? 'Kartu pending yang sama SUDAH ada di layar tanpa perubahan baru. JANGAN buat duplikat; minta user mengonfirmasi kartu tersebut.'
           : card.riskLevel === 'high'
             ? 'BELUM dijalankan. Wajib PIN 6 digit di layar.'
-            : 'BELUM disimpan. Minta konfirmasi atau ucapkan OK.',
+            : 'BELUM disimpan. Minta konfirmasi atau ucapkan oke.',
     };
   };
 
   return {
+    // ── RESOLUSI KARTU PENDING (FALLBACK KONFIRMASI / BATAL CERDAS) ────
+    resolvePendingAction: tool({
+      description:
+        'Eksekusi (approve) atau batalkan (reject) kartu HITL yang sedang pending ketika user memberikan persetujuan/konfirmasi natural (termasuk variasi bahasa/typo seperti "okei", "gas", "bungkus", "simpan yg X aja") atau minta membatalkan sebagian/semua kartu. GUARDRAIL MUTLAK: kartu risiko high TIDAK PERNAH bisa di-approve lewat tool ini (wajib PIN 6 digit di layar).',
+      inputSchema: z.object({
+        decision: z.enum(['approve', 'reject']),
+        scope: z
+          .enum(['latest_batch', 'all', 'specific'])
+          .nullish()
+          .describe(
+            'latest_batch = kartu dari giliran terakhir (default), all = semua kartu pending, specific = kartu tertentu sesuai targetName.',
+          ),
+        targetName: optStr().describe(
+          'Nama produk, supplier, pelanggan, atau judul kartu jika scope="specific".',
+        ),
+      }),
+      execute: async ({ decision, scope, targetName }) => {
+        executedTools.push('resolvePendingAction');
+        const pendingRows = await listPendingActionRows(storeId);
+        if (pendingRows.length === 0) {
+          return {
+            status: 'validation_error',
+            message: 'Saat ini tidak ada kartu konfirmasi yang sedang menunggu.',
+          };
+        }
+
+        const effectiveScope = scope || (targetName ? 'specific' : 'latest_batch');
+        let targetRows = [];
+
+        if (effectiveScope === 'all') {
+          targetRows = [...pendingRows];
+        } else if (effectiveScope === 'specific' && String(targetName || '').trim()) {
+          const needle = String(targetName).trim().toLowerCase();
+          targetRows = pendingRows.filter((row) => {
+            const p =
+              row.actionPayload && typeof row.actionPayload === 'object'
+                ? row.actionPayload
+                : {};
+            const haystack = [
+              row.actionSummary,
+              p.cardTitle,
+              p.name,
+              p.productName,
+              p.supplierName,
+              p.customerName,
+              p.productData?.name,
+            ]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase();
+            return haystack.includes(needle);
+          });
+          if (targetRows.length === 0) {
+            return {
+              status: 'validation_error',
+              message: `Kartu pending untuk "${targetName}" tidak ditemukan di antrean saat ini.`,
+            };
+          }
+        } else {
+          const latest = pendingRows[0];
+          const latestTs = latest.createdAt
+            ? new Date(latest.createdAt).getTime()
+            : Date.now();
+          const latestPrompt = String(latest.rawPrompt || '').trim().toLowerCase();
+          targetRows = pendingRows.filter((row) => {
+            if (row.id === latest.id) return true;
+            const rowTs = row.createdAt ? new Date(row.createdAt).getTime() : 0;
+            const diffMs = Math.abs(latestTs - rowTs);
+            const rowPrompt = String(row.rawPrompt || '').trim().toLowerCase();
+            if (
+              latestPrompt &&
+              rowPrompt &&
+              rowPrompt === latestPrompt &&
+              diffMs <= 60_000
+            ) {
+              return true;
+            }
+            return diffMs <= 15_000;
+          });
+        }
+
+        if (decision === 'reject') {
+          const cancelled = [];
+          for (const row of [...targetRows].reverse()) {
+            try {
+              const rej = await rejectPendingAction(storeId, row);
+              cancelled.push(rej);
+              if (resolvedPendingEvents?.cancelled) {
+                resolvedPendingEvents.cancelled.push(rej);
+              }
+            } catch (err) {
+              console.error('resolvePendingAction reject error:', err?.message || err);
+            }
+          }
+          return {
+            status: 'resolved',
+            decision: 'reject',
+            count: cancelled.length,
+            message:
+              cancelled.length === 1
+                ? cancelled[0].reply
+                : `${cancelled.length} kartu konfirmasi berhasil dibatalkan.`,
+          };
+        }
+
+        // decision === 'approve': GUARDRAIL KETAT, lewati semua high-risk
+        const executableRows = targetRows
+          .filter((r) => r.riskLevel === 'low' || r.riskLevel === 'medium')
+          .reverse();
+        const skippedHighRows = targetRows
+          .filter((r) => r.riskLevel === 'high')
+          .reverse();
+
+        if (executableRows.length === 0) {
+          return {
+            status: 'validation_error',
+            requiresPin: true,
+            message:
+              'Kartu konfirmasi tersebut berisiko tinggi sehingga tidak bisa disetujui lewat suara atau chat. Minta user memeriksa kartu di layar dan memasukkan PIN 6 digit.',
+          };
+        }
+
+        const approvalMethod =
+          inputSource === 'voice' ? 'voice_ok' : 'direct_click';
+        const executed = [];
+        const errors = [];
+
+        for (const row of executableRows) {
+          try {
+            const resExec = await executePendingAction(storeId, row, {
+              approvalMethod,
+            });
+            executed.push(resExec);
+            if (resolvedPendingEvents?.executed) {
+              resolvedPendingEvents.executed.push(resExec);
+            }
+          } catch (err) {
+            errors.push(err?.message || 'Gagal mengeksekusi tindakan.');
+          }
+        }
+
+        const resultsSummary = executed
+          .map((e) => e.executionResult)
+          .filter(Boolean)
+          .join(' ');
+        const highNote =
+          skippedHighRows.length > 0
+            ? ` Ada ${skippedHighRows.length} aksi berisiko tinggi yang dilewati karena wajib verifikasi PIN 6 digit di layar.`
+            : '';
+        const errNote =
+          errors.length > 0 ? ` Gagal: ${errors.join(' ')}` : '';
+
+        return {
+          status: 'resolved',
+          decision: 'approve',
+          count: executed.length,
+          skippedHighCount: skippedHighRows.length,
+          message: `${resultsSummary}${errNote}${highNote}`.trim(),
+        };
+      },
+    }),
+
     // ── RISIKO RENDAH ──────────────────────────────────────────────────
     recordSale: tool({
-      description: 'HITL low: catat penjualan (tunai/kasbon).',
+      description:
+        'HITL low: catat penjualan (tunai/kasbon). Isi unit jika user menyebut satuan kemasan grosir (mis. dus/slop/pak).',
       inputSchema: z.object({
         paymentMethod: z.enum(['tunai', 'kasbon']),
         items: z
@@ -556,6 +969,9 @@ export function createWriteTools({
             z.object({
               productName: z.string(),
               qty: z.number().int().positive(),
+              unit: optStr().describe(
+                'Satuan jika user menyebut kemasan grosir seperti dus, slop, pak, atau renceng.',
+              ),
             }),
           )
           .min(1),
@@ -572,10 +988,26 @@ export function createWriteTools({
             return { status: 'validation_error', message: resolved.error };
           }
           const prod = resolved.product;
+          let effectiveQty = Number(reqItem.qty);
+          const reqUnit = normalizeWarungUnit(reqItem.unit);
+          if (reqUnit && !isEquivalentUnit(reqUnit, prod.unit)) {
+            if (
+              prod.packUnit &&
+              isEquivalentUnit(reqUnit, prod.packUnit) &&
+              Number(prod.packConversion || 1) > 1
+            ) {
+              effectiveQty = effectiveQty * Number(prod.packConversion);
+            } else if (WHOLESALE_PACK_UNITS.has(reqUnit)) {
+              return {
+                status: 'validation_error',
+                message: `Produk ${prod.name} belum memiliki pengaturan isi per ${reqUnit} (satuan jualnya ${prod.unit}). Tanyakan ke user 1 ${reqUnit} ${prod.name} isinya berapa ${prod.unit} supaya jumlah penjualan dan stoknya tepat.`,
+              };
+            }
+          }
           const prev = incomingById.get(prod.id);
           incomingById.set(prod.id, {
             product: prod,
-            qty: (prev?.qty || 0) + Number(reqItem.qty),
+            qty: (prev?.qty || 0) + effectiveQty,
           });
         }
 
@@ -1187,13 +1619,24 @@ export function createWriteTools({
     }),
 
     draftPurchaseOrder: tool({
-      description: 'HITL medium: draf PO restock & teks WA (3-Tier supplier).',
+      description:
+        'HITL medium: buat draf PO restock & teks WA ke supplier (3-Tier matching). WAJIB isi purchaseUnit sesuai satuan yang diminta user (mis. dus, karton, slop, pak, botol, pcs) dan unitsPerPack bila user menyebut isi per kemasannya.',
       inputSchema: z.object({
         items: z
           .array(
             z.object({
               productName: z.string(),
-              qtyPacks: optIntPos(),
+              qtyPacks: optIntPos().describe(
+                'Jumlah yang dipesan dalam purchaseUnit (mis. 3 untuk "3 dus").',
+              ),
+              qty: optIntPos().describe('Alias untuk qtyPacks.'),
+              purchaseUnit: optStr().describe(
+                'Satuan pembelian persis sesuai permintaan user (mis. dus, karton, slop, bal, pak, renceng, lusin, kg, botol, pcs). Jangan ganti dus menjadi pcs.',
+              ),
+              unit: optStr().describe('Alias untuk purchaseUnit.'),
+              unitsPerPack: optIntPos().describe(
+                'Isi satuan jual per 1 purchaseUnit jika disebutkan user (mis. 12 atau 24).',
+              ),
             }),
           )
           .min(1),
@@ -1208,6 +1651,7 @@ export function createWriteTools({
           (restockData.recommendations || []).map((r) => [r.productId, r]),
         );
 
+        const isSingleItem = items.length === 1;
         const resolvedProducts = [];
         for (const reqItem of items) {
           const resolved = await resolveActiveProduct(storeId, reqItem);
@@ -1215,13 +1659,23 @@ export function createWriteTools({
             return { status: 'validation_error', message: resolved.error };
           }
           const rec = recByProductId.get(resolved.product.id);
-          const qtyPacks = reqItem.qtyPacks
-            ? Math.max(1, Math.floor(reqItem.qtyPacks))
+          const rawQty = reqItem.qtyPacks ?? reqItem.qty;
+          const qtyPacks = rawQty
+            ? Math.max(1, Math.floor(rawQty))
             : rec?.suggestedPackQty || 1;
+          const unitInfo = resolvePoItemUnitAndConversion({
+            product: resolved.product,
+            requestedUnit: reqItem.purchaseUnit || reqItem.unit || null,
+            requestedUnitsPerPack: reqItem.unitsPerPack ?? null,
+            rawPrompt,
+            qtyPacks,
+            isSingleItem,
+          });
           resolvedProducts.push({
             product: resolved.product,
             qtyPacks,
             rec,
+            ...unitInfo,
           });
         }
 
@@ -1309,10 +1763,21 @@ export function createWriteTools({
         let estimatedTotal = 0;
         let hasPrice = false;
         const cardItems = [];
-        for (const { product, qtyPacks } of resolvedProducts) {
+        for (const {
+          product,
+          qtyPacks,
+          purchaseUnit,
+          unitsPerPurchase,
+          conversionUnknown,
+        } of resolvedProducts) {
           const refUnitPrice = computeRefPackPrice(
             latestPriceByProd.get(product.id),
             product,
+            {
+              purchaseUnitOverride: purchaseUnit,
+              unitsPerPurchaseOverride: unitsPerPurchase,
+              conversionUnknown,
+            },
           );
           if (refUnitPrice !== null) {
             estimatedTotal += refUnitPrice * qtyPacks;
@@ -1323,10 +1788,12 @@ export function createWriteTools({
             productName: product.name,
             qtyPacks,
             qtyOrdered: qtyPacks,
-            purchaseUnit: product.packUnit || product.unit,
-            unitsPerPurchase: Math.max(1, Number(product.packConversion || 1)),
+            purchaseUnit,
+            unitsPerPurchase,
+            conversionUnknown,
             sellUnit: product.unit,
             unitPriceEstimate: refUnitPrice ?? 0,
+            hasRefPrice: refUnitPrice !== null,
           });
         }
 
@@ -1338,9 +1805,7 @@ export function createWriteTools({
                 targetSupplier.name,
                 cardItems.map((c) => ({
                   ...c,
-                  unitPriceEstimate: latestPriceByProd.has(c.productId)
-                    ? c.unitPriceEstimate
-                    : null,
+                  unitPriceEstimate: c.hasRefPrice ? c.unitPriceEstimate : null,
                 })),
                 estimatedTotal,
               );
@@ -1357,6 +1822,8 @@ export function createWriteTools({
             items: cardItems.map((c) => ({
               productId: c.productId,
               qtyPacks: c.qtyPacks,
+              packUnit: c.purchaseUnit,
+              packConversion: c.unitsPerPurchase,
             })),
             waMessageDraft: finalDraftMsg,
             estimatedTotal: hasPrice ? estimatedTotal : null,
@@ -1398,7 +1865,11 @@ export function createWriteTools({
           return { status: 'validation_error', message: res.error };
         }
         const { card, deduplicated, updated } = res;
-        upsertCollectedCard(card);
+        upsertCollectedCard({
+          ...card,
+          deduplicated: Boolean(deduplicated),
+          updated: Boolean(updated),
+        });
         return {
           status: 'pending_hitl',
           deduplicated: Boolean(deduplicated),
@@ -1647,7 +2118,8 @@ export function createWriteTools({
 
     // ── GROUPED VOICE-TO-ACTION TOOLS ──────────────────────────────────
     manageSupplier: tool({
-      description: 'HITL supplier: create/update (medium), delete (high PIN).',
+      description:
+        'HITL supplier: create/update (medium), delete (high PIN). Sertakan productNames jika user sekalian ingin menghubungkan satu atau beberapa produk ke supplier ini dalam 1 kartu.',
       inputSchema: z.object({
         action: z.enum(['create', 'update', 'delete']),
         supplierName: optStr(),
@@ -1655,6 +2127,9 @@ export function createWriteTools({
         whatsappNumber: optStr(),
         specialtyCategories: optStrArr(),
         notes: optStr(),
+        productNames: optStrArr().describe(
+          'Daftar nama produk yang ingin langsung dihubungkan (default supplier) ke supplier ini pada saat create atau update.',
+        ),
       }),
       execute: async ({
         action,
@@ -1664,8 +2139,27 @@ export function createWriteTools({
         whatsappNumber,
         specialtyCategories,
         notes,
+        productNames,
       }) => {
         executedTools.push('manageSupplier');
+
+        const resolveLinkedProducts = async (namesArr) => {
+          const list = parseStringArray(namesArr);
+          if (list.length === 0) return { products: [] };
+          const seenIds = new Set();
+          const matched = [];
+          for (const prodQuery of list) {
+            const res = await resolveActiveProduct(storeId, {
+              productName: prodQuery,
+            });
+            if (res.error) return { error: res.error };
+            if (res.product && !seenIds.has(res.product.id)) {
+              seenIds.add(res.product.id);
+              matched.push(res.product);
+            }
+          }
+          return { products: matched };
+        };
 
         if (action === 'create') {
           const cleanName = String(name || supplierName || '').trim();
@@ -1679,14 +2173,28 @@ export function createWriteTools({
               message: 'Nomor WA/telepon supplier tidak valid (gunakan 08... atau 628...).',
             };
           }
+          const linkedRes = await resolveLinkedProducts(productNames);
+          if (linkedRes.error) {
+            return { status: 'validation_error', message: linkedRes.error };
+          }
+          const linkedProducts = linkedRes.products;
+          const linkedProductIds = linkedProducts.map((p) => p.id);
+          const linkedProductNames = linkedProducts.map((p) => p.name);
+
           const categories = parseStringArray(specialtyCategories);
           const cleanNotes = notes ? String(notes).trim() : null;
 
           return registerPending({
             toolName: 'manageSupplier',
             riskLevel: 'medium',
-            actionSummary: `Tambah supplier ${cleanName} (${normalizedWa})`,
-            reasoning: 'Menambahkan supplier baru ke direktori warung.',
+            actionSummary:
+              linkedProductNames.length > 0
+                ? `Tambah supplier ${cleanName} (${normalizedWa}) & hubungkan ${linkedProductNames.length} produk`
+                : `Tambah supplier ${cleanName} (${normalizedWa})`,
+            reasoning:
+              linkedProductNames.length > 0
+                ? `Menambahkan supplier baru sekaligus menghubungkannya ke ${linkedProductNames.join(', ')}.`
+                : 'Menambahkan supplier baru ke direktori warung.',
             actionPayload: {
               toolName: 'manageSupplier',
               action: 'create',
@@ -1694,17 +2202,32 @@ export function createWriteTools({
               whatsappNumber: normalizedWa,
               specialtyCategories: categories,
               notes: cleanNotes,
+              linkProductIds: linkedProductIds,
+              linkedProductNames,
               cardTitle: `Tambah Supplier · ${cleanName}`,
-              cardDescription: 'Menyimpan kontak supplier baru.',
+              cardDescription:
+                linkedProductNames.length > 0
+                  ? `Menyimpan supplier baru & menghubungkan ${linkedProductNames.length} produk.`
+                  : 'Menyimpan kontak supplier baru.',
               primaryLabel: 'Simpan Supplier',
               cardArgs: {
                 supplierName: cleanName,
                 supplierPhone: normalizedWa,
+                linkedProducts: linkedProductNames,
                 fieldChanges: [
                   { label: 'Nama Supplier', before: '-', after: cleanName },
                   { label: 'Nomor WhatsApp', before: '-', after: normalizedWa },
                   ...(categories.length > 0
                     ? [{ label: 'Kategori', before: '-', after: categories.join(', ') }]
+                    : []),
+                  ...(linkedProductNames.length > 0
+                    ? [
+                        {
+                          label: 'Produk Terhubung',
+                          before: '-',
+                          after: linkedProductNames.join(', '),
+                        },
+                      ]
                     : []),
                   ...(cleanNotes ? [{ label: 'Catatan', before: '-', after: cleanNotes }] : []),
                 ],
@@ -1809,7 +2332,22 @@ export function createWriteTools({
           });
         }
 
-        if (Object.keys(updates).length === 0) {
+        const linkedRes = await resolveLinkedProducts(productNames);
+        if (linkedRes.error) {
+          return { status: 'validation_error', message: linkedRes.error };
+        }
+        const linkedProducts = linkedRes.products;
+        const linkedProductIds = linkedProducts.map((p) => p.id);
+        const linkedProductNames = linkedProducts.map((p) => p.name);
+        if (linkedProductNames.length > 0) {
+          fieldChanges.push({
+            label: 'Produk Terhubung',
+            before: '-',
+            after: linkedProductNames.join(', '),
+          });
+        }
+
+        if (Object.keys(updates).length === 0 && linkedProductIds.length === 0) {
           const viaText = resolved.matchedViaProduct
             ? `Supplier untuk ${resolved.matchedViaProduct.name} adalah ${sup.name}`
             : `Supplier ${sup.name} ditemukan`;
@@ -1826,8 +2364,14 @@ export function createWriteTools({
           toolName: 'manageSupplier',
           riskLevel: 'medium',
           referenceCode: updates.whatsappNumber || sup.whatsappNumber,
-          actionSummary: `Ubah data supplier ${sup.name}`,
-          reasoning: 'Perubahan data kontak atau kategori supplier menunggu konfirmasi pemilik.',
+          actionSummary:
+            Object.keys(updates).length === 0 && linkedProductNames.length > 0
+              ? `Hubungkan ${linkedProductNames.length} produk ke supplier ${sup.name}`
+              : `Ubah data supplier ${sup.name}`,
+          reasoning:
+            linkedProductNames.length > 0
+              ? `Menghubungkan produk (${linkedProductNames.join(', ')}) ke supplier ${sup.name}.`
+              : 'Perubahan data kontak atau kategori supplier menunggu konfirmasi pemilik.',
           actionPayload: {
             toolName: 'manageSupplier',
             action: 'update',
@@ -1835,6 +2379,8 @@ export function createWriteTools({
             supplierName: updates.name || sup.name,
             whatsappNumber: updates.whatsappNumber || sup.whatsappNumber,
             updates,
+            linkProductIds: linkedProductIds,
+            linkedProductNames,
             cardTitle: `Ubah Supplier · ${sup.name}`,
             cardDescription: `Memperbarui ${fieldChanges.map((f) => f.label.toLowerCase()).join(', ')} supplier.`,
             primaryLabel: 'Simpan Perubahan',
@@ -1842,6 +2388,7 @@ export function createWriteTools({
               supplierId: sup.id,
               supplierName: updates.name || sup.name,
               supplierPhone: updates.whatsappNumber || sup.whatsappNumber,
+              linkedProducts: linkedProductNames,
               fieldChanges,
             },
           },
@@ -1867,6 +2414,12 @@ export function createWriteTools({
           'Kategori produk warung (Air Mineral, Minuman Kemasan, Makanan Ringan, Sembako, Rokok, atau Lainnya). Pilih otomatis kategori paling cocok jika user tidak menyebut secara eksplisit.',
         ),
         unit: optStr().describe('Satuan jual, misal pcs, botol, bungkus, pouch, kg.'),
+        packUnit: optStr().describe(
+          'Satuan beli/grosir jika disebutkan (misal dus, karton, slop, bal, renceng, pak).',
+        ),
+        packConversion: optIntPos().describe(
+          'Isi satuan jual per 1 satuan beli/grosir jika disebutkan (misal 24 untuk 1 dus isi 24 botol).',
+        ),
         sellPrice: optIntPos(),
         costPrice: optIntNonNeg(),
         stock: optIntNonNeg().describe(
@@ -2133,6 +2686,18 @@ export function createWriteTools({
             { label: 'Harga Modal', before: '-', after: formatRupiahPlain(productData.costPrice) },
             { label: 'Stok Awal', before: '-', after: `${productData.stock} ${productData.unit}` },
             { label: 'Stok Minimum', before: '-', after: `${productData.minStock} ${productData.unit}` },
+            ...(productData.packUnit
+              ? [
+                  {
+                    label: 'Satuan Kemasan',
+                    before: '-',
+                    after:
+                      productData.packConversion > 1
+                        ? `1 ${productData.packUnit} = ${productData.packConversion} ${productData.unit}`
+                        : productData.packUnit,
+                  },
+                ]
+              : []),
             ...(effectiveSupplier
               ? [{ label: 'Supplier Default', before: '-', after: effectiveSupplier.name }]
               : []),
@@ -2233,6 +2798,23 @@ export function createWriteTools({
         if (input.unit != null && String(input.unit).trim()) {
           updates.unit = String(input.unit).trim();
           fieldChanges.push({ label: 'Satuan Jual', before: prod.unit, after: updates.unit });
+        }
+        if (input.packUnit != null && String(input.packUnit).trim()) {
+          updates.packUnit = normalizeWarungUnit(input.packUnit);
+          fieldChanges.push({
+            label: 'Satuan Kemasan',
+            before: prod.packUnit || '-',
+            after: updates.packUnit,
+          });
+        }
+        if (input.packConversion != null && Number(input.packConversion) > 0) {
+          updates.packConversion = Math.floor(Number(input.packConversion));
+          const packLabel = updates.packUnit || prod.packUnit || 'kemasan';
+          fieldChanges.push({
+            label: 'Isi per Kemasan',
+            before: prod.packConversion ? `${prod.packConversion} ${prod.unit}` : '-',
+            after: `${updates.packConversion} ${updates.unit || prod.unit}/${packLabel}`,
+          });
         }
         if (input.sellPrice != null) {
           updates.sellPrice = input.sellPrice;
@@ -2412,7 +2994,8 @@ export function createWriteTools({
     }),
 
     receivePurchaseOrder: tool({
-      description: 'HITL medium: terima barang PO (po) atau langsung (direct).',
+      description:
+        'HITL medium: terima barang PO (po) atau langsung (direct). Isi unitsPerPack jika menerima kemasan grosir (mis. dus) yang belum memiliki isi per kemasan di data produk.',
       inputSchema: z.object({
         mode: z.enum(['po', 'direct']),
         poCode: optStr(),
@@ -2423,6 +3006,9 @@ export function createWriteTools({
               productName: z.string(),
               qtyPacks: z.number().int().positive(),
               unitPrice: optIntPos(),
+              unitsPerPack: optIntPos().describe(
+                'Isi satuan jual per 1 kemasan (mis. 12 atau 24) bila belum diatur di produk.',
+              ),
             }),
           )
           .nullish(),
@@ -2466,6 +3052,45 @@ export function createWriteTools({
             : [];
           const prodMap = new Map(prodRows.map((p) => [p.id, p]));
 
+          const resolvePoItemReceiveConv = (poItem, prod, explicitUnitsPerPack = null) => {
+            if (isEquivalentUnit(poItem.packUnit, prod.unit)) {
+              return { conversion: 1, needsClarification: false };
+            }
+            if (explicitUnitsPerPack && explicitUnitsPerPack > 1) {
+              return { conversion: explicitUnitsPerPack, needsClarification: false };
+            }
+            const inferredFromPrompt = extractPackConversionFromPrompt(
+              rawPrompt,
+              poItem.packUnit,
+            );
+            if (inferredFromPrompt && inferredFromPrompt > 1) {
+              return { conversion: inferredFromPrompt, needsClarification: false };
+            }
+            const derivedFromPo =
+              Number(poItem.qtyPacks || 0) > 0 && Number(poItem.qtyBaseUnits || 0) > 0
+                ? Math.max(
+                    1,
+                    Math.round(
+                      Number(poItem.qtyBaseUnits) / Number(poItem.qtyPacks),
+                    ),
+                  )
+                : 1;
+            if (derivedFromPo > 1) {
+              return { conversion: derivedFromPo, needsClarification: false };
+            }
+            if (
+              prod.packUnit &&
+              isEquivalentUnit(poItem.packUnit, prod.packUnit) &&
+              Number(prod.packConversion || 1) > 1
+            ) {
+              return {
+                conversion: Math.max(1, Number(prod.packConversion || 1)),
+                needsClarification: false,
+              };
+            }
+            return { conversion: 1, needsClarification: true };
+          };
+
           const serviceItems = [];
           const changes = [];
           const impacts = [];
@@ -2479,10 +3104,19 @@ export function createWriteTools({
               if (remainingPacks <= 0) continue;
               const prod = prodMap.get(poItem.productId);
               if (!prod) continue;
-              const addedBase = remainingPacks * Math.max(1, Number(prod.packConversion || 1));
+              const convInfo = resolvePoItemReceiveConv(poItem, prod, null);
+              if (convInfo.needsClarification) {
+                return {
+                  status: 'validation_error',
+                  needsClarification: true,
+                  message: `Untuk mencatat penerimaan ${remainingPacks} ${poItem.packUnit} ${prod.name}, 1 ${poItem.packUnit} isinya berapa ${prod.unit} ya supaya penambahan stoknya tepat?`,
+                };
+              }
+              const addedBase = remainingPacks * convInfo.conversion;
               serviceItems.push({
                 productId: prod.id,
                 qtyReceivedNow: remainingPacks,
+                ...(convInfo.conversion > 1 ? { unitsPerPack: convInfo.conversion } : {}),
               });
               changes.push({
                 productId: prod.id,
@@ -2491,8 +3125,12 @@ export function createWriteTools({
                 afterQty: Number(prod.stock) + addedBase,
                 sellUnit: prod.unit,
               });
+              const unitDetail =
+                !isEquivalentUnit(poItem.packUnit, prod.unit) && convInfo.conversion > 1
+                  ? ` (+${addedBase} ${prod.unit})`
+                  : '';
               impacts.push(
-                `${prod.name}: +${remainingPacks} ${poItem.packUnit} (+${addedBase} ${prod.unit}).`,
+                `${prod.name}: +${remainingPacks} ${poItem.packUnit}${unitDetail}.`,
               );
             }
           } else {
@@ -2507,10 +3145,23 @@ export function createWriteTools({
                   message: `Produk ${prod.name} tidak ada di pesanan ${po.poCode}.`,
                 };
               }
-              const addedBase = reqItem.qtyPacks * Math.max(1, Number(prod.packConversion || 1));
+              const convInfo = resolvePoItemReceiveConv(
+                poItem,
+                prod,
+                reqItem.unitsPerPack ?? null,
+              );
+              if (convInfo.needsClarification) {
+                return {
+                  status: 'validation_error',
+                  needsClarification: true,
+                  message: `Untuk mencatat penerimaan ${reqItem.qtyPacks} ${poItem.packUnit} ${prod.name}, 1 ${poItem.packUnit} isinya berapa ${prod.unit} ya supaya penambahan stoknya tepat?`,
+                };
+              }
+              const addedBase = reqItem.qtyPacks * convInfo.conversion;
               serviceItems.push({
                 productId: prod.id,
                 qtyReceivedNow: reqItem.qtyPacks,
+                ...(convInfo.conversion > 1 ? { unitsPerPack: convInfo.conversion } : {}),
                 ...(reqItem.unitPrice ? { actualUnitPrice: reqItem.unitPrice } : {}),
               });
               changes.push({
@@ -2520,8 +3171,12 @@ export function createWriteTools({
                 afterQty: Number(prod.stock) + addedBase,
                 sellUnit: prod.unit,
               });
+              const unitDetail =
+                !isEquivalentUnit(poItem.packUnit, prod.unit) && convInfo.conversion > 1
+                  ? ` (+${addedBase} ${prod.unit})`
+                  : '';
               impacts.push(
-                `${prod.name}: +${reqItem.qtyPacks} ${poItem.packUnit} (+${addedBase} ${prod.unit})${reqItem.unitPrice ? ` @ ${formatRupiahPlain(reqItem.unitPrice)}` : ''}.`,
+                `${prod.name}: +${reqItem.qtyPacks} ${poItem.packUnit}${unitDetail}${reqItem.unitPrice ? ` @ ${formatRupiahPlain(reqItem.unitPrice)}` : ''}.`,
               );
             }
           }

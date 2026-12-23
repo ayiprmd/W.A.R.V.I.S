@@ -15,6 +15,8 @@ const poItemSchema = z.object({
     .number()
     .int('Jumlah pesanan harus berupa bilangan bulat.')
     .min(1, 'Jumlah pesanan minimal 1 kemasan.'),
+  packUnit: z.string().trim().min(1).optional(),
+  packConversion: z.coerce.number().int().min(1).optional(),
 });
 
 const createPoSchema = z.object({
@@ -56,6 +58,7 @@ const receiveItemSchema = z
       .min(0, 'Harga beli aktual tidak boleh negatif.')
       .nullable()
       .optional(),
+    unitsPerPack: z.coerce.number().int().min(1).nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (
@@ -73,6 +76,7 @@ const receiveItemSchema = z
     productId: data.productId,
     receivedQtyPacks: data.receivedQtyPacks,
     qtyReceivedNow: data.qtyReceivedNow,
+    unitsPerPack: data.unitsPerPack ?? null,
     actualUnitPrice:
       data.actualUnitPrice !== undefined
         ? data.actualUnitPrice

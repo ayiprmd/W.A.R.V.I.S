@@ -242,10 +242,42 @@ export function normalizeTextForIndonesianTTS(rawText) {
       /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*pcs\b/giu,
       (_, qty) => `${unitQuantityToIndonesianWords(qty)} buah`,
     )
+    .replace(
+      /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*btl\b/giu,
+      (_, qty) => `${unitQuantityToIndonesianWords(qty)} botol`,
+    )
+    .replace(
+      /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*bks\b/giu,
+      (_, qty) => `${unitQuantityToIndonesianWords(qty)} bungkus`,
+    )
+    .replace(
+      /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*rtg\b/giu,
+      (_, qty) => `${unitQuantityToIndonesianWords(qty)} renceng`,
+    )
+    .replace(
+      /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*krt\b/giu,
+      (_, qty) => `${unitQuantityToIndonesianWords(qty)} karton`,
+    )
+    .replace(
+      /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*lsn\b/giu,
+      (_, qty) => `${unitQuantityToIndonesianWords(qty)} lusin`,
+    )
+    .replace(
+      /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*sct\b/giu,
+      (_, qty) => `${unitQuantityToIndonesianWords(qty)} saset`,
+    )
+    .replace(
+      /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*ltr\b/giu,
+      (_, qty) => `${unitQuantityToIndonesianWords(qty)} liter`,
+    )
     .replace(/\s*\/\s*hari\b/gi, ' per hari')
     .replace(/\bpcs\b/gi, 'buah')
+    .replace(/\bbtl\b/gi, 'botol')
+    .replace(/\bbks\b/gi, 'bungkus')
+    .replace(/\brtg\b/gi, 'renceng')
     .replace(/\bWA\b/gi, 'WhatsApp')
     .replace(/\bPO\b/gi, 'pesanan')
+    .replace(/\bOK\b/g, 'oke')
     .replace(/\bpesanan\s+pesanan\b/gi, 'pesanan')
     .replace(
       /(?<=[\p{L}\p{N}])\s*\(\s*(?:mode\s+)?sandbox\s*\)/giu,
@@ -301,12 +333,21 @@ export function normalizeTextForIndonesianTTS(rawText) {
     },
   );
 
-  // 5. Rapikan spasi, tanda kurung kosong, tanda hubung yatim, dan tanda baca.
+  // 5. Hilangkan simbol pemisah UI (·, •, |) dan kurung tersisa agar TTS tidak menjeda patah-patah.
   text = text
     .replace(/\(\s*\)/g, ' ')
+    // Ubah pemisah middle-dot/bullet/pipe di tengah teks menjadi spasi halus (tanpa jeda kaku)
+    .replace(/\s*[·•|]\s*/g, ' ')
+    // Ubah kurung tersisa "kata (detail) lanjutan" -> "kata, detail, lanjutan" & "kata (detail)." -> "kata, detail."
+    .replace(/(?<=[\p{L}\p{N}])\s*\(\s*([^()]+?)\s*\)(?=\s+[\p{L}\p{N}])/gu, ', $1,')
+    .replace(/(?<=[\p{L}\p{N}])\s*\(\s*([^()]+?)\s*\)/gu, ', $1')
+    .replace(/\(\s*([^()]+?)\s*\)/g, '$1')
+    // Rapikan ellipsis / titik ganda agar tidak memicu jeda panjang tak wajar
+    .replace(/\.{2,}/g, '.')
     .replace(/[ \t]+/g, ' ')
-    .replace(/\s+[·•—–-]\s+(?=[,.;:!?]|$)/g, '')
+    .replace(/\s+[—–-]\s+(?=[,.;:!?]|$)/g, '')
     .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/,\s*([,.;:!?])/g, '$1')
     .replace(/^[\s,.;:·•—–-]+/, '')
     .replace(/\s+/g, ' ')
     .trim();

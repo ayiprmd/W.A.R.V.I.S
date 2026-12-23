@@ -266,9 +266,28 @@ export function HITLCard({
               const isPo = card.toolName === 'draftPurchaseOrder';
               const qty = isPo ? item.qtyOrdered : item.qty;
               const unit = isPo ? item.purchaseUnit : item.sellUnit;
+              const hasPoRefPrice = isPo
+                ? item.hasRefPrice !== undefined
+                  ? Boolean(item.hasRefPrice)
+                  : Number(item.unitPriceEstimate || 0) > 0
+                : true;
               const rowSubtotal = isPo
                 ? Number(item.qtyOrdered || 1) * Number(item.unitPriceEstimate || 0)
                 : Number(item.subtotal ?? Number(item.qty || 1) * Number(item.sellPrice || 0));
+
+              const normUnit = (v) => {
+                const s = String(v || '').trim().toLowerCase();
+                return s === 'buah' || s === 'biji' || s === 'pc' ? 'pcs' : s;
+              };
+              const isDifferentUnit =
+                Boolean(unit) &&
+                Boolean(item.sellUnit) &&
+                normUnit(unit) !== normUnit(item.sellUnit);
+              const unitsPerPack = Number(item.unitsPerPurchase || 1);
+              const showPoConversion = isPo && isDifferentUnit && unitsPerPack > 1;
+              const isPoConversionUnknown =
+                isPo &&
+                (Boolean(item.conversionUnknown) || (isDifferentUnit && unitsPerPack <= 1));
 
               return (
                 <div
@@ -279,9 +298,11 @@ export function HITLCard({
                     <p className="truncate font-medium text-foreground">{item.productName}</p>
                     <p className="text-caption text-muted-foreground tabular-nums">
                       {formatNumber(qty)} {unit}
-                      {isPo && item.unitsPerPurchase
-                        ? ` (${formatNumber(qty * item.unitsPerPurchase)} ${item.sellUnit || 'pcs'})`
-                        : ''}
+                      {showPoConversion
+                        ? ` (${formatNumber(qty * unitsPerPack)} ${item.sellUnit || 'pcs'})`
+                        : isPoConversionUnknown
+                          ? ` · isi per ${unit} belum diatur`
+                          : ''}
                     </p>
                   </div>
 
@@ -307,6 +328,10 @@ export function HITLCard({
                         <Plus className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
+                  ) : isPo && !hasPoRefPrice ? (
+                    <span className="shrink-0 text-right text-caption text-muted-foreground">
+                      Belum ada ref.
+                    </span>
                   ) : (
                     <span className="shrink-0 text-right font-semibold text-foreground tabular-nums">
                       {formatRupiah(rowSubtotal)}

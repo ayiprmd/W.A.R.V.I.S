@@ -62,12 +62,26 @@ function getPoStatusBadge(status) {
   return { variant: 'neutral', label: 'Dibatalkan' };
 }
 
+function shouldShowPackConversion(item) {
+  const norm = (v) => {
+    const s = String(v || '').trim().toLowerCase();
+    return s === 'buah' || s === 'biji' || s === 'pc' ? 'pcs' : s;
+  };
+  const pack = norm(item?.purchaseUnit || item?.packUnit);
+  const sell = norm(item?.sellUnit || item?.unit);
+  const conv = Number(item?.unitsPerPurchase || item?.packConversion || 1);
+  return Boolean(pack && sell && pack !== sell && conv > 1 && !item?.conversionUnknown);
+}
+
 function buildWaDraftMessage(storeName, supplierName, items) {
   const lines = items
     .filter((it) => it.qtyOrdered > 0)
     .map((it) => {
-      const totalSellUnits = it.qtyOrdered * (it.unitsPerPurchase || 1);
-      return `- ${it.productName}: ${it.qtyOrdered} ${it.purchaseUnit} (${totalSellUnits} ${it.sellUnit})`;
+      if (shouldShowPackConversion(it)) {
+        const totalSellUnits = it.qtyOrdered * (it.unitsPerPurchase || 1);
+        return `- ${it.productName}: ${it.qtyOrdered} ${it.purchaseUnit} (${totalSellUnits} ${it.sellUnit})`;
+      }
+      return `- ${it.productName}: ${it.qtyOrdered} ${it.purchaseUnit}`;
     });
   return `Halo ${supplierName}, saya dari ${storeName} ingin memesan:\n${lines.join('\n')}\nMohon konfirmasi total harga terbaru dan jadwal pengiriman. Terima kasih.`;
 }
@@ -788,10 +802,10 @@ export function RestockPage() {
                                     <p className="text-caption text-muted-foreground tabular-nums">
                                       {item.unitPriceEstimate > 0
                                         ? `${formatRupiah(item.unitPriceEstimate)}/${item.purchaseUnit}`
-                                        : 'Harga menunggu konfirmasi supplier'}{' '}
-                                      ·{' '}
-                                      {formatNumber(item.qtyOrdered * item.unitsPerPurchase)}{' '}
-                                      {item.sellUnit}
+                                        : 'Harga menunggu konfirmasi supplier'}
+                                      {shouldShowPackConversion(item)
+                                        ? ` · ${formatNumber(item.qtyOrdered * item.unitsPerPurchase)} ${item.sellUnit}`
+                                        : ''}
                                     </p>
                                   </div>
 
@@ -1033,9 +1047,10 @@ export function RestockPage() {
                             <span className="text-foreground">
                               {item.productName}{' '}
                               <span className="text-caption text-muted-foreground tabular-nums">
-                                ({item.qtyOrdered} {item.purchaseUnit} ·{' '}
-                                {formatNumber(item.qtyOrdered * (item.unitsPerPurchase || 1))}{' '}
-                                {item.sellUnit})
+                                ({item.qtyOrdered} {item.purchaseUnit}
+                                {shouldShowPackConversion(item)
+                                  ? ` · ${formatNumber(item.qtyOrdered * (item.unitsPerPurchase || 1))} ${item.sellUnit}`
+                                  : ''})
                               </span>
                             </span>
                             <span className="shrink-0 text-caption font-semibold text-muted-foreground tabular-nums">
