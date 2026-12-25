@@ -17,6 +17,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
+import NotaraLogo from '@/components/common/NotaraLogo';
 import { BackToTopButton } from '@/components/landing/BackToTopButton';
 import { LandingCtaCard } from '@/components/landing/LandingCtaCard';
 import { LandingHero } from '@/components/landing/LandingHero';
@@ -617,11 +618,19 @@ export function LandingPage() {
         className="border-t border-[#E5E2DC] bg-[#FBFAF6] py-8 dark:border-[#2E2E32] dark:bg-[#141415]"
       >
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:text-left">
-          <div>
-            <p className="font-heading text-sm font-semibold tracking-[-0.02em] text-[#202022] dark:text-[#F5F4F0]">
-              Notara · Asisten Usaha
-            </p>
-            <p className="mt-1 text-xs text-[#66645E] dark:text-[#A09E97]">
+          <div className="flex flex-col items-center sm:items-start">
+            <a
+              href="#top"
+              onClick={(event) => {
+                event.preventDefault();
+                scrollToAnchor('#top');
+              }}
+              aria-label="Notara, kembali ke atas"
+              className="inline-flex items-center rounded-md transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:focus-visible:ring-[#F5F4F0]"
+            >
+              <NotaraLogo className="h-5 w-auto sm:h-6" />
+            </a>
+            <p className="mt-2 text-xs text-[#66645E] dark:text-[#A09E97]">
               Buku catatan warung harian berbasis suara.
             </p>
           </div>

@@ -24,6 +24,8 @@ import {
 } from '@/components/auth/GoogleAuthButton';
 import { HoneypotField } from '@/components/auth/HoneypotField';
 import { TypewriterHeadline } from '@/components/auth/TypewriterHeadline';
+import NotaraLogo from '@/components/common/NotaraLogo';
+import { JarvisMascot } from '@/components/global/JarvisMascot';
 import { AppShellSkeleton } from '@/components/ui/PageSkeleton';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -940,9 +942,10 @@ export function LoginPage({ initialMode, forceLight }) {
               <span className="justify-self-start text-body-sm font-semibold text-white/95">
                 ID
               </span>
-              <span className="text-center font-heading text-[20px] font-semibold tracking-[-0.02em] text-white">
-                Notara
-              </span>
+              <NotaraLogo
+                variant="white"
+                className="h-5 w-auto justify-self-center sm:h-6"
+              />
               <div aria-hidden="true" />
             </header>
 
@@ -982,13 +985,16 @@ export function LoginPage({ initialMode, forceLight }) {
             )}
           >
             <div className="mx-auto flex w-full max-w-[400px] flex-col">
-              <div className="mb-4">
-                <h1 className="font-heading text-[24px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022]">
-                  Masuk ke toko
-                </h1>
-                <p className="mt-1 text-body-sm text-[#66645E]">
-                  Kelola transaksi &amp; stok warung Anda.
-                </p>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h1 className="font-heading text-[24px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022]">
+                    Masuk ke toko
+                  </h1>
+                  <p className="mt-1 text-body-sm text-[#66645E]">
+                    Kelola transaksi &amp; stok warung Anda.
+                  </p>
+                </div>
+                <JarvisMascot variant="idle" size="xs" forceLight />
               </div>
 
               {renderLoginMethodStep()}
@@ -1261,16 +1267,26 @@ export function LoginPage({ initialMode, forceLight }) {
               >
                 <div
                   className={cn(
-                    'mb-6 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-7',
+                    'mb-6 flex items-center justify-between gap-3 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:mb-7',
                     !isRegister ? 'translate-x-0 delay-[250ms]' : 'translate-x-6',
                   )}
                 >
-                  <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] lg:text-[32px]">
-                    Masuk ke toko
-                  </h1>
-                  <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
-                    Kelola transaksi &amp; stok warung Anda.
-                  </p>
+                  <div>
+                    <h1 className="font-heading text-[26px] leading-[1.08] font-medium tracking-[-0.03em] text-[#202022] lg:text-[32px]">
+                      Masuk ke toko
+                    </h1>
+                    <p className="mt-1 text-caption text-[#66645E] lg:text-body-sm">
+                      Kelola transaksi &amp; stok warung Anda.
+                    </p>
+                  </div>
+                  <div
+                    className={cn(
+                      'shrink-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      !isRegister ? 'translate-x-0 scale-100 delay-300' : 'translate-x-5 scale-90',
+                    )}
+                  >
+                    <JarvisMascot variant="idle" size="sm" forceLight={isLoginForceLight} />
+                  </div>
                 </div>
 
                 {loginStep === 'methods' ? (
@@ -1342,19 +1358,9 @@ export function LoginPage({ initialMode, forceLight }) {
                     style={{
                       transform: isRegister ? 'translate3d(-100%, 0, 0)' : 'translate3d(0%, 0, 0)',
                     }}
-                    className="inline-flex items-center gap-2.5 will-change-transform transition-transform duration-[920ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
+                    className="inline-flex items-center will-change-transform transition-transform duration-[920ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
                   >
-                    <span
-                      className={cn(
-                        'inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 font-mono-code text-body-sm font-bold text-white backdrop-blur-2xs transition-transform duration-[920ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
-                        isRegister ? 'rotate-[360deg]' : 'rotate-0',
-                      )}
-                    >
-                      N
-                    </span>
-                    <span className="font-heading text-[18px] font-semibold tracking-[-0.02em] text-white lg:text-[20px]">
-                      Notara
-                    </span>
+                    <NotaraLogo variant="white" className="h-6 w-auto" />
                   </div>
                 </div>
               </header>

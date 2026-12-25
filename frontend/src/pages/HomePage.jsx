@@ -660,7 +660,7 @@ export function HomePage() {
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-caption text-muted-foreground tabular-nums">
+                        <span className="text-caption text-muted-foreground tabular-nums">
                           {formatTimeWIB(trx.createdAt)}
                         </span>
                         <Badge variant={badge.variant} className="shrink-0">
@@ -678,7 +678,7 @@ export function HomePage() {
                     </div>
 
                     <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-                      <span className="whitespace-nowrap text-right font-mono text-body-sm font-semibold text-foreground tabular-nums xl:text-card">
+                      <span className="whitespace-nowrap text-right text-body-sm font-medium text-foreground tabular-nums xl:text-card">
                         {formatRupiah(trx.totalAmount)}
                       </span>
 

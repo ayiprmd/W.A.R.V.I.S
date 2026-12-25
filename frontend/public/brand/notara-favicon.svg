@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none" role="img" aria-label="Notara">
+  <rect x="4" y="4" width="152" height="152" rx="34" fill="#FFFFFF" stroke="#E5E2DC" stroke-width="4"/>
+  <g transform="translate(4, 20)">
+    <path d="M 14 88 L 14 57 A 19 19 0 0 1 52 57 L 52 69 A 13 13 0 0 0 75.32 76.91 L 98.54 46.62 A 22 22 0 0 1 108.84 39.20" stroke="#F55814" stroke-width="12" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="M 108.48 39.33 A 22 22 0 1 1 98.66 73.55" stroke="#202022" stroke-width="12" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
+</svg>

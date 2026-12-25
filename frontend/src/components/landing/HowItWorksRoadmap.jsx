@@ -106,7 +106,7 @@ function buildRoadmapGeometry(points) {
 
   const thresholds = points.map((_, i) => {
     if (i === 0) return 0.02;
-    if (i === points.length - 1) return 0.96;
+    if (i === points.length - 1) return 0.92;
     if (totalLen <= 0) return 0.5;
     return Math.max(0.15, Math.min(0.85, cumulativeAtPoint[i] / totalLen - 0.015));
   });
@@ -124,12 +124,15 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
   const progressPathRef = React.useRef(null);
   const nodeRefs = React.useRef([]);
   const cardRefs = React.useRef([]);
+  const pinRefs = React.useRef([]);
   const rowRefs = React.useRef([]);
 
   React.useLayoutEffect(() => {
     const container = containerRef.current;
     const trackPath = trackPathRef.current;
     const progressPath = progressPathRef.current;
+    const cards = cardRefs.current;
+    const pins = pinRefs.current;
     if (!container || !trackPath || !progressPath || !steps.length) {
       return undefined;
     }
@@ -141,10 +144,151 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
     let thresholds = [];
     let prevActive = [];
 
-    const applyActiveStates = (progress, forceAllActive = false) => {
+    const getHiddenPose = (index) => {
+      const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
+      const isEven = index % 2 === 0;
+      if (isDesktop) {
+        return {
+          x: isEven ? 24 : -24,
+          y: 16,
+          scale: 0.88,
+          rotation: isEven ? 1.6 : -1.6,
+        };
+      }
+      return {
+        x: -14,
+        y: 14,
+        scale: 0.9,
+        rotation: -1,
+      };
+    };
+
+    const syncCardMotion = (index, isActive, immediate = false) => {
+      const cardEl = cardRefs.current[index];
+      const pinEl = pinRefs.current[index];
+      if (!cardEl) return;
+
+      const hidden = getHiddenPose(index);
+      const targets = pinEl ? [cardEl, pinEl] : [cardEl];
+      gsap.killTweensOf(targets);
+
+      if (immediate) {
+        if (isActive) {
+          gsap.set(cardEl, {
+            x: 0,
+            y: 0,
+            scale: 1,
+            rotation: 0,
+            opacity: 1,
+            force3D: true,
+          });
+          if (pinEl) {
+            gsap.set(pinEl, {
+              y: 0,
+              scale: 1,
+              opacity: 1,
+              force3D: true,
+            });
+          }
+        } else {
+          gsap.set(cardEl, {
+            ...hidden,
+            opacity: 0,
+            force3D: true,
+          });
+          if (pinEl) {
+            gsap.set(pinEl, {
+              y: -8,
+              scale: 0.8,
+              opacity: 0,
+              force3D: true,
+            });
+          }
+        }
+        return;
+      }
+
+      if (isActive) {
+        // Pop-up masuk: opacity halus lebih cepat diikuti gerak scale/posisi spring lembut tanpa memantul kasar
+        gsap.to(cardEl, {
+          opacity: 1,
+          duration: 0.44,
+          ease: 'power2.out',
+          overwrite: false,
+        });
+        gsap.to(cardEl, {
+          x: 0,
+          y: 0,
+          scale: 1,
+          rotation: 0,
+          duration: 0.72,
+          ease: 'back.out(1.22)',
+          force3D: true,
+          overwrite: false,
+        });
+        if (pinEl) {
+          gsap.to(pinEl, {
+            opacity: 1,
+            duration: 0.3,
+            delay: 0.14,
+            ease: 'power2.out',
+            overwrite: false,
+          });
+          gsap.to(pinEl, {
+            y: 0,
+            scale: 1,
+            duration: 0.52,
+            delay: 0.14,
+            ease: 'back.out(1.5)',
+            force3D: true,
+            overwrite: false,
+          });
+        }
+      } else {
+        // Pop-up keluar: meluncur halus kembali ke arah node sambil memudar tanpa patah
+        gsap.to(cardEl, {
+          opacity: 0,
+          duration: 0.34,
+          ease: 'power2.inOut',
+          overwrite: false,
+        });
+        gsap.to(cardEl, {
+          ...hidden,
+          duration: 0.48,
+          ease: 'power3.inOut',
+          force3D: true,
+          overwrite: false,
+        });
+        if (pinEl) {
+          gsap.to(pinEl, {
+            opacity: 0,
+            y: -7,
+            scale: 0.8,
+            duration: 0.26,
+            ease: 'power2.inOut',
+            force3D: true,
+            overwrite: false,
+          });
+        }
+      }
+    };
+
+    const applyActiveStates = (progress, { forceAllActive = false, immediate = false } = {}) => {
+      const hysteresis = 0.012;
       for (let i = 0; i < steps.length; i += 1) {
-        const isActive = forceAllActive || progress >= (thresholds[i] ?? 1);
-        if (prevActive[i] === isActive) continue;
+        const threshold = thresholds[i] ?? 1;
+        const wasActive = prevActive[i];
+        let isActive;
+
+        if (forceAllActive) {
+          isActive = true;
+        } else if (wasActive === true) {
+          isActive = progress >= Math.max(0, threshold - hysteresis);
+        } else {
+          isActive = progress >= threshold;
+        }
+
+        if (wasActive === isActive && !immediate) continue;
         prevActive[i] = isActive;
 
         const attrValue = isActive ? 'true' : 'false';
@@ -152,6 +296,7 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
         const cardEl = cardRefs.current[i];
         if (nodeEl) nodeEl.setAttribute('data-active', attrValue);
         if (cardEl) cardEl.setAttribute('data-active', attrValue);
+        syncCardMotion(i, isActive, immediate);
       }
     };
 
@@ -187,6 +332,7 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
       }
       lastGeometryKey = geometryKey;
 
+      gsap.killTweensOf([...cards, ...pins].filter(Boolean));
       if (gsapCtx) {
         gsapCtx.revert();
         gsapCtx = null;
@@ -206,7 +352,7 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
       if (prefersReducedMotion) {
         progressPath.style.strokeDasharray = 'none';
         progressPath.style.strokeDashoffset = '0';
-        applyActiveStates(1, true);
+        applyActiveStates(1, { forceAllActive: true, immediate: true });
         return true;
       }
 
@@ -226,15 +372,15 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
             scrub: 0.35,
             invalidateOnRefresh: true,
             onUpdate: (self) => {
-              applyActiveStates(self.progress, false);
+              applyActiveStates(self.progress);
             },
             onRefresh: (self) => {
-              applyActiveStates(self.progress, false);
+              applyActiveStates(self.progress);
             },
           },
         });
 
-        applyActiveStates(tween.scrollTrigger?.progress ?? 0, false);
+        applyActiveStates(tween.scrollTrigger?.progress ?? 0, { immediate: true });
       }, containerRef);
 
       return true;
@@ -288,6 +434,7 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
       if (rafId) window.cancelAnimationFrame(rafId);
       if (resizeObserver) resizeObserver.disconnect();
       unsubReducedMotion();
+      gsap.killTweensOf([...cards, ...pins].filter(Boolean));
       if (gsapCtx) {
         gsapCtx.revert();
         gsapCtx = null;
@@ -349,7 +496,7 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
                   }}
                   data-roadmap-node={step.number}
                   data-active="false"
-                  className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#E5E2DC] bg-[#FFFFFF] font-mono text-sm font-semibold text-[#66645E] tabular-nums transition-[background-color,border-color,color,box-shadow] duration-300 ease-out motion-reduce:transition-none data-[active=true]:border-[#F55814] data-[active=true]:bg-[#F55814] data-[active=true]:text-white data-[active=true]:ring-4 data-[active=true]:ring-[#FFF1EB] dark:border-[#2E2E32] dark:bg-[#1C1C1E] dark:text-[#A09E97] dark:data-[active=true]:border-[#F55814] dark:data-[active=true]:bg-[#F55814] dark:data-[active=true]:text-white dark:data-[active=true]:ring-[#F55814]/25 md:h-12 md:w-12"
+                  className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#E5E2DC] bg-[#FFFFFF] font-mono text-sm font-semibold text-[#66645E] tabular-nums transition-[background-color,border-color,color,box-shadow] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none data-[active=true]:border-[#F55814] data-[active=true]:bg-[#F55814] data-[active=true]:text-white data-[active=true]:ring-4 data-[active=true]:ring-[#FFF1EB] dark:border-[#2E2E32] dark:bg-[#1C1C1E] dark:text-[#A09E97] dark:data-[active=true]:border-[#F55814] dark:data-[active=true]:bg-[#F55814] dark:data-[active=true]:text-white dark:data-[active=true]:ring-[#F55814]/25 md:h-12 md:w-12"
                 >
                   {step.number}
                 </span>
@@ -362,50 +509,69 @@ export function HowItWorksRoadmap({ steps = [], className = '' }) {
                 data-roadmap-card={step.number}
                 data-active="false"
                 className={cn(
-                  'group relative col-start-2 row-start-1 drop-shadow-[0_10px_22px_rgba(32,32,34,0.07)] transition-[transform,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:drop-shadow-[0_16px_30px_rgba(32,32,34,0.11)] motion-reduce:transform-none motion-reduce:transition-none dark:drop-shadow-[0_12px_26px_rgba(0,0,0,0.42)] dark:hover:drop-shadow-[0_18px_34px_rgba(0,0,0,0.55)]',
-                  isEven ? 'md:col-start-1 md:row-start-1' : 'md:col-start-3 md:row-start-1',
-                  noteStyle.tilt,
+                  'group col-start-2 row-start-1 will-change-[transform,opacity] [backface-visibility:hidden]',
+                  isEven
+                    ? 'origin-left md:col-start-1 md:row-start-1 md:origin-right'
+                    : 'origin-left md:col-start-3 md:row-start-1',
+                  'data-[active=false]:pointer-events-none data-[active=true]:pointer-events-auto',
+                  'motion-reduce:pointer-events-auto motion-reduce:opacity-100 motion-reduce:transform-none',
                 )}
               >
-                {/* Pushpin oranye menancap di bagian atas kertas notes */}
-                <OrangePushpinSvg
+                <div
                   className={cn(
-                    'pointer-events-none absolute -top-5 z-20 h-10 w-8 drop-shadow-[0_3px_5px_rgba(32,32,34,0.22)] transition-transform duration-300 group-data-[active=true]:scale-105 motion-reduce:transition-none',
-                    noteStyle.pinPosition,
+                    'relative drop-shadow-[0_10px_22px_rgba(32,32,34,0.07)] transition-[transform,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:drop-shadow-[0_16px_30px_rgba(32,32,34,0.11)] motion-reduce:transform-none motion-reduce:transition-none dark:drop-shadow-[0_12px_26px_rgba(0,0,0,0.42)] dark:hover:drop-shadow-[0_18px_34px_rgba(0,0,0,0.55)]',
+                    noteStyle.tilt,
                   )}
-                />
-
-                <article
-                  className="relative flex flex-col gap-2.5 overflow-hidden rounded-tl-[6px] rounded-tr-[6px] rounded-bl-[6px] border border-[#E5E2DC] bg-[#FFFDF8] px-5 pt-6 pb-6 transition-colors duration-200 group-data-[active=true]:border-[#F55814]/45 dark:border-[#2E2E32] dark:bg-[#1E1E21] dark:group-data-[active=true]:border-[#F55814]/50 sm:px-6 sm:pt-7 sm:pb-6"
-                  style={{
-                    clipPath:
-                      'polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%)',
-                  }}
                 >
-                  {/* Garis buku catatan halus */}
-                  <div
-                    aria-hidden="true"
-                    className="paper-note-lines pointer-events-none absolute inset-0 opacity-75"
-                  />
-
-                  <div className="relative z-10 flex flex-col gap-2 pr-3">
-                    <span className="border-b border-dashed border-[#E5E2DC] pb-1.5 font-mono text-xs font-medium text-[#66645E] tabular-nums transition-colors duration-300 group-data-[active=true]:text-[#F55814] motion-reduce:transition-none dark:border-[#2E2E32] dark:text-[#A09E97] dark:group-data-[active=true]:text-[#FF7338]">
-                      Langkah {step.number}
+                  {/* Pushpin oranye terpisah dari wrapper posisi agar animasi GSAP tidak menggeser rotasi/tengah pin */}
+                  <span
+                    className={cn(
+                      'pointer-events-none absolute -top-5 z-20',
+                      noteStyle.pinPosition,
+                    )}
+                  >
+                    <span
+                      ref={(el) => {
+                        pinRefs.current[index] = el;
+                      }}
+                      className="block will-change-[transform,opacity] [backface-visibility:hidden]"
+                    >
+                      <OrangePushpinSvg className="h-10 w-8 drop-shadow-[0_3px_5px_rgba(32,32,34,0.22)]" />
                     </span>
-                    <h3 className="text-base font-semibold text-[#202022] dark:text-[#F5F4F0]">
-                      {step.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97]">
-                      {step.description}
-                    </p>
-                  </div>
+                  </span>
 
-                  {/* Lipatan sudut kertas kanan bawah (dog-ear note) */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-0 bottom-0 h-[22px] w-[22px] rounded-tl-[3px] border-t border-l border-[#DED9CE] bg-[#EFECE3] dark:border-[#3A3A40] dark:bg-[#2B2B30]"
-                  />
-                </article>
+                  <article
+                    className="relative flex flex-col gap-2.5 overflow-hidden rounded-tl-[6px] rounded-tr-[6px] rounded-bl-[6px] border border-[#E5E2DC] bg-[#FFFDF8] px-5 pt-6 pb-6 transition-colors duration-200 group-data-[active=true]:border-[#F55814]/45 dark:border-[#2E2E32] dark:bg-[#1E1E21] dark:group-data-[active=true]:border-[#F55814]/50 sm:px-6 sm:pt-7 sm:pb-6"
+                    style={{
+                      clipPath:
+                        'polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%)',
+                    }}
+                  >
+                    {/* Garis buku catatan halus */}
+                    <div
+                      aria-hidden="true"
+                      className="paper-note-lines pointer-events-none absolute inset-0 opacity-75"
+                    />
+
+                    <div className="relative z-10 flex flex-col gap-2 pr-3">
+                      <span className="border-b border-dashed border-[#E5E2DC] pb-1.5 font-mono text-xs font-medium text-[#66645E] tabular-nums transition-colors duration-300 group-data-[active=true]:text-[#F55814] motion-reduce:transition-none dark:border-[#2E2E32] dark:text-[#A09E97] dark:group-data-[active=true]:text-[#FF7338]">
+                        Langkah {step.number}
+                      </span>
+                      <h3 className="text-base font-semibold text-[#202022] dark:text-[#F5F4F0]">
+                        {step.title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-[#66645E] dark:text-[#A09E97]">
+                        {step.description}
+                      </p>
+                    </div>
+
+                    {/* Lipatan sudut kertas kanan bawah (dog-ear note) */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-0 bottom-0 h-[22px] w-[22px] rounded-tl-[3px] border-t border-l border-[#DED9CE] bg-[#EFECE3] dark:border-[#3A3A40] dark:bg-[#2B2B30]"
+                    />
+                  </article>
+                </div>
               </div>
             </li>
           );

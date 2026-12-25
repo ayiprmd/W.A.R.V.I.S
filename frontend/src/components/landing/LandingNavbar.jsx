@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
-import { JarvisMascot } from '@/components/global/JarvisMascot';
+import NotaraLogo from '@/components/common/NotaraLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { cn } from '@/lib/utils';
 
@@ -117,17 +117,10 @@ export function LandingNavbar({ onNavigateAnchor }) {
             <a
               href="#top"
               onClick={(event) => handleAnchorClick(event, '#top')}
-              className="flex min-w-0 items-center gap-2 rounded-full pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:focus-visible:ring-[#F5F4F0] dark:focus-visible:ring-offset-[#1C1C1E]"
+              aria-label="Notara, kembali ke atas"
+              className="inline-flex shrink-0 items-center rounded-full px-1 py-1 transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#202022] focus-visible:ring-offset-2 dark:focus-visible:ring-[#F5F4F0] dark:focus-visible:ring-offset-[#1C1C1E]"
             >
-              <JarvisMascot variant="idle" size="xs" />
-              <span className="min-w-0 leading-none">
-                <span className="block truncate font-heading text-sm font-semibold tracking-[-0.02em] text-[#202022] dark:text-[#F5F4F0] sm:text-[15px]">
-                  Notara
-                </span>
-                <span className="block truncate text-[11px] leading-tight text-[#66645E] dark:text-[#A09E97]">
-                  Asisten Usaha
-                </span>
-              </span>
+              <NotaraLogo className="h-5 w-auto sm:h-6" />
             </a>
 
             <div
