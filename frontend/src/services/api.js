@@ -3026,6 +3026,10 @@ export const restockService = {
           items: (ord.items || []).map((it) => ({
             productId: it.productId,
             qtyPacks: Number(it.qtyOrdered ?? it.qtyPacks ?? 1),
+            ...(it.purchaseUnit ? { packUnit: it.purchaseUnit } : {}),
+            ...(it.unitsPerPurchase && Number(it.unitsPerPurchase) > 1
+              ? { packConversion: Number(it.unitsPerPurchase) }
+              : {}),
           })),
           waMessageDraft: ord.waMessage || ord.waMessageDraft || '',
         });
@@ -3280,20 +3284,35 @@ export const restockService = {
       const product = db.products.find((p) => p.id === recv.productId);
       if (!product) continue;
       const qty = Number(recv.qty || 0);
-      const unitsPerPurchase = recv.usePurchaseUnit ? product.unitsPerPurchase || 1 : 1;
+      const customPackUnit =
+        recv.usePurchaseUnit && recv.packUnit ? String(recv.packUnit).trim() : null;
+      const effectivePackUnit = customPackUnit || (recv.usePurchaseUnit ? product.purchaseUnit : null);
+      const unitsPerPurchase =
+        recv.usePurchaseUnit && effectivePackUnit
+          ? Number(recv.unitsPerPack || recv.unitsPerPurchase || product.unitsPerPurchase || 1)
+          : 1;
       const addedSellUnits = qty * unitsPerPurchase;
       product.stock += addedSellUnits;
+      if (recv.usePurchaseUnit && effectivePackUnit && unitsPerPurchase > 1) {
+        product.purchaseUnit = effectivePackUnit;
+        product.unitsPerPurchase = unitsPerPurchase;
+      }
       if (recv.newCostPerSellUnit && Number(recv.newCostPerSellUnit) > 0) {
         product.costPrice = Math.round(Number(recv.newCostPerSellUnit));
       }
+      const displayName =
+        product.variant &&
+        !product.name.toLowerCase().includes(product.variant.toLowerCase())
+          ? `${product.name} ${product.variant}`
+          : product.name;
       if (supplier && recv.pricePerUnit) {
         supplier.lastKnownPrices = (supplier.lastKnownPrices || []).filter(
           (lp) => lp.productId !== product.id,
         );
         supplier.lastKnownPrices.unshift({
           productId: product.id,
-          productName: product.name,
-          purchaseUnit: recv.usePurchaseUnit ? product.purchaseUnit : product.sellUnit,
+          productName: displayName,
+          purchaseUnit: recv.usePurchaseUnit ? effectivePackUnit || product.sellUnit : product.sellUnit,
           unitsPerPurchase,
           pricePerPurchaseUnit: Number(recv.pricePerUnit),
           sellUnit: product.sellUnit,
@@ -3303,8 +3322,8 @@ export const restockService = {
       }
       poItems.push({
         productId: product.id,
-        productName: product.name,
-        purchaseUnit: recv.usePurchaseUnit ? product.purchaseUnit : product.sellUnit,
+        productName: displayName,
+        purchaseUnit: recv.usePurchaseUnit ? effectivePackUnit || product.sellUnit : product.sellUnit,
         sellUnit: product.sellUnit,
         unitsPerPurchase,
         qtyOrdered: qty,

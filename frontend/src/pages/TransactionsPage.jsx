@@ -42,6 +42,7 @@ import {
   cn,
   formatDateTimeWIB,
   formatNumber,
+  formatProductDisplayName,
   formatRupiah,
   formatTimeWIB,
 } from '@/lib/utils';
@@ -285,6 +286,8 @@ export function TransactionsPage() {
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
+        formatProductDisplayName(p).toLowerCase().includes(q) ||
+        (p.variant || '').toLowerCase().includes(q) ||
         (p.alias || '').toLowerCase().includes(q) ||
         (p.category || '').toLowerCase().includes(q)
       );
@@ -299,7 +302,7 @@ export function TransactionsPage() {
         if (!product) return null;
         return {
           productId: product.id,
-          productName: product.name,
+          productName: formatProductDisplayName(product),
           sellUnit: product.sellUnit,
           sellPrice: product.sellPrice,
           stock: product.stock,
@@ -659,7 +662,7 @@ export function TransactionsPage() {
       </header>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="rounded-md border border-border">
+        <TabsList data-tour="transactions-tabs" className="rounded-md border border-border">
           <TabsTrigger value="history">
             <ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Riwayat Transaksi</span>
@@ -678,7 +681,7 @@ export function TransactionsPage() {
         {/* TAB 1: RIWAYAT TRANSAKSI */}
         <TabsContent value="history" className="mt-4 flex flex-col gap-4">
           {/* Ringkasan Hari Ini */}
-          <div className="grid grid-cols-2 gap-3">
+          <div data-tour="transactions-summary" className="grid grid-cols-2 gap-3">
             <Card>
               <CardContent className="flex min-w-0 flex-col gap-1 p-4">
                 <span className="truncate text-caption font-medium text-muted-foreground">
@@ -728,6 +731,7 @@ export function TransactionsPage() {
               <Button
                 type="button"
                 variant="brand"
+                data-tour="transactions-create-btn"
                 disabled={!isOnline}
                 onClick={() => openCreateSheet('cash')}
                 className="w-full shrink-0 sm:w-auto"
@@ -737,7 +741,8 @@ export function TransactionsPage() {
               </Button>
             </div>
 
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap" role="group" aria-label="Filter periode transaksi">
+            <div data-tour="transactions-filters" className="flex flex-col gap-3">
+              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap" role="group" aria-label="Filter periode transaksi">
               {PERIOD_FILTERS.map((prd) => {
                 const isSelected = periodFilter === prd.value;
                 return (
@@ -779,11 +784,13 @@ export function TransactionsPage() {
                   </button>
                 );
               })}
+              </div>
             </div>
           </div>
 
           {/* Daftar Riwayat Transaksi */}
-          {isLoading ? (
+          <div data-tour="transactions-list-area">
+            {isLoading ? (
             <div className="flex flex-col gap-3">
               {[1, 2, 3].map((item) => (
                 <Card key={item}>
@@ -812,14 +819,17 @@ export function TransactionsPage() {
             </Card>
           ) : (
             <div className="flex flex-col gap-3">
-              {filteredTransactions.map((trx) => {
+              {filteredTransactions.map((trx, index) => {
                 const badge = getTransactionBadge(trx);
                 const displayType = trx.displayType || trx.type;
                 const displayStatus = trx.displayStatus || trx.status;
                 const isCancelled = displayStatus === 'cancelled';
 
                 return (
-                  <Card key={trx.id}>
+                  <Card
+                    key={trx.id}
+                    data-tour={index === 0 ? 'transactions-first-card' : undefined}
+                  >
                     <CardContent className="flex flex-col gap-3 p-4">
                       {/* Header Baris: Kode, Waktu & Badge + Nominal */}
                       <div className="flex items-start justify-between gap-3">
@@ -899,6 +909,7 @@ export function TransactionsPage() {
               })}
             </div>
           )}
+          </div>
         </TabsContent>
 
         {/* TAB 2: BUKU KASBON & PELUNASAN */}
@@ -1312,6 +1323,7 @@ export function TransactionsPage() {
                     {pickerProducts.map((product) => {
                       const qty = Number(cartQuantities[product.id] || 0);
                       const isOut = product.stock <= 0;
+                      const displayName = formatProductDisplayName(product);
                       return (
                         <div
                           key={product.id}
@@ -1319,7 +1331,7 @@ export function TransactionsPage() {
                         >
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-body-sm font-semibold text-foreground">
-                              {product.name}
+                              {displayName}
                             </p>
                             <p className="text-caption text-muted-foreground tabular-nums">
                               {formatRupiah(product.sellPrice)}/{product.sellUnit} · Sisa{' '}
@@ -1332,7 +1344,7 @@ export function TransactionsPage() {
                               type="button"
                               onClick={() => adjustCartQty(product, -1)}
                               disabled={qty === 0}
-                              aria-label={`Kurangi ${product.name}`}
+                              aria-label={`Kurangi ${displayName}`}
                               className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-border bg-secondary text-foreground transition-colors hover:bg-muted disabled:opacity-40"
                             >
                               <Minus className="h-4 w-4" aria-hidden="true" />
@@ -1344,7 +1356,7 @@ export function TransactionsPage() {
                               type="button"
                               onClick={() => adjustCartQty(product, 1)}
                               disabled={isOut || qty >= product.stock}
-                              aria-label={`Tambah ${product.name}`}
+                              aria-label={`Tambah ${displayName}`}
                               className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-40"
                             >
                               <Plus className="h-4 w-4" aria-hidden="true" />

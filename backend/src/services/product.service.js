@@ -147,6 +147,7 @@ export async function listProducts(
       sql`(
         ${products.name} ILIKE ${pattern} ESCAPE '\\'
         OR COALESCE(${products.variant}, '') ILIKE ${pattern} ESCAPE '\\'
+        OR TRIM(CONCAT_WS(' ', ${products.name}, NULLIF(${products.variant}, ''))) ILIKE ${pattern} ESCAPE '\\'
         OR ${products.sku} ILIKE ${pattern} ESCAPE '\\'
         OR EXISTS (
           SELECT 1
@@ -205,11 +206,15 @@ export async function findSimilarProducts(storeId, query, { limit = 10 } = {}) {
   const likePattern = `%${escapeLikePattern(lowerQ)}%`;
   const safeLimit = Math.min(20, Math.max(1, Number(limit) || 10));
 
+  const fullNameExpr = sql`TRIM(CONCAT_WS(' ', ${products.name}, NULLIF(${products.variant}, '')))`;
+  const fullNameSimExpr = sql`similarity(LOWER(${fullNameExpr}), ${lowerQ})`;
   const nameSimExpr = sql`similarity(LOWER(${products.name}), ${lowerQ})`;
   const aliasSimExpr = sql`COALESCE((
     SELECT MAX(similarity(LOWER(a), ${lowerQ}))
     FROM jsonb_array_elements_text(${products.aliases}) AS a
   ), 0)`;
+  const fullNameExactExpr = sql`(LOWER(${fullNameExpr}) = ${lowerQ})`;
+  const fullNameContainsExpr = sql`(LOWER(${fullNameExpr}) LIKE ${likePattern} ESCAPE '\\')`;
   const nameContainsExpr = sql`(LOWER(${products.name}) LIKE ${likePattern} ESCAPE '\\')`;
   const aliasContainsExpr = sql`EXISTS (
     SELECT 1
@@ -217,10 +222,13 @@ export async function findSimilarProducts(storeId, query, { limit = 10 } = {}) {
     WHERE LOWER(a) LIKE ${likePattern} ESCAPE '\\'
   )`;
   const bestSimExpr = sql`GREATEST(
+    ${fullNameSimExpr},
     ${nameSimExpr},
     ${aliasSimExpr},
     CASE
-      WHEN ${nameContainsExpr} THEN 0.75
+      WHEN ${fullNameExactExpr} THEN 1.0
+      WHEN ${fullNameContainsExpr} THEN 0.80
+      WHEN ${nameContainsExpr} THEN 0.72
       WHEN ${aliasContainsExpr} THEN 0.70
       ELSE 0
     END
@@ -237,14 +245,16 @@ export async function findSimilarProducts(storeId, query, { limit = 10 } = {}) {
         eq(products.storeId, storeId),
         eq(products.isActive, true),
         sql`(
-          ${nameSimExpr} >= 0.25
+          ${fullNameSimExpr} >= 0.25
+          OR ${nameSimExpr} >= 0.25
           OR ${aliasSimExpr} >= 0.25
+          OR ${fullNameContainsExpr}
           OR ${nameContainsExpr}
           OR ${aliasContainsExpr}
         )`,
       ),
     )
-    .orderBy(sql`${bestSimExpr} DESC`, asc(products.name))
+    .orderBy(sql`${bestSimExpr} DESC`, asc(products.name), asc(products.variant))
     .limit(safeLimit);
 
   if (rows.length === 0) return [];

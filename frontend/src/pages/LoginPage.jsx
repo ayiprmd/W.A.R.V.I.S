@@ -219,7 +219,6 @@ export function LoginPage({ initialMode, forceLight }) {
   const [identifier, setIdentifier] = React.useState(incomingRegisteredEmail);
   const [password, setPassword] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
-  const [loginHoneypot, setLoginHoneypot] = React.useState('');
   const [fieldErrors, setFieldErrors] = React.useState({});
   const [submitError, setSubmitError] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -346,9 +345,17 @@ export function LoginPage({ initialMode, forceLight }) {
     };
   }, [isRegister]);
 
+  const blurActiveElement = React.useCallback(() => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }, []);
+
   const switchAuthMode = (targetMode, options = {}) => {
+    blurActiveElement();
     setSubmitError('');
     setRegSubmitError('');
+    setRegHoneypot('');
     setFieldErrors({});
     setRegFieldErrors({});
     if (targetMode === 'register') {
@@ -372,12 +379,14 @@ export function LoginPage({ initialMode, forceLight }) {
   };
 
   const openEmailLoginStep = () => {
+    blurActiveElement();
     setSubmitError('');
     setFieldErrors({});
     setLoginStep('email');
   };
 
   const backToLoginMethods = () => {
+    blurActiveElement();
     setLoginStep('methods');
     setSubmitError('');
     setFieldErrors({});
@@ -405,11 +414,6 @@ export function LoginPage({ initialMode, forceLight }) {
   const handleManualLogin = async (event) => {
     event.preventDefault();
 
-    if (loginHoneypot.trim() !== '') {
-      setSubmitError(GENERIC_FORM_BLOCK_MESSAGE);
-      return;
-    }
-
     const nextErrors = {};
     const cleanEmail = identifier.trim();
 
@@ -434,7 +438,6 @@ export function LoginPage({ initialMode, forceLight }) {
       const result = await loginManual({
         email: cleanEmail.toLowerCase(),
         password,
-        website_url: loginHoneypot,
       });
       if (result?.needsStoreSetup || result?.needsOnboarding) {
         navigate('/lengkapi-toko', { replace: true });
@@ -554,6 +557,7 @@ export function LoginPage({ initialMode, forceLight }) {
     <div className="w-full space-y-3">
       <GoogleAuthButton
         label="Lanjutkan dengan Google"
+        active={!isRegister && loginStep === 'methods'}
         disabled={anyBusy}
         forceLight={isLoginForceLight}
         className="mx-auto"
@@ -602,12 +606,6 @@ export function LoginPage({ initialMode, forceLight }) {
 
   const renderLoginEmailForm = (isDesktopView = false) => (
     <form onSubmit={handleManualLogin} className="relative space-y-4" noValidate>
-      <HoneypotField
-        id={isDesktopView ? 'login-desktop-website-url' : 'login-mobile-website-url'}
-        value={loginHoneypot}
-        onChange={(e) => setLoginHoneypot(e.target.value)}
-      />
-
       {registeredBanner ? (
         <div
           role="status"
@@ -738,12 +736,6 @@ export function LoginPage({ initialMode, forceLight }) {
 
   const renderRegisterForm = (prefix = 'reg') => (
     <form onSubmit={handleRegisterSubmit} className="relative space-y-3.5" noValidate>
-      <HoneypotField
-        id={`${prefix}-website-url`}
-        value={regHoneypot}
-        onChange={(e) => setRegHoneypot(e.target.value)}
-      />
-
       <div className="space-y-1.5">
         <Label
           htmlFor={`${prefix}-email`}
@@ -873,6 +865,12 @@ export function LoginPage({ initialMode, forceLight }) {
       >
         {regCooldownSec > 0 ? `Coba lagi dalam ${regCooldownSec}d` : 'Buat Akun'}
       </Button>
+
+      <HoneypotField
+        id={`${prefix}-website-url`}
+        value={regHoneypot}
+        onChange={(e) => setRegHoneypot(e.target.value)}
+      />
     </form>
   );
 
@@ -1123,6 +1121,7 @@ export function LoginPage({ initialMode, forceLight }) {
                   <div className="mt-3">
                     <GoogleAuthButton
                       label="Lanjutkan dengan Google"
+                      active={isRegister}
                       disabled={anyBusy}
                       forceLight={isLoginForceLight}
                       className="mx-auto"
@@ -1222,6 +1221,7 @@ export function LoginPage({ initialMode, forceLight }) {
                   <div className="mt-3.5">
                     <GoogleAuthButton
                       label="Lanjutkan dengan Google"
+                      active={isRegister}
                       disabled={anyBusy}
                       forceLight={isLoginForceLight}
                       className="mx-auto"

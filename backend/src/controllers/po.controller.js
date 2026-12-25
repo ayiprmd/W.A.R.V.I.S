@@ -105,6 +105,9 @@ const directReceiveItemSchema = z
     qty: z.coerce.number().int('Jumlah barang harus bilangan bulat.').min(1, 'Jumlah minimal 1.').optional(),
     qtyPacks: z.coerce.number().int('Jumlah barang harus bilangan bulat.').min(1, 'Jumlah minimal 1.').optional(),
     usePurchaseUnit: z.boolean().optional().default(true),
+    packUnit: z.string().trim().min(1).nullable().optional(),
+    unitsPerPack: z.coerce.number().int().min(1).nullable().optional(),
+    unitsPerPurchase: z.coerce.number().int().min(1).nullable().optional(),
     pricePerUnit: z.coerce.number().int().min(0).nullable().optional(),
     pricePerPurchaseUnit: z.coerce.number().int().min(0).nullable().optional(),
     actualUnitPrice: z.coerce.number().int().min(0).nullable().optional(),
@@ -123,6 +126,11 @@ const directReceiveItemSchema = z
     productId: data.productId,
     qty: data.qty ?? data.qtyPacks,
     usePurchaseUnit: data.usePurchaseUnit,
+    packUnit: data.packUnit ? data.packUnit.trim() : null,
+    unitsPerPack:
+      data.unitsPerPack !== undefined && data.unitsPerPack !== null
+        ? data.unitsPerPack
+        : data.unitsPerPurchase ?? null,
     pricePerUnit:
       data.pricePerUnit !== undefined
         ? data.pricePerUnit

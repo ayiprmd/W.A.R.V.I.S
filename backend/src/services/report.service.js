@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { products, transactionItems, transactions } from '../db/schema.js';
 import {
+  formatProductDisplayName,
   formatWibDateKey,
   getWibHour,
   startOfTodayWIB,
@@ -118,6 +119,7 @@ export async function getReportsData(storeId, { period = 'today' } = {}) {
         .select({
           id: products.id,
           name: products.name,
+          variant: products.variant,
           stock: products.stock,
           unit: products.unit,
           costPrice: products.costPrice,
@@ -248,7 +250,7 @@ export async function getReportsData(storeId, { period = 'today' } = {}) {
       const tiedCapital = stock * Number(prod.costPrice || 0);
       return {
         productId: prod.id,
-        name: prod.name,
+        name: formatProductDisplayName(prod.name, prod.variant),
         stock,
         unit: prod.unit,
         sellUnit: prod.unit,

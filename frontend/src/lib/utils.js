@@ -152,6 +152,55 @@ export function getTimeGreeting(date = new Date()) {
   return 'Selamat malam';
 }
 
+function normalizeSizeTokens(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/(\d+)\s*(?:liter|ltr)\b/g, '$1l')
+    .replace(/(\d+)\s*(?:kilogram|kilo|kg)\b/g, '$1kg')
+    .replace(/(\d+)\s*(?:gram|gr|g)\b/g, '$1g')
+    .replace(/(\d+)\s*(?:mililiter|ml)\b/g, '$1ml')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Gabungkan nama produk + varian tanpa duplikasi
+ * (contoh: ("Aqua", "Kecil") -> "Aqua Kecil"; ("Aqua 600ml", "600ml") -> "Aqua 600ml").
+ * Menerima objek produk { name, variant, displayName } atau pasangan (name, variant).
+ */
+export function formatProductDisplayName(nameOrProduct, variantArg = '') {
+  if (nameOrProduct && typeof nameOrProduct === 'object') {
+    if (nameOrProduct.displayName) return String(nameOrProduct.displayName).trim();
+    return formatProductDisplayName(
+      nameOrProduct.name ?? nameOrProduct.productName ?? '',
+      nameOrProduct.variant ?? '',
+    );
+  }
+  const cleanName = String(nameOrProduct || '').trim();
+  const cleanVariant = String(variantArg || '').trim();
+  if (!cleanName) return cleanVariant;
+  if (!cleanVariant) return cleanName;
+
+  const normName = normalizeSizeTokens(cleanName);
+  const normVariant = normalizeSizeTokens(cleanVariant);
+  const escaped = normVariant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (new RegExp(`(?:^|[\\s\\-/(])${escaped}(?:$|[\\s\\-/),])`, 'i').test(normName)) {
+    return cleanName;
+  }
+
+  const variantSizeMatch = normVariant.match(
+    /^(?:isi\s+)?(\d+(?:[.,]\d+)?(?:ml|l|kg|g)?)\b/,
+  );
+  if (variantSizeMatch?.[1]) {
+    const sizeTok = variantSizeMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`(?:^|\\s)${sizeTok}(?:$|\\s)`, 'i').test(normName)) {
+      return cleanName;
+    }
+  }
+
+  return `${cleanName} ${cleanVariant}`;
+}
+
 /**
  * Normalisasi nomor WhatsApp Indonesia ke format 628...
  */

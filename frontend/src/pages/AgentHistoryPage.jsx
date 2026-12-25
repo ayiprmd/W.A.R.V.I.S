@@ -150,10 +150,10 @@ function PayloadDetailRows({ payload }) {
       value: `${payload.beforeStoreName} -> ${payload.storeName}`,
     });
   }
-  if (payload.phone || payload.adminWaNumber) {
+  if (payload.phone || payload.adminWaNumber || payload.customerPhone) {
     rows.push({
       label: 'Nomor WhatsApp',
-      value: payload.phone || payload.adminWaNumber,
+      value: payload.phone || payload.adminWaNumber || payload.customerPhone,
       mono: true,
     });
   }
@@ -372,7 +372,7 @@ export function AgentHistoryPage() {
       </header>
 
       {/* 3 Metrik Ringkas */}
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+      <div data-tour="audit-metrics" className="grid grid-cols-3 gap-2.5 sm:gap-3">
         <Card>
           <CardContent className="flex flex-col gap-0.5 p-3.5 sm:p-4">
             <span className="text-caption font-medium text-muted-foreground">Total Aktivitas</span>
@@ -402,7 +402,7 @@ export function AgentHistoryPage() {
       </div>
 
       {/* Pencarian, Periode & Filter Chip */}
-      <div className="flex flex-col gap-3">
+      <div data-tour="audit-filters" className="flex flex-col gap-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search
@@ -477,6 +477,7 @@ export function AgentHistoryPage() {
       </div>
 
       {/* Daftar Kartu Audit Trail */}
+      <div data-tour="audit-list-area">
       {isLoading ? (
         <div className="flex flex-col gap-3">
           {[1, 2, 3].map((idx) => (
@@ -659,6 +660,7 @@ export function AgentHistoryPage() {
           })}
         </div>
       )}
+      </div>
     </section>
   );
 }

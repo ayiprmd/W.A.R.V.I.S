@@ -14,6 +14,7 @@ import {
   assertValidUuid,
   buildWhatsAppMeUrl,
   createHttpError,
+  formatProductDisplayName,
   formatRupiahPlain,
   isActiveRealSupplier,
   serializePurchaseOrder,
@@ -269,7 +270,7 @@ async function preparePoItemsAndTotals(tx, storeId, supplierId, requestedItems) 
     prepared.push({
       product,
       productId: product.id,
-      productName: product.name,
+      productName: formatProductDisplayName(product.name, product.variant),
       unit: product.unit,
       qtyPacks: reqItem.qtyPacks,
       packUnit,
@@ -878,6 +879,7 @@ export async function receivePurchaseOrder(
         packConversion = 1;
       }
 
+      const productLabel = formatProductDisplayName(product.name, product.variant);
       if (
         entry.deltaPacks > 0 &&
         !isSameUnitLabel(poPackUnit, product.unit) &&
@@ -886,7 +888,7 @@ export async function receivePurchaseOrder(
         throw createHttpError(
           400,
           'PACK_CONVERSION_REQUIRED',
-          `Isi per ${poPackUnit} untuk ${product.name} belum diatur. Masukkan jumlah ${product.unit} per 1 ${poPackUnit} (minimal 2) agar penambahan stok akurat.`,
+          `Isi per ${poPackUnit} untuk ${productLabel} belum diatur. Masukkan jumlah ${product.unit} per 1 ${poPackUnit} (minimal 2) agar penambahan stok akurat.`,
         );
       }
 
@@ -943,7 +945,7 @@ export async function receivePurchaseOrder(
         productPatch.stock = nextStock;
         stockUpdates.push({
           productId: product.id,
-          productName: product.name,
+          productName: productLabel,
           deltaPacks: entry.deltaPacks,
           addedBaseUnits,
           previousStock: Number(product.stock || 0),
@@ -1230,6 +1232,13 @@ export async function directReceivePurchaseOrder(
         productId,
         qty,
         usePurchaseUnit: rawItem.usePurchaseUnit !== false,
+        packUnit: rawItem.packUnit ? String(rawItem.packUnit).trim() : null,
+        unitsPerPack:
+          rawItem.unitsPerPack !== undefined &&
+          rawItem.unitsPerPack !== null &&
+          Number(rawItem.unitsPerPack) > 0
+            ? Math.floor(Number(rawItem.unitsPerPack))
+            : null,
         pricePerUnit:
           rawItem.pricePerUnit !== undefined &&
           rawItem.pricePerUnit !== null &&
@@ -1282,10 +1291,20 @@ export async function directReceivePurchaseOrder(
 
     for (const entry of mergedItems) {
       const product = productMap.get(entry.productId);
-      const packConversion = Math.max(1, Number(product.packConversion || 1));
-      const usePack = Boolean(entry.usePurchaseUnit && product.packUnit);
-      const unitsPerPack = usePack ? packConversion : 1;
-      const packUnitLabel = usePack ? product.packUnit : product.unit;
+      const productLabel = formatProductDisplayName(product.name, product.variant);
+      const customPackUnit =
+        entry.usePurchaseUnit && entry.packUnit && !isSameUnitLabel(entry.packUnit, product.unit)
+          ? entry.packUnit
+          : null;
+      const effectivePackUnit = customPackUnit || (entry.usePurchaseUnit ? product.packUnit : null);
+      const usePack = Boolean(entry.usePurchaseUnit && effectivePackUnit);
+      const savedConversion = Math.max(1, Number(product.packConversion || 1));
+      const unitsPerPack = usePack
+        ? entry.unitsPerPack && entry.unitsPerPack > 1
+          ? entry.unitsPerPack
+          : savedConversion
+        : 1;
+      const packUnitLabel = usePack ? effectivePackUnit : product.unit;
       const addedBaseUnits = entry.qty * unitsPerPack;
 
       const effectiveUnitPrice =
@@ -1304,6 +1323,15 @@ export async function directReceivePurchaseOrder(
       const productPatch = { stock: nextStock, updatedAt: now };
       if (newCostPerBase !== null && newCostPerBase > 0) {
         productPatch.costPrice = newCostPerBase;
+      }
+      if (
+        usePack &&
+        unitsPerPack > 1 &&
+        !isSameUnitLabel(packUnitLabel, product.unit) &&
+        (!product.packUnit || Number(product.packConversion || 1) <= 1)
+      ) {
+        productPatch.packUnit = packUnitLabel;
+        productPatch.packConversion = unitsPerPack;
       }
 
       await tx
@@ -1332,7 +1360,7 @@ export async function directReceivePurchaseOrder(
 
       stockUpdates.push({
         productId: product.id,
-        productName: product.name,
+        productName: productLabel,
         addedBaseUnits,
         newStock: nextStock,
       });

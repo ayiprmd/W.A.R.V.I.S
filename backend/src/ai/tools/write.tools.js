@@ -16,6 +16,7 @@ import { getKasbonSummary } from '../../services/kasbon.service.js';
 import { findSimilarProducts } from '../../services/product.service.js';
 import { getRestockRecommendations } from '../../services/restock.service.js';
 import {
+  formatProductDisplayName,
   formatRupiahPlain,
   isActiveRealSupplier,
   isValidUuid,
@@ -188,9 +189,13 @@ export function resolvePoItemUnitAndConversion({
   qtyPacks = 1,
   isSingleItem = false,
 }) {
+  const displayName = formatProductDisplayName(product?.name, product?.variant);
   const explicitUnit = normalizeWarungUnit(requestedUnit);
   const inferredUnit =
     explicitUnit ||
+    extractRequestedUnitFromPrompt(rawPrompt, displayName, qtyPacks, {
+      isSingleItem,
+    }) ||
     extractRequestedUnitFromPrompt(rawPrompt, product?.name, qtyPacks, {
       isSingleItem,
     });
@@ -263,6 +268,322 @@ function normalizeNameKey(value) {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
+}
+
+const GENERIC_PLACEHOLDER_CUSTOMER_NAMES = new Set([
+  'umum',
+  'pelanggan umum',
+  'customer umum',
+  'pembeli umum',
+  'konsumen umum',
+  'tamu umum',
+  'walk in',
+  'walk-in',
+  'walkin',
+  'customer',
+  'kostumer',
+  'kastemer',
+  'kustomer',
+  'pelanggan',
+  'pembeli',
+  'konsumen',
+  'buyer',
+  'client',
+  'klien',
+  'pengunjung',
+  'tamu',
+  'guest',
+  'orang',
+  'seseorang',
+  'seorang',
+  'tetangga',
+  'warga',
+  'penghutang',
+  'pengutang',
+  'peminjam',
+  'nasabah',
+  'kasbon',
+  'utang',
+  'hutang',
+  'customer baru',
+  'pelanggan baru',
+  'pembeli baru',
+  'konsumen baru',
+  'orang baru',
+  'penghutang baru',
+  'pengutang baru',
+  'tanpa nama',
+  'belum ada nama',
+  'belum ada',
+  'belum diketahui',
+  'tidak diketahui',
+  'tak diketahui',
+  'tidak dikenal',
+  'tak dikenal',
+  'anonim',
+  'anonymous',
+  'unknown',
+  'null',
+  'none',
+  'n/a',
+  'na',
+  'kosong',
+  'siapa',
+  'belum disebut',
+  'belum disebutkan',
+  'tidak disebutkan',
+  'dia',
+  'orangnya',
+  'pembelinya',
+  'pelanggannya',
+  'customernya',
+  'customer nya',
+  'orang itu',
+  'orang ini',
+  'yang ngutang',
+  'yang utang',
+  'yang beli',
+  'ibu',
+  'bu',
+  'bapak',
+  'pak',
+  'mas',
+  'mbak',
+  'mba',
+  'bang',
+  'abang',
+  'kak',
+  'kakak',
+  'om',
+  'tante',
+  'adek',
+  'adik',
+  'anak',
+  'ibu ibu',
+  'ibu-ibu',
+  'bapak bapak',
+  'bapak-bapak',
+  'mbak mbak',
+  'mbak-mbak',
+  'mas mas',
+  'mas-mas',
+  'anak anak',
+  'anak-anak',
+  'orang orang',
+  'orang-orang',
+]);
+
+const GENERIC_PLACEHOLDER_CUSTOMER_REGEX =
+  /^(?:customer|kostumer|kastemer|kustomer|pelanggan|pembeli|konsumen|guest|tamu|orang|user|anonim|unknown|umum|penghutang|pengutang)\s*(?:#?\d+|baru|umum|ini|itu|nya)$/i;
+
+export function isGenericPlaceholderCustomerName(rawName) {
+  const cleaned = String(rawName || '')
+    .trim()
+    .replace(/^[\s"'`.,:;!?()[\]{}\-–—]+|[\s"'`.,:;!?()[\]{}\-–—]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+  if (!cleaned || cleaned.length < 2) return true;
+  if (!/\p{L}/u.test(cleaned)) return true;
+  if (GENERIC_PLACEHOLDER_CUSTOMER_NAMES.has(cleaned)) return true;
+  if (GENERIC_PLACEHOLDER_CUSTOMER_REGEX.test(cleaned)) return true;
+  return false;
+}
+
+const PLACEHOLDER_PHONE_VALUES = new Set([
+  '-',
+  '--',
+  '0',
+  'kosong',
+  'tidak ada',
+  'tak ada',
+  'belum ada',
+  'gak ada',
+  'ga ada',
+  'nggak ada',
+  'ngga ada',
+  'tanpa nomor',
+  'tanpa hp',
+  'tanpa wa',
+  'none',
+  'null',
+  'n/a',
+  'na',
+  'unknown',
+  'belum diketahui',
+  'tidak diketahui',
+]);
+
+export function isPlaceholderPhoneValue(rawPhone) {
+  const trimmed = String(rawPhone || '').trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase().replace(/\s+/g, ' ');
+  if (PLACEHOLDER_PHONE_VALUES.has(lower)) return true;
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return true;
+  if (/^0+$/.test(digits)) return true;
+  return false;
+}
+
+export function extractPhoneNumberFromPrompt(rawPrompt) {
+  const text = String(rawPrompt || '');
+  if (!text) return '';
+  const regex = /(?<!\d)(?:\+?62[\s.-]?8|08)(?:[\s.-]?\d){8,12}(?!\d)/g;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    const before = text.slice(Math.max(0, match.index - 6), match.index);
+    if (/\brp\.?\s*$/i.test(before)) continue;
+    const normalized = normalizeWhatsAppNumber(match[0]);
+    if (isValidWhatsAppNumber(normalized)) {
+      return normalized;
+    }
+  }
+  return '';
+}
+
+export function isExplicitSkipCustomerPhone(rawPrompt) {
+  const text = String(rawPrompt || '').trim();
+  if (!text) return false;
+
+  const phoneKeywords =
+    '(?:nomor|nomer|no\\.?|hp|handphone|wa|whatsapp|telepon|telpon|telp|kontak)';
+  const negWords =
+    '(?:gak?|tidak|tdk|nggak?|enggak?|ngga|belum|blm|tak|belom)';
+
+  const hasKeywordNegBefore = new RegExp(
+    `\\b${negWords}\\s+(?:ada|punya|tau|tahu|hafal|inget|ingat|bawa|pakai|pake|nyimpen|simpan|pegang)\\s+${phoneKeywords}\\b`,
+    'i',
+  ).test(text);
+  if (hasKeywordNegBefore) return true;
+
+  const hasKeywordNegAfter = new RegExp(
+    `\\b${phoneKeywords}(?:-?nya)?\\s+(?:${negWords}|kosong(?:in|kan)?|nanti|skip|menyusul|nyusul|lupa)\\b`,
+    'i',
+  ).test(text);
+  if (hasKeywordNegAfter) return true;
+
+  const hasKeywordSkipVerb = new RegExp(
+    `\\b(?:tanpa|kosongin|kosongkan|lewati|lewatkan|skip)\\s+${phoneKeywords}\\b`,
+    'i',
+  ).test(text);
+  if (hasKeywordSkipVerb) return true;
+
+  const hasGeneralSkipPhrase =
+    /\b(?:kosongin|kosongkan|isi\s+nanti|nanti\s+(?:saja|aja|dulu)|menyusul|nyusul|skip(?:\s+(?:aja|saja|dulu))?)\b/i.test(
+      text,
+    );
+  if (hasGeneralSkipPhrase) return true;
+
+  // Balasan langsung saat user ditanya nomor telepon ("Gak ada", "Dia ga punya", "Belum ada", "Lupa", "Namanya Budi, gak punya")
+  if (!/\b(?:uang|duit|cash|tunai|kembalian|stok|barang|produk)\b/i.test(text)) {
+    const directNoPhone = new RegExp(
+      `(?:^|,\\s*|\\btapi\\s+|\\bcuma\\s+)(?:(?:oh\\s+|iya\\s+|ya\\s+)?(?:dia\\s+|orangnya\\s+|pelanggannya\\s+|beliau\\s+)?)?(?:${negWords}\\s+(?:ada|punya|tau|tahu|hafal|inget|ingat)|lupa)(?:\\s+(?:nih|sih|kok|ya|yah|bos|kak|tara|notara|aja|saja|dulu))*\\s*[.!?]*$`,
+      'i',
+    ).test(text);
+    if (directNoPhone) return true;
+  }
+
+  return false;
+}
+
+export function validateKasbonCustomerInput({
+  customerId = null,
+  customerName = '',
+  customerPhone = '',
+  resolvedCustomer = null,
+  rawPrompt = '',
+  itemSummaryText = '',
+  totalAmount = 0,
+  allowMissingPhoneFromExistingPending = false,
+} = {}) {
+  const rawPhoneStr = String(customerPhone || '').trim();
+  const nonPlaceholderInputPhone = isPlaceholderPhoneValue(rawPhoneStr)
+    ? ''
+    : rawPhoneStr;
+  const fallbackPromptPhone = nonPlaceholderInputPhone
+    ? ''
+    : extractPhoneNumberFromPrompt(rawPrompt);
+
+  let normalizedInputPhone = '';
+  if (nonPlaceholderInputPhone) {
+    const normalized = normalizeWhatsAppNumber(nonPlaceholderInputPhone);
+    if (!isValidWhatsAppNumber(normalized)) {
+      return {
+        ok: false,
+        needsClarification: true,
+        code: 'INVALID_CUSTOMER_PHONE',
+        missingFields: ['nomor telepon/WA'],
+        message: `Format nomor telepon atau WA "${nonPlaceholderInputPhone}" belum valid (gunakan nomor Indonesia seperti 08... atau 628...). JANGAN buat kartu dulu — tanyakan ulang nomor telepon atau WA penghutang kepada user.`,
+      };
+    }
+    normalizedInputPhone = normalized;
+  } else if (fallbackPromptPhone) {
+    normalizedInputPhone = fallbackPromptPhone;
+  }
+
+  const trimmedName = String(customerName || '').trim();
+  const hasExplicitId = Boolean(customerId && isValidUuid(customerId));
+  const nameIsInvalid =
+    (!hasExplicitId && isGenericPlaceholderCustomerName(trimmedName)) ||
+    (resolvedCustomer && isGenericPlaceholderCustomerName(resolvedCustomer.name));
+
+  const contextDetail = itemSummaryText
+    ? ` (${itemSummaryText}${totalAmount > 0 ? `, total ${formatRupiahPlain(totalAmount)}` : ''})`
+    : '';
+
+  if (nameIsInvalid) {
+    if (normalizedInputPhone) {
+      return {
+        ok: false,
+        needsClarification: true,
+        code: 'MISSING_CUSTOMER_NAME',
+        missingFields: ['nama pelanggan'],
+        message: `Untuk mencatat kasbon${contextDetail}, nama asli penghutang belum disebutkan. JANGAN buat kartu dulu dan JANGAN gunakan nama generik seperti "Umum" atau "Customer" — tanyakan ke user atas nama siapa kasbon ini dicatat.`,
+      };
+    }
+    return {
+      ok: false,
+      needsClarification: true,
+      code: 'MISSING_CUSTOMER_IDENTITY',
+      missingFields: ['nama pelanggan', 'nomor telepon/WA'],
+      message: `Untuk mencatat kasbon${contextDetail}, nama asli dan nomor telepon atau WhatsApp penghutang belum disebutkan. JANGAN buat kartu dulu dan JANGAN gunakan nama generik seperti "Umum" atau "Customer" — tanyakan ke user secara ringkas dan ramah siapa nama penghutang dan berapa nomor telepon atau WA-nya.`,
+    };
+  }
+
+  const effectiveName = resolvedCustomer?.name || trimmedName;
+  const existingPhoneRaw = String(resolvedCustomer?.phone || '').trim();
+  const existingPhone = !isPlaceholderPhoneValue(existingPhoneRaw)
+    ? normalizeWhatsAppNumber(existingPhoneRaw)
+    : '';
+  const validExistingPhone = isValidWhatsAppNumber(existingPhone)
+    ? existingPhone
+    : '';
+
+  const finalCustomerPhone = normalizedInputPhone || validExistingPhone || '';
+
+  if (
+    !finalCustomerPhone &&
+    !allowMissingPhoneFromExistingPending &&
+    !isExplicitSkipCustomerPhone(rawPrompt)
+  ) {
+    const statusDesc = resolvedCustomer
+      ? `Pelanggan ${effectiveName} belum memiliki nomor telepon atau WA tersimpan di data warung`
+      : `Pelanggan baru ${effectiveName} belum memiliki nomor telepon atau WA`;
+    return {
+      ok: false,
+      needsClarification: true,
+      code: 'MISSING_CUSTOMER_PHONE',
+      missingFields: ['nomor telepon/WA'],
+      customerName: effectiveName,
+      message: `${statusDesc}. JANGAN buat kartu dulu — tanyakan nomor telepon atau WA ${effectiveName} secara ringkas dalam 1 kalimat ramah (dan beri tahu kalau belum ada boleh dikosongkan atau diisi nanti).`,
+    };
+  }
+
+  return {
+    ok: true,
+    customerId: resolvedCustomer?.id || null,
+    customerName: effectiveName,
+    customerPhone: finalCustomerPhone,
+  };
 }
 
 function normalizeProductCategory(rawCategory, extraCategories = []) {
@@ -426,7 +747,7 @@ async function resolveSupplier(
           };
         }
         return {
-          error: `Produk ${prodRes.product.name} belum terhubung ke supplier aktif mana pun.`,
+          error: `Produk ${formatProductDisplayName(prodRes.product.name, prodRes.product.variant)} belum terhubung ke supplier aktif mana pun.`,
         };
       }
     }
@@ -453,22 +774,45 @@ async function resolveActiveProduct(storeId, { productId, productName }) {
 
   const query = String(productName || productId || '').trim();
   if (query.length >= 2) {
-    // 1. Prioritaskan kecocokan persis (case-insensitive) pada produk aktif termasuk stok === 0
-    const lowerQ = query.toLowerCase();
+    // 1. Prioritaskan kecocokan persis (case-insensitive) pada nama lengkap + varian atau SKU
+    const lowerQ = query.toLowerCase().replace(/\s+/g, ' ');
     const activeRows = await db
       .select()
       .from(products)
       .where(and(eq(products.storeId, storeId), eq(products.isActive, true)));
-    const exactMatch = activeRows.find(
+
+    const exactDisplayMatches = activeRows.filter(
       (p) =>
-        p.name.trim().toLowerCase() === lowerQ ||
+        formatProductDisplayName(p.name, p.variant).trim().toLowerCase().replace(/\s+/g, ' ') ===
+          lowerQ ||
         String(p.sku || '').trim().toLowerCase() === lowerQ,
     );
-    if (exactMatch) return { product: exactMatch };
+    if (exactDisplayMatches.length === 1) {
+      return { product: exactDisplayMatches[0] };
+    }
 
-    // 2. Fallback pencarian fuzzy pg_trgm (nama & alias, termasuk stok === 0)
-    const matches = await findSimilarProducts(storeId, query, { limit: 3 });
-    if (matches.length === 1 || (matches.length > 1 && matches[0].similarity >= 0.7)) {
+    const exactRawNameMatches = activeRows.filter(
+      (p) => p.name.trim().toLowerCase().replace(/\s+/g, ' ') === lowerQ,
+    );
+    if (exactRawNameMatches.length === 1) {
+      return { product: exactRawNameMatches[0] };
+    }
+    if (exactRawNameMatches.length > 1) {
+      return {
+        error: `Nama produk "${query}" memiliki beberapa varian: ${exactRawNameMatches
+          .map((m) => formatProductDisplayName(m.name, m.variant))
+          .join(', ')}. Mohon sebutkan varian yang dimaksud.`,
+      };
+    }
+
+    // 2. Fallback pencarian fuzzy pg_trgm (nama + varian & alias, termasuk stok === 0)
+    const matches = await findSimilarProducts(storeId, query, { limit: 5 });
+    const topClearlyWins =
+      matches.length === 1 ||
+      (matches.length > 1 &&
+        matches[0].similarity >= 0.7 &&
+        matches[0].similarity - matches[1].similarity >= 0.08);
+    if (topClearlyWins) {
       const [found] = await db
         .select()
         .from(products)
@@ -485,7 +829,7 @@ async function resolveActiveProduct(storeId, { productId, productName }) {
     if (matches.length > 1) {
       return {
         error: `Nama produk "${query}" cocok dengan beberapa barang: ${matches
-          .map((m) => m.name)
+          .map((m) => m.displayName || formatProductDisplayName(m.name, m.variant))
           .join(', ')}. Mohon sebutkan lebih spesifik.`,
       };
     }
@@ -1007,7 +1351,7 @@ export function createWriteTools({
     // ── RISIKO RENDAH ──────────────────────────────────────────────────
     recordSale: tool({
       description:
-        'HITL low: catat penjualan (tunai/kasbon). Isi unit jika user menyebut satuan kemasan grosir (mis. dus/slop/pak).',
+        'HITL low: catat penjualan (tunai/kasbon). Isi unit jika user menyebut satuan kemasan grosir (mis. dus/slop/pak). Untuk kasbon, WAJIB sertakan customerName asli (JANGAN isi "Umum"/"Customer"/"Pelanggan") dan customerPhone untuk pelanggan baru atau yang belum punya WA kecuali user eksplisit bilang belum ada/kosongkan.',
       inputSchema: z.object({
         paymentMethod: z.enum(['tunai', 'kasbon']),
         items: z
@@ -1021,10 +1365,22 @@ export function createWriteTools({
             }),
           )
           .min(1),
-        customerName: optStr(),
+        customerName: optStr().describe(
+          'Nama asli pelanggan (wajib untuk kasbon; dilarang memakai placeholder seperti Umum, Customer, Pelanggan, atau Pembeli).',
+        ),
+        customerPhone: optStr().describe(
+          'Nomor telepon atau WhatsApp pelanggan kasbon (mis. 0812... atau 62812...). Wajib diisi untuk pelanggan baru atau yang belum punya nomor WA, kecuali user eksplisit menyatakan belum ada/kosongkan.',
+        ),
         notes: optStr(),
       }),
-      execute: async ({ paymentMethod, items, customerId, customerName, notes }) => {
+      execute: async ({
+        paymentMethod,
+        items,
+        customerId,
+        customerName,
+        customerPhone,
+        notes,
+      }) => {
         executedTools.push('recordSale');
 
         const incomingById = new Map();
@@ -1044,9 +1400,10 @@ export function createWriteTools({
             ) {
               effectiveQty = effectiveQty * Number(prod.packConversion);
             } else if (WHOLESALE_PACK_UNITS.has(reqUnit)) {
+              const prodLabel = formatProductDisplayName(prod.name, prod.variant);
               return {
                 status: 'validation_error',
-                message: `Produk ${prod.name} belum memiliki pengaturan isi per ${reqUnit} (satuan jualnya ${prod.unit}). Tanyakan ke user 1 ${reqUnit} ${prod.name} isinya berapa ${prod.unit} supaya jumlah penjualan dan stoknya tepat.`,
+                message: `Produk ${prodLabel} belum memiliki pengaturan isi per ${reqUnit} (satuan jualnya ${prod.unit}). Tanyakan ke user 1 ${reqUnit} ${prodLabel} isinya berapa ${prod.unit} supaya jumlah penjualan dan stoknya tepat.`,
               };
             }
           }
@@ -1063,7 +1420,9 @@ export function createWriteTools({
         let effectivePaymentMethod = paymentMethod;
         let effectiveCustomerId = customerId;
         let effectiveCustomerName = customerName;
+        let effectiveCustomerPhone = customerPhone;
         let effectiveNotes = notes;
+        let allowMissingPhoneFromExistingPending = false;
         const mergedById = new Map();
 
         const promptStr = String(rawPrompt || '').trim();
@@ -1077,16 +1436,20 @@ export function createWriteTools({
             promptStr,
           );
 
-        if (isAdditiveSalePrompt) {
+        let activePendingSale = null;
+        if (isAdditiveSalePrompt || effectivePaymentMethod === 'kasbon') {
           const pendingRows = await listPendingActionRows(storeId);
-          const activePendingSale =
+          activePendingSale =
             pendingRows.find((r) => r.toolName === 'recordSale') || null;
-          const prevPayload =
-            activePendingSale?.actionPayload &&
-            typeof activePendingSale.actionPayload === 'object'
-              ? activePendingSale.actionPayload
-              : null;
-          const prevItems = Array.isArray(prevPayload?.items)
+        }
+        const prevPayload =
+          activePendingSale?.actionPayload &&
+          typeof activePendingSale.actionPayload === 'object'
+            ? activePendingSale.actionPayload
+            : null;
+
+        if (isAdditiveSalePrompt && prevPayload) {
+          const prevItems = Array.isArray(prevPayload.items)
             ? prevPayload.items
             : [];
 
@@ -1108,7 +1471,7 @@ export function createWriteTools({
           }
 
           if (
-            prevPayload?.paymentMethod === 'kasbon' &&
+            prevPayload.paymentMethod === 'kasbon' &&
             effectivePaymentMethod === 'tunai' &&
             !/\b(?:tunai|cash)\b/i.test(promptStr)
           ) {
@@ -1119,9 +1482,40 @@ export function createWriteTools({
             if (!effectiveCustomerName && prevPayload.customerName) {
               effectiveCustomerName = prevPayload.customerName;
             }
+            if (!effectiveCustomerPhone && prevPayload.customerPhone) {
+              effectiveCustomerPhone = prevPayload.customerPhone;
+            }
           }
-          if (!effectiveNotes && prevPayload?.notes) {
+          if (!effectiveNotes && prevPayload.notes) {
             effectiveNotes = prevPayload.notes;
+          }
+        }
+
+        // Jika merevisi kartu pending kasbon untuk pelanggan yang SAMA, pertahankan nomor HP sebelumnya
+        // dan jangan menanyakan ulang nomor HP yang sebelumnya memang sudah disetujui kosong.
+        if (
+          effectivePaymentMethod === 'kasbon' &&
+          prevPayload?.paymentMethod === 'kasbon'
+        ) {
+          const prevNameKey = normalizeNameKey(prevPayload.customerName);
+          const currNameKey = normalizeNameKey(effectiveCustomerName);
+          const samePendingCustomer =
+            (effectiveCustomerId &&
+              prevPayload.customerId &&
+              effectiveCustomerId === prevPayload.customerId) ||
+            (prevNameKey && (!currNameKey || prevNameKey === currNameKey));
+
+          if (samePendingCustomer) {
+            if (!effectiveCustomerName && prevPayload.customerName) {
+              effectiveCustomerName = prevPayload.customerName;
+            }
+            if (!effectiveCustomerId && prevPayload.customerId) {
+              effectiveCustomerId = prevPayload.customerId;
+            }
+            if (!effectiveCustomerPhone && prevPayload.customerPhone) {
+              effectiveCustomerPhone = prevPayload.customerPhone;
+            }
+            allowMissingPhoneFromExistingPending = true;
           }
         }
 
@@ -1134,10 +1528,11 @@ export function createWriteTools({
         let totalCost = 0;
 
         for (const { product, qty } of mergedById.values()) {
+          const prodLabel = formatProductDisplayName(product.name, product.variant);
           if (product.stock < qty) {
             return {
               status: 'validation_error',
-              message: `Stok ${product.name} tidak cukup. Tersedia ${product.stock} ${product.unit}, diminta ${qty} ${product.unit}.`,
+              message: `Stok ${prodLabel} tidak cukup. Tersedia ${product.stock} ${product.unit}, diminta ${qty} ${product.unit}.`,
             };
           }
           const sellPrice = Number(product.sellPrice);
@@ -1147,7 +1542,7 @@ export function createWriteTools({
           totalCost += costPrice * qty;
           preparedItems.push({
             productId: product.id,
-            productName: product.name,
+            productName: prodLabel,
             sellUnit: product.unit,
             qty,
             sellPrice,
@@ -1158,31 +1553,56 @@ export function createWriteTools({
           });
         }
 
+        const itemSummaryText = preparedItems
+          .map((i) => `${i.productName} ${i.qty} ${i.sellUnit}`)
+          .join(', ');
+
         let resolvedCustomer = null;
+        let validatedKasbonCustomer = null;
         if (effectivePaymentMethod === 'kasbon') {
-          if (!effectiveCustomerId && !effectiveCustomerName?.trim()) {
-            return {
-              status: 'validation_error',
-              message: 'Untuk transaksi kasbon, nama pelanggan wajib disebutkan.',
-            };
+          const hasValidLookupName =
+            Boolean(effectiveCustomerName?.trim()) &&
+            !isGenericPlaceholderCustomerName(effectiveCustomerName);
+          if (effectiveCustomerId || hasValidLookupName) {
+            const custResult = await resolveCustomer(storeId, {
+              customerId: effectiveCustomerId,
+              customerName: hasValidLookupName ? effectiveCustomerName : '',
+            });
+            if (custResult.error) {
+              return { status: 'validation_error', message: custResult.error };
+            }
+            resolvedCustomer = custResult.customer;
           }
-          const custResult = await resolveCustomer(storeId, {
+
+          validatedKasbonCustomer = validateKasbonCustomerInput({
             customerId: effectiveCustomerId,
             customerName: effectiveCustomerName,
+            customerPhone: effectiveCustomerPhone,
+            resolvedCustomer,
+            rawPrompt,
+            itemSummaryText,
+            totalAmount,
+            allowMissingPhoneFromExistingPending,
           });
-          if (custResult.error) {
-            return { status: 'validation_error', message: custResult.error };
+
+          if (!validatedKasbonCustomer.ok) {
+            return {
+              status: 'validation_error',
+              needsClarification: Boolean(validatedKasbonCustomer.needsClarification),
+              code: validatedKasbonCustomer.code,
+              missingFields: validatedKasbonCustomer.missingFields,
+              message: validatedKasbonCustomer.message,
+            };
           }
-          resolvedCustomer = custResult.customer;
         }
 
         const isKasbon = effectivePaymentMethod === 'kasbon';
         const effectiveCustName = isKasbon
-          ? resolvedCustomer?.name || String(effectiveCustomerName).trim()
+          ? validatedKasbonCustomer.customerName
           : '';
-        const itemSummaryText = preparedItems
-          .map((i) => `${i.productName} ${i.qty} ${i.sellUnit}`)
-          .join(', ');
+        const effectiveCustPhone = isKasbon
+          ? validatedKasbonCustomer.customerPhone
+          : '';
         const actionSummary = isKasbon
           ? `Catat kasbon ${effectiveCustName}: ${itemSummaryText} (${formatRupiahPlain(totalAmount)})`
           : `Catat penjualan tunai: ${itemSummaryText} (${formatRupiahPlain(totalAmount)})`;
@@ -1191,7 +1611,7 @@ export function createWriteTools({
           toolName: 'recordSale',
           riskLevel: 'low',
           actionSummary,
-          reasoning: `Validasi stok lolos. ${isKasbon ? `Akan menambah saldo kasbon ${effectiveCustName}.` : 'Akan masuk ke kas tunai hari ini.'}`,
+          reasoning: `Validasi stok lolos. ${isKasbon ? `Akan menambah saldo kasbon ${effectiveCustName}${effectiveCustPhone ? ` (${effectiveCustPhone})` : ''}.` : 'Akan masuk ke kas tunai hari ini.'}`,
           actionPayload: {
             toolName: 'recordSale',
             paymentMethod: effectivePaymentMethod,
@@ -1199,8 +1619,9 @@ export function createWriteTools({
               productId: i.productId,
               qty: i.qty,
             })),
-            customerId: resolvedCustomer?.id || null,
+            customerId: isKasbon ? validatedKasbonCustomer.customerId : null,
             customerName: isKasbon ? effectiveCustName : '',
+            customerPhone: isKasbon ? effectiveCustPhone : '',
             totalAmount,
             totalCost,
             notes: effectiveNotes ? String(effectiveNotes).trim() : '',
@@ -1211,8 +1632,9 @@ export function createWriteTools({
             primaryLabel: 'OK / Simpan',
             cardArgs: {
               paymentMethod: effectivePaymentMethod,
-              customerId: resolvedCustomer?.id || null,
+              customerId: isKasbon ? validatedKasbonCustomer.customerId : null,
               customerName: effectiveCustName || undefined,
+              customerPhone: isKasbon && effectiveCustPhone ? effectiveCustPhone : undefined,
               items: preparedItems,
               totalAmount,
               notes: effectiveNotes ? String(effectiveNotes).trim() : '',
@@ -1403,6 +1825,7 @@ export function createWriteTools({
             (reason && String(reason).trim()) ||
             'penyesuaian_fisik';
 
+          const prodLabel = formatProductDisplayName(prod.name, prod.variant);
           opnameItems.push({
             productId: prod.id,
             physicalStock: afterQty,
@@ -1410,14 +1833,14 @@ export function createWriteTools({
           });
           changes.push({
             productId: prod.id,
-            productName: prod.name,
+            productName: prodLabel,
             sellUnit: prod.unit,
             beforeQty,
             afterQty,
             diff,
           });
           impacts.push(
-            `${prod.name}: ${beforeQty} -> ${afterQty} ${prod.unit} (selisih ${diffText})`,
+            `${prodLabel}: ${beforeQty} -> ${afterQty} ${prod.unit} (selisih ${diffText})`,
           );
         }
 
@@ -1466,7 +1889,12 @@ export function createWriteTools({
           )
           .nullish(),
         paymentMethod: z.enum(['tunai', 'kasbon']).nullish(),
-        customerName: optStr(),
+        customerName: optStr().describe(
+          'Nama asli pelanggan jika mengubah ke kasbon atau mengganti pelanggan kasbon.',
+        ),
+        customerPhone: optStr().describe(
+          'Nomor telepon/WA pelanggan jika mengubah ke kasbon untuk pelanggan baru atau yang belum punya WA.',
+        ),
         notes: optStr(),
         reason: optStr(),
       }),
@@ -1477,6 +1905,7 @@ export function createWriteTools({
         paymentMethod,
         customerId,
         customerName,
+        customerPhone,
         notes,
         reason,
       }) => {
@@ -1565,11 +1994,14 @@ export function createWriteTools({
             const oldItem = existingByProd.get(pid);
             const oldQty = oldItem ? Number(oldItem.qty) : 0;
             const prod = prodMap.get(pid);
+            const prodLabel = prod
+              ? formatProductDisplayName(prod.name, prod.variant)
+              : 'Produk';
             const stockDelta = oldQty - newQty;
             if (stockDelta < 0 && prod && Number(prod.stock) + stockDelta < 0) {
               return {
                 status: 'validation_error',
-                message: `Stok ${prod.name} tidak cukup untuk tambahan ${Math.abs(stockDelta)} ${prod.unit} (tersedia ${prod.stock}).`,
+                message: `Stok ${prodLabel} tidak cukup untuk tambahan ${Math.abs(stockDelta)} ${prod.unit} (tersedia ${prod.stock}).`,
               };
             }
             const sellPrice = oldItem
@@ -1580,13 +2012,13 @@ export function createWriteTools({
             if (oldQty !== newQty) {
               changes.push({
                 productId: pid,
-                productName: oldItem?.productNameSnapshot || prod?.name || 'Produk',
+                productName: oldItem?.productNameSnapshot || prodLabel,
                 sellUnit: oldItem?.unitSnapshot || prod?.unit || 'pcs',
                 beforeQty: oldQty,
                 afterQty: newQty,
               });
               impacts.push(
-                `Stok ${oldItem?.productNameSnapshot || prod?.name}: ${stockDelta > 0 ? `+${stockDelta}` : stockDelta} ${oldItem?.unitSnapshot || prod?.unit || ''}`,
+                `Stok ${oldItem?.productNameSnapshot || prodLabel}: ${stockDelta > 0 ? `+${stockDelta}` : stockDelta} ${oldItem?.unitSnapshot || prod?.unit || ''}`,
               );
             }
           }
@@ -1602,17 +2034,43 @@ export function createWriteTools({
         }
 
         let resolvedCustomer = null;
-        if (nextPaymentMethod === 'kasbon' && (customerId || customerName)) {
-          const cRes = await resolveCustomer(storeId, { customerId, customerName });
-          if (cRes.error) return { status: 'validation_error', message: cRes.error };
-          resolvedCustomer = cRes.customer;
-        }
+        let validatedCorrectionCustomer = null;
+        const needsKasbonCustomerValidation =
+          nextPaymentMethod === 'kasbon' &&
+          (!existingTrx.customerId || Boolean(customerId || customerName?.trim() || customerPhone?.trim()));
 
-        if (nextPaymentMethod === 'kasbon' && !resolvedCustomer && !existingTrx.customerId && !customerName) {
-          return {
-            status: 'validation_error',
-            message: 'Untuk mengubah metode bayar ke kasbon, sebutkan nama pelanggan.',
-          };
+        if (needsKasbonCustomerValidation) {
+          const hasValidLookupName =
+            Boolean(customerName?.trim()) &&
+            !isGenericPlaceholderCustomerName(customerName);
+          const lookupCustomerId =
+            customerId || (!customerName?.trim() ? existingTrx.customerId : null);
+          if (lookupCustomerId || hasValidLookupName) {
+            const cRes = await resolveCustomer(storeId, {
+              customerId: lookupCustomerId,
+              customerName: hasValidLookupName ? customerName : '',
+            });
+            if (cRes.error) return { status: 'validation_error', message: cRes.error };
+            resolvedCustomer = cRes.customer;
+          }
+
+          validatedCorrectionCustomer = validateKasbonCustomerInput({
+            customerId: lookupCustomerId,
+            customerName,
+            customerPhone,
+            resolvedCustomer,
+            rawPrompt,
+            totalAmount: nextTotalAmount,
+          });
+          if (!validatedCorrectionCustomer.ok) {
+            return {
+              status: 'validation_error',
+              needsClarification: Boolean(validatedCorrectionCustomer.needsClarification),
+              code: validatedCorrectionCustomer.code,
+              missingFields: validatedCorrectionCustomer.missingFields,
+              message: validatedCorrectionCustomer.message,
+            };
+          }
         }
 
         impacts.push(
@@ -1625,8 +2083,12 @@ export function createWriteTools({
           transactionCode: existingTrx.transactionCode,
           items: correctedItemsPayload,
           paymentMethod: paymentMethod || undefined,
-          customerId: resolvedCustomer?.id || undefined,
-          customerName: !resolvedCustomer && customerName ? String(customerName).trim() : undefined,
+          customerId: validatedCorrectionCustomer?.customerId || undefined,
+          customerName:
+            validatedCorrectionCustomer && !validatedCorrectionCustomer.customerId
+              ? validatedCorrectionCustomer.customerName
+              : undefined,
+          customerPhone: validatedCorrectionCustomer?.customerPhone || undefined,
           notes: notes != null ? String(notes).trim() : undefined,
           reason: reason ? String(reason).trim() : 'Koreksi via Notara',
         };
@@ -1645,6 +2107,8 @@ export function createWriteTools({
             cardArgs: {
               transactionId: existingTrx.id,
               transactionCode: existingTrx.transactionCode,
+              customerName: validatedCorrectionCustomer?.customerName || undefined,
+              customerPhone: validatedCorrectionCustomer?.customerPhone || undefined,
               changes,
               impacts,
               totalAmount: nextTotalAmount,
@@ -1831,7 +2295,7 @@ export function createWriteTools({
           }
           cardItems.push({
             productId: product.id,
-            productName: product.name,
+            productName: formatProductDisplayName(product.name, product.variant),
             qtyPacks,
             qtyOrdered: qtyPacks,
             purchaseUnit,
@@ -2035,10 +2499,11 @@ export function createWriteTools({
           )
           .limit(1);
 
+        const prodLabel = formatProductDisplayName(prod.name, prod.variant);
         if (activePoItems.length > 0) {
           return {
             status: 'validation_error',
-            message: `Produk ${prod.name} masih ada di pesanan aktif ${activePoItems[0].poCode}. Selesaikan atau batalkan PO terlebih dahulu.`,
+            message: `Produk ${prodLabel} masih ada di pesanan aktif ${activePoItems[0].poCode}. Selesaikan atau batalkan PO terlebih dahulu.`,
           };
         }
 
@@ -2046,32 +2511,32 @@ export function createWriteTools({
           toolName: 'deleteProduct',
           riskLevel: 'high',
           referenceCode: prod.sku,
-          actionSummary: `Hapus produk ${prod.name} (${prod.sku})`,
+          actionSummary: `Hapus produk ${prodLabel} (${prod.sku})`,
           reasoning:
             reason?.trim() ||
             'Menonaktifkan produk akan menyembunyikannya dari daftar kasir aktif (histori transaksi tetap aman). Wajib PIN 6 digit.',
           actionPayload: {
             toolName: 'deleteProduct',
             productId: prod.id,
-            productName: prod.name,
+            productName: prodLabel,
             sku: prod.sku,
             destructive: true,
-            cardTitle: `Hapus Produk · ${prod.name}`,
+            cardTitle: `Hapus Produk · ${prodLabel}`,
             cardDescription: `SKU ${prod.sku} · Sisa stok saat ini ${prod.stock} ${prod.unit}.`,
             primaryLabel: 'Hapus Permanen',
             cardArgs: {
               productId: prod.id,
-              productName: prod.name,
+              productName: prodLabel,
               sku: prod.sku,
               impacts: [
-                `${prod.name} akan dinonaktifkan dari katalog aktif.`,
+                `${prodLabel} akan dinonaktifkan dari katalog aktif.`,
                 'Riwayat transaksi lama tetap tersimpan.',
               ],
             },
           },
           payloadBefore: {
             productId: prod.id,
-            name: prod.name,
+            name: prodLabel,
             isActive: true,
             stock: Number(prod.stock),
           },
@@ -2225,7 +2690,9 @@ export function createWriteTools({
           }
           const linkedProducts = linkedRes.products;
           const linkedProductIds = linkedProducts.map((p) => p.id);
-          const linkedProductNames = linkedProducts.map((p) => p.name);
+          const linkedProductNames = linkedProducts.map((p) =>
+            formatProductDisplayName(p.name, p.variant),
+          );
 
           const categories = parseStringArray(specialtyCategories);
           const cleanNotes = notes ? String(notes).trim() : null;
@@ -2508,12 +2975,13 @@ export function createWriteTools({
             return { status: 'validation_error', message: 'Nama produk baru wajib diisi.' };
           }
 
-          // Cek duplikat produk aktif di DB (case-insensitive, trimmed) sebelum membuat kartu create baru
+          // Cek duplikat produk aktif di DB (case-insensitive, trimmed, nama + varian) sebelum membuat kartu create baru
           const activeStoreProducts = await db
             .select({
               id: products.id,
               sku: products.sku,
               name: products.name,
+              variant: products.variant,
               category: products.category,
               unit: products.unit,
               sellPrice: products.sellPrice,
@@ -2524,18 +2992,30 @@ export function createWriteTools({
             .from(products)
             .where(and(eq(products.storeId, storeId), eq(products.isActive, true)));
 
-          const targetNameKey = normalizeNameKey(cleanName);
+          const candidateVariant =
+            input.variant != null
+              ? String(input.variant).trim()
+              : String(existingData?.variant || '').trim();
+          const targetDisplayKey = normalizeNameKey(
+            formatProductDisplayName(cleanName, candidateVariant),
+          );
           const duplicateProduct = activeStoreProducts.find(
-            (p) => normalizeNameKey(p.name) === targetNameKey,
+            (p) =>
+              normalizeNameKey(formatProductDisplayName(p.name, p.variant)) ===
+              targetDisplayKey,
           );
           if (duplicateProduct) {
+            const dupLabel = formatProductDisplayName(
+              duplicateProduct.name,
+              duplicateProduct.variant,
+            );
             return {
               status: 'validation_error',
               code: 'PRODUCT_ALREADY_EXISTS',
               existingProduct: {
                 id: duplicateProduct.id,
                 sku: duplicateProduct.sku,
-                name: duplicateProduct.name,
+                name: dupLabel,
                 category: duplicateProduct.category,
                 unit: duplicateProduct.unit,
                 sellPrice: Number(duplicateProduct.sellPrice),
@@ -2543,7 +3023,7 @@ export function createWriteTools({
                 stock: Number(duplicateProduct.stock),
                 minStock: Number(duplicateProduct.minStock),
               },
-              message: `Produk "${duplicateProduct.name}" sudah terdaftar di katalog aktif (harga jual ${formatRupiahPlain(duplicateProduct.sellPrice)}, harga modal ${formatRupiahPlain(duplicateProduct.costPrice)}, stok saat ini ${duplicateProduct.stock} ${duplicateProduct.unit}). JANGAN buat kartu tambah produk baru — sampaikan ke user bahwa produk ini sudah ada beserta harga & stoknya, atau tanyakan apakah ingin mengubah detail produk (manageProduct update) atau menyesuaikan stok (prepareStockOpname).`,
+              message: `Produk "${dupLabel}" sudah terdaftar di katalog aktif (harga jual ${formatRupiahPlain(duplicateProduct.sellPrice)}, harga modal ${formatRupiahPlain(duplicateProduct.costPrice)}, stok saat ini ${duplicateProduct.stock} ${duplicateProduct.unit}). JANGAN buat kartu tambah produk baru — sampaikan ke user bahwa produk ini sudah ada beserta harga & stoknya, atau tanyakan apakah ingin mengubah detail produk (manageProduct update) atau menyesuaikan stok (prepareStockOpname).`,
             };
           }
 
@@ -2725,8 +3205,12 @@ export function createWriteTools({
             defaultSupplierId: finalDefaultSupplierId,
           };
 
+          const displayLabel = formatProductDisplayName(
+            productData.name,
+            productData.variant,
+          );
           const fieldChanges = [
-            { label: 'Nama Produk', before: '-', after: productData.name },
+            { label: 'Nama Produk', before: '-', after: displayLabel },
             { label: 'Kategori', before: '-', after: productData.category },
             { label: 'Harga Jual', before: '-', after: formatRupiahPlain(productData.sellPrice) },
             { label: 'Harga Modal', before: '-', after: formatRupiahPlain(productData.costPrice) },
@@ -2752,18 +3236,18 @@ export function createWriteTools({
           return registerPending({
             toolName: 'manageProduct',
             riskLevel: 'medium',
-            actionSummary: `Tambah produk ${productData.name} (${formatRupiahPlain(productData.sellPrice)})`,
+            actionSummary: `Tambah produk ${displayLabel} (${formatRupiahPlain(productData.sellPrice)})`,
             reasoning: 'Menambahkan produk baru ke katalog aktif warung.',
             actionPayload: {
               toolName: 'manageProduct',
               action: 'create',
-              name: productData.name,
+              name: displayLabel,
               productData,
-              cardTitle: `Tambah Produk · ${productData.name}`,
+              cardTitle: `Tambah Produk · ${displayLabel}`,
               cardDescription: `Harga jual ${formatRupiahPlain(productData.sellPrice)} per ${productData.unit}.`,
               primaryLabel: 'Simpan Produk',
               cardArgs: {
-                productName: productData.name,
+                productName: displayLabel,
                 category: productData.category,
                 unit: productData.unit,
                 sellPrice: productData.sellPrice,
@@ -2918,29 +3402,30 @@ export function createWriteTools({
           };
         }
 
+        const prodLabel = formatProductDisplayName(prod.name, prod.variant);
         return registerPending({
           toolName: 'manageProduct',
           riskLevel: 'medium',
           referenceCode: prod.sku,
-          actionSummary: `Ubah produk ${prod.name}`,
+          actionSummary: `Ubah produk ${prodLabel}`,
           reasoning: 'Perubahan harga atau detail produk menunggu konfirmasi pemilik.',
           actionPayload: {
             toolName: 'manageProduct',
             action: 'update',
             productId: prod.id,
-            productName: prod.name,
+            productName: prodLabel,
             updates,
-            cardTitle: `Ubah Produk · ${prod.name}`,
+            cardTitle: `Ubah Produk · ${prodLabel}`,
             cardDescription: `SKU ${prod.sku} · ${fieldChanges.map((f) => f.label).join(', ')}.`,
             primaryLabel: 'Simpan Perubahan',
             cardArgs: {
               productId: prod.id,
-              productName: prod.name,
+              productName: prodLabel,
               fieldChanges,
             },
           },
           payloadBefore: {
-            name: prod.name,
+            name: prodLabel,
             sellPrice: prod.sellPrice,
             costPrice: prod.costPrice,
             minStock: prod.minStock,
@@ -3150,12 +3635,13 @@ export function createWriteTools({
               if (remainingPacks <= 0) continue;
               const prod = prodMap.get(poItem.productId);
               if (!prod) continue;
+              const prodLabel = formatProductDisplayName(prod.name, prod.variant);
               const convInfo = resolvePoItemReceiveConv(poItem, prod, null);
               if (convInfo.needsClarification) {
                 return {
                   status: 'validation_error',
                   needsClarification: true,
-                  message: `Untuk mencatat penerimaan ${remainingPacks} ${poItem.packUnit} ${prod.name}, 1 ${poItem.packUnit} isinya berapa ${prod.unit} ya supaya penambahan stoknya tepat?`,
+                  message: `Untuk mencatat penerimaan ${remainingPacks} ${poItem.packUnit} ${prodLabel}, 1 ${poItem.packUnit} isinya berapa ${prod.unit} ya supaya penambahan stoknya tepat?`,
                 };
               }
               const addedBase = remainingPacks * convInfo.conversion;
@@ -3166,7 +3652,7 @@ export function createWriteTools({
               });
               changes.push({
                 productId: prod.id,
-                productName: prod.name,
+                productName: prodLabel,
                 beforeQty: Number(prod.stock),
                 afterQty: Number(prod.stock) + addedBase,
                 sellUnit: prod.unit,
@@ -3176,7 +3662,7 @@ export function createWriteTools({
                   ? ` (+${addedBase} ${prod.unit})`
                   : '';
               impacts.push(
-                `${prod.name}: +${remainingPacks} ${poItem.packUnit}${unitDetail}.`,
+                `${prodLabel}: +${remainingPacks} ${poItem.packUnit}${unitDetail}.`,
               );
             }
           } else {
@@ -3184,11 +3670,12 @@ export function createWriteTools({
               const resolved = await resolveActiveProduct(storeId, reqItem);
               if (resolved.error) return { status: 'validation_error', message: resolved.error };
               const prod = resolved.product;
+              const prodLabel = formatProductDisplayName(prod.name, prod.variant);
               const poItem = poItems.find((pi) => pi.productId === prod.id);
               if (!poItem) {
                 return {
                   status: 'validation_error',
-                  message: `Produk ${prod.name} tidak ada di pesanan ${po.poCode}.`,
+                  message: `Produk ${prodLabel} tidak ada di pesanan ${po.poCode}.`,
                 };
               }
               const convInfo = resolvePoItemReceiveConv(
@@ -3200,7 +3687,7 @@ export function createWriteTools({
                 return {
                   status: 'validation_error',
                   needsClarification: true,
-                  message: `Untuk mencatat penerimaan ${reqItem.qtyPacks} ${poItem.packUnit} ${prod.name}, 1 ${poItem.packUnit} isinya berapa ${prod.unit} ya supaya penambahan stoknya tepat?`,
+                  message: `Untuk mencatat penerimaan ${reqItem.qtyPacks} ${poItem.packUnit} ${prodLabel}, 1 ${poItem.packUnit} isinya berapa ${prod.unit} ya supaya penambahan stoknya tepat?`,
                 };
               }
               const addedBase = reqItem.qtyPacks * convInfo.conversion;
@@ -3212,7 +3699,7 @@ export function createWriteTools({
               });
               changes.push({
                 productId: prod.id,
-                productName: prod.name,
+                productName: prodLabel,
                 beforeQty: Number(prod.stock),
                 afterQty: Number(prod.stock) + addedBase,
                 sellUnit: prod.unit,
@@ -3222,7 +3709,7 @@ export function createWriteTools({
                   ? ` (+${addedBase} ${prod.unit})`
                   : '';
               impacts.push(
-                `${prod.name}: +${reqItem.qtyPacks} ${poItem.packUnit}${unitDetail}${reqItem.unitPrice ? ` @ ${formatRupiahPlain(reqItem.unitPrice)}` : ''}.`,
+                `${prodLabel}: +${reqItem.qtyPacks} ${poItem.packUnit}${unitDetail}${reqItem.unitPrice ? ` @ ${formatRupiahPlain(reqItem.unitPrice)}` : ''}.`,
               );
             }
           }
@@ -3297,15 +3784,16 @@ export function createWriteTools({
             usePurchaseUnit,
             ...(reqItem.unitPrice ? { pricePerUnit: reqItem.unitPrice } : {}),
           });
+          const prodLabel = formatProductDisplayName(prod.name, prod.variant);
           changes.push({
             productId: prod.id,
-            productName: prod.name,
+            productName: prodLabel,
             beforeQty: Number(prod.stock),
             afterQty: Number(prod.stock) + addedBase,
             sellUnit: prod.unit,
           });
           impacts.push(
-            `${prod.name}: +${reqItem.qtyPacks} ${unitLabel} (+${addedBase} ${prod.unit})${reqItem.unitPrice ? ` @ ${formatRupiahPlain(reqItem.unitPrice)}` : ''}.`,
+            `${prodLabel}: +${reqItem.qtyPacks} ${unitLabel} (+${addedBase} ${prod.unit})${reqItem.unitPrice ? ` @ ${formatRupiahPlain(reqItem.unitPrice)}` : ''}.`,
           );
         }
 

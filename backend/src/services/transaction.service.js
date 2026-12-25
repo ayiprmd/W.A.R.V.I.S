@@ -9,6 +9,7 @@ import {
 import {
   assertValidUuid,
   createHttpError,
+  formatProductDisplayName,
   formatRupiahPlain,
   isValidWhatsAppNumber,
   normalizeWhatsAppNumber,
@@ -305,11 +306,12 @@ export async function createTransaction(storeId, payload) {
             `Produk dengan ID ${reqItem.productId} tidak ditemukan atau tidak aktif.`,
           );
         }
+        const productLabel = formatProductDisplayName(product.name, product.variant);
         if (product.stock < reqItem.qty) {
           throw createHttpError(
             409,
             'INSUFFICIENT_STOCK',
-            `Stok ${product.name} tidak mencukupi (tersedia ${product.stock} ${product.unit}, diminta ${reqItem.qty}).`,
+            `Stok ${productLabel} tidak mencukupi (tersedia ${product.stock} ${product.unit}, diminta ${reqItem.qty}).`,
           );
         }
 
@@ -320,7 +322,7 @@ export async function createTransaction(storeId, payload) {
 
         preparedItems.push({
           productId: product.id,
-          productNameSnapshot: product.name,
+          productNameSnapshot: productLabel,
           unitSnapshot: product.unit,
           qty: reqItem.qty,
           sellPrice: Number(product.sellPrice),
@@ -541,7 +543,7 @@ export async function correctTransaction(storeId, transactionId, payload) {
           productId: entry.productId,
           productNameSnapshot: oldItem
             ? oldItem.productNameSnapshot
-            : product.name,
+            : formatProductDisplayName(product.name, product.variant),
           unitSnapshot: oldItem ? oldItem.unitSnapshot : product.unit,
           qty: entry.qty,
           sellPrice,

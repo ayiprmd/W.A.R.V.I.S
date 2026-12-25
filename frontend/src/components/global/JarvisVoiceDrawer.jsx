@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  AudioWaveform,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -14,6 +15,7 @@ import { JarvisMicButton } from '@/components/global/JarvisMicButton';
 import { JarvisMascot } from '@/components/global/JarvisMascot';
 import { HITLCard } from '@/components/global/HITLCard';
 import { useJarvis } from '@/context/JarvisContext';
+import { computeVoiceMeterBars } from '@/lib/liveTranscript';
 import { cn } from '@/lib/utils';
 
 const VOICE_STATUS_UI = {
@@ -22,7 +24,7 @@ const VOICE_STATUS_UI = {
     dotClass: 'bg-muted-foreground',
   },
   listening: {
-    label: 'Mendengarkan suara...',
+    label: 'Mendengarkan...',
     dotClass: 'bg-destructive',
   },
   processing: {
@@ -64,6 +66,17 @@ export function JarvisVoiceDrawer() {
     listeningHint,
     listeningSeconds,
     interimTranscript,
+    liveTranscriptFinal,
+    liveTranscriptInterim,
+    processingPreviewTranscript,
+    hasDetectedSpeech,
+    audioLevel,
+    isLivePreviewSupported,
+    isAutoStopListening,
+    isHandsFreeActive,
+    wakeWordEnabled,
+    wakeWordSupported,
+    wakeWordStatus,
     shouldHighlightTextFallback,
     messages,
     pendingApprovals,
@@ -73,8 +86,13 @@ export function JarvisVoiceDrawer() {
     isOnline,
     startListening,
     stopListening,
+    cancelListening,
     stopSpeaking,
+    stopHandsFreeConversation,
+    endHandsFreeSession,
     toggleMute,
+    toggleWakeWord,
+    armWakeWord,
     sendTextCommand,
     simulateVoiceCommand,
     approveCard,
@@ -83,6 +101,7 @@ export function JarvisVoiceDrawer() {
 
   const [inputText, setInputText] = React.useState('');
   const scrollAreaRef = React.useRef(null);
+  const previewScrollRef = React.useRef(null);
   const textInputRef = React.useRef(null);
 
   const statusMeta = VOICE_STATUS_UI[voiceState] || VOICE_STATUS_UI.idle;
@@ -91,6 +110,13 @@ export function JarvisVoiceDrawer() {
     pendingApprovals.length > 0
       ? pendingApprovals[Math.min(activeApprovalIndex, pendingApprovals.length - 1)]
       : null;
+  const hasLiveTranscript = Boolean(
+    liveTranscriptFinal || liveTranscriptInterim || interimTranscript,
+  );
+  const meterBars = React.useMemo(
+    () => computeVoiceMeterBars(audioLevel, hasDetectedSpeech || hasLiveTranscript),
+    [audioLevel, hasDetectedSpeech, hasLiveTranscript],
+  );
 
   // Auto-scroll ke pesan / kartu terbaru (termasuk saat kartu HITL baru menggantikan kartu sebelumnya)
   React.useEffect(() => {
@@ -106,12 +132,21 @@ export function JarvisVoiceDrawer() {
     return () => window.cancelAnimationFrame(rafId);
   }, [
     isOpen,
+    voiceState,
     messages.length,
     pendingApprovals.length,
     activeCard?.toolCallId,
     activeApprovalIndex,
-    interimTranscript,
+    processingPreviewTranscript,
   ]);
+
+  // Auto-scroll area pratinjau ucapan agar kata terakhir yang diucapkan selalu terlihat
+  React.useEffect(() => {
+    const node = previewScrollRef.current;
+    if (node) {
+      node.scrollTop = node.scrollHeight;
+    }
+  }, [liveTranscriptFinal, liveTranscriptInterim, interimTranscript]);
 
   // Auto-fokus input teks jika STT gagal 2x berturut-turut (PRD §4.2 Alur 2)
   React.useEffect(() => {
@@ -167,7 +202,7 @@ export function JarvisVoiceDrawer() {
                 aria-hidden="true"
               />
               <span className="truncate text-label text-foreground">{statusMeta.label}</span>
-              {voiceState === 'listening' && listeningSeconds > 0 ? (
+              {voiceState === 'listening' ? (
                 <span className="font-mono-code text-caption text-muted-foreground tabular-nums">
                   {formatTimer(listeningSeconds)}
                 </span>
@@ -176,6 +211,46 @@ export function JarvisVoiceDrawer() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              disabled={!wakeWordSupported}
+              onClick={
+                wakeWordStatus === 'needs_gesture' || wakeWordStatus === 'error'
+                  ? armWakeWord
+                  : toggleWakeWord
+              }
+              aria-pressed={wakeWordEnabled}
+              aria-label={
+                !wakeWordSupported
+                  ? 'Mode siaga Hi Notara tidak didukung di browser ini'
+                  : wakeWordEnabled
+                    ? 'Matikan mode siaga panggilan Hi Notara'
+                    : 'Aktifkan mode siaga panggilan Hi Notara'
+              }
+              title={
+                !wakeWordSupported
+                  ? 'Browser belum mendukung panggilan "Hi Notara"'
+                  : wakeWordStatus === 'listening'
+                    ? 'Mode siaga "Hi Notara" aktif'
+                    : wakeWordEnabled
+                      ? 'Mode siaga "Hi Notara" aktif (dijeda sementara)'
+                      : 'Aktifkan panggilan "Hi Notara"'
+              }
+              className={cn(
+                'relative inline-flex h-12 w-12 items-center justify-center rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
+                wakeWordEnabled
+                  ? 'bg-brand-soft text-brand hover:bg-brand-soft/80 dark:text-[#FF7338]'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <AudioWaveform className="h-5 w-5" aria-hidden="true" />
+              {wakeWordStatus === 'listening' ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-status-safe-fg ring-2 ring-card"
+                />
+              ) : null}
+            </button>
             <button
               type="button"
               onClick={toggleMute}
@@ -199,19 +274,47 @@ export function JarvisVoiceDrawer() {
           </div>
         </div>
 
+        {/* Bilah Status Percakapan Suara Aktif (Multi-Turn Hands-Free) */}
+        {isHandsFreeActive ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-brand-soft/75 px-4 py-2 text-caption text-foreground dark:bg-brand-soft"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-full bg-brand animate-pulse motion-reduce:animate-none"
+              />
+              <span className="truncate font-medium text-brand-soft-foreground">
+                Percakapan aktif · Lanjut dengar otomatis
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={stopHandsFreeConversation}
+              className="shrink-0 rounded-md border border-border bg-card px-2.5 py-1 text-caption font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Selesai
+            </button>
+          </div>
+        ) : null}
+
         {/* Area Konten Percakapan + Kartu HITL */}
         <div
           ref={scrollAreaRef}
           className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-background px-4 py-4"
         >
-          {messages.length === 0 && !activeCard && !interimTranscript ? (
+          {messages.length === 0 && !activeCard && !processingPreviewTranscript ? (
             <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
               <JarvisMascot variant={mascotVariant} size="sm" showBackdrop className="mt-0.5" />
               <div className="min-w-0 flex-1">
                 <p className="text-card text-foreground">Mau catat apa sekarang?</p>
                 <p className="mt-1 text-body-sm text-muted-foreground">
                   {listeningHint ||
-                    'Tekan tombol mikrofon lalu bicara, atau pilih perintah cepat di bawah untuk simulasi.'}
+                    (wakeWordStatus === 'listening'
+                      ? 'Mode siaga aktif. Ucapkan "Hi Notara" kapan saja, atau tekan tombol mikrofon di bawah.'
+                      : 'Tekan tombol mikrofon lalu bicara, atau pilih perintah cepat di bawah untuk simulasi.')}
                 </p>
               </div>
             </div>
@@ -246,12 +349,15 @@ export function JarvisVoiceDrawer() {
             ),
           )}
 
-          {/* Transkrip Sementara saat Listening */}
-          {voiceState === 'listening' ? (
-            <div className="flex justify-end">
-              <div className="max-w-[85%] rounded-xl bg-brand-soft px-3.5 py-2.5 text-body text-muted-foreground">
-                {interimTranscript || listeningHint || 'Mendengarkan suara...'}
+          {/* Pratinjau Transisi saat Memproses Hasil Rekaman setelah Stop ditekan */}
+          {voiceState === 'processing' && processingPreviewTranscript ? (
+            <div className="flex flex-col items-end gap-1">
+              <div className="max-w-[85%] rounded-xl bg-brand-soft px-3.5 py-2.5 text-body text-foreground/85">
+                {processingPreviewTranscript}
               </div>
+              <span className="px-1 text-caption text-muted-foreground">
+                Memeriksa rekaman...
+              </span>
             </div>
           ) : null}
 
@@ -298,32 +404,126 @@ export function JarvisVoiceDrawer() {
           ) : null}
         </div>
 
-        {/* Quick Prompt & Simulasi Demo */}
-        <div className="shrink-0 border-t border-border bg-card px-4 pt-3 pb-2">
-          <p className="mb-2 text-caption font-semibold text-muted-foreground">
-            Perintah cepat (simulasi suara)
-          </p>
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-            {DEMO_QUICK_PROMPTS.map((prompt) => (
-              <button
-                key={prompt}
-                type="button"
-                disabled={!isOnline || voiceState === 'processing' || voiceState === 'listening'}
-                onClick={() => simulateVoiceCommand(prompt)}
-                className={cn(
-                  'inline-flex min-h-12 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-label text-foreground',
-                  'transition-colors duration-150 hover:bg-muted active:bg-muted',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  'disabled:pointer-events-none disabled:opacity-45',
-                )}
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
-        </div>
+        {/* Panel Pratinjau Ucapan Live (saat Listening) atau Perintah Cepat (saat tidak Listening) */}
+        {voiceState === 'listening' ? (
+          <div className="shrink-0 border-t border-border bg-card px-4 pt-3 pb-2">
+            <div
+              role="status"
+              aria-live="polite"
+              aria-atomic="false"
+              data-testid="live-voice-preview"
+              className={cn(
+                'rounded-xl border border-border p-3.5 transition-colors duration-150',
+                hasLiveTranscript ? 'bg-brand-soft' : 'bg-muted',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-4 shrink-0 items-end gap-[2.5px]"
+                  >
+                    {meterBars.map((height, idx) => (
+                      <span
+                        key={idx}
+                        style={{ height: `${height}px` }}
+                        className={cn(
+                          'w-[3px] rounded-full transition-[height] duration-100 ease-out motion-reduce:transition-none',
+                          hasLiveTranscript ? 'bg-brand dark:bg-[#FF7338]' : 'bg-destructive',
+                        )}
+                      />
+                    ))}
+                  </span>
+                  <span
+                    className={cn(
+                      'truncate text-caption font-semibold',
+                      hasLiveTranscript
+                        ? 'text-brand-soft-foreground'
+                        : hasDetectedSpeech
+                          ? 'text-status-critical-fg'
+                          : 'text-foreground',
+                    )}
+                  >
+                    {hasLiveTranscript
+                      ? 'Terekam'
+                      : hasDetectedSpeech
+                        ? 'Suara masuk'
+                        : 'Mikrofon aktif'}
+                  </span>
+                  <span aria-hidden="true" className="text-caption text-muted-foreground">
+                    ·
+                  </span>
+                  <span className="font-mono-code shrink-0 text-caption text-muted-foreground tabular-nums">
+                    {formatTimer(listeningSeconds)}
+                  </span>
+                </div>
+              </div>
 
-        {/* Footer Sticky: Input Teks Cadangan + Mic 56x56px */}
+              <div ref={previewScrollRef} className="mt-2 max-h-28 overflow-y-auto pr-0.5">
+                {hasLiveTranscript ? (
+                  <p className="break-words text-body leading-6 text-foreground">
+                    {liveTranscriptFinal ? <span>{liveTranscriptFinal}</span> : null}
+                    {liveTranscriptFinal && liveTranscriptInterim ? ' ' : null}
+                    {liveTranscriptInterim ? (
+                      <span className="text-muted-foreground">{liveTranscriptInterim}</span>
+                    ) : !liveTranscriptFinal && interimTranscript ? (
+                      <span>{interimTranscript}</span>
+                    ) : null}
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[2px] rounded-full bg-brand align-baseline animate-typewriter-cursor motion-reduce:animate-none"
+                    />
+                  </p>
+                ) : (
+                  <p className="text-body-sm text-muted-foreground">
+                    {listeningHint ||
+                      (isLivePreviewSupported
+                        ? hasDetectedSpeech
+                          ? 'Menangkap ucapan Anda...'
+                          : 'Silakan bicara, kata yang terekam akan tampil di sini.'
+                        : hasDetectedSpeech
+                          ? 'Suara sedang direkam. Tekan tombol stop jika sudah selesai.'
+                          : 'Silakan bicara. Tekan tombol stop saat selesai.')}
+                  </p>
+                )}
+              </div>
+
+              <p className="mt-2 text-caption text-muted-foreground">
+                {hasLiveTranscript
+                  ? 'Sudah pas? Tekan tombol stop di bawah untuk langsung kirim.'
+                  : isAutoStopListening
+                    ? 'Tekan tombol stop kapan saja untuk berhenti dan kirim.'
+                    : 'Tekan tombol stop saat selesai berbicara.'}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="shrink-0 border-t border-border bg-card px-4 pt-3 pb-2">
+            <p className="mb-2 text-caption font-semibold text-muted-foreground">
+              Perintah cepat (simulasi suara)
+            </p>
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+              {DEMO_QUICK_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={!isOnline || voiceState === 'processing'}
+                  onClick={() => simulateVoiceCommand(prompt)}
+                  className={cn(
+                    'inline-flex min-h-12 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-label text-foreground',
+                    'transition-colors duration-150 hover:bg-muted active:bg-muted',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'disabled:pointer-events-none disabled:opacity-45',
+                  )}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Footer Sticky: Input Teks Cadangan + Mic/Stop 56x56px */}
         <div className="shrink-0 border-t border-border bg-card px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
           {!isOnline ? (
             <p className="mb-2 text-body-sm text-muted-foreground">
@@ -339,14 +539,36 @@ export function JarvisVoiceDrawer() {
             <Input
               ref={textInputRef}
               value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Ketik perintah..."
+              onChange={(e) => {
+                const val = e.target.value;
+                setInputText(val);
+                if (val && voiceState === 'listening') {
+                  cancelListening();
+                }
+                if (val && isHandsFreeActive) {
+                  endHandsFreeSession();
+                }
+              }}
+              placeholder={
+                voiceState === 'listening' ? 'Atau ketik...' : 'Ketik perintah...'
+              }
               disabled={!isOnline || voiceState === 'processing'}
               aria-label="Ketik perintah untuk Notara"
-              className="flex-1"
+              className="min-w-0 flex-1"
             />
 
-            {hasText ? (
+            {voiceState === 'listening' ? (
+              <button
+                type="button"
+                onClick={cancelListening}
+                aria-label="Batalkan rekaman suara"
+                className="inline-flex h-12 shrink-0 items-center justify-center rounded-md border border-border bg-secondary px-3.5 text-label font-semibold text-foreground transition-colors duration-150 hover:bg-secondary-hover active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Batal
+              </button>
+            ) : null}
+
+            {hasText && voiceState !== 'listening' ? (
               <button
                 type="submit"
                 disabled={!isOnline || voiceState === 'processing'}

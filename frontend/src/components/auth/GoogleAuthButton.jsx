@@ -77,6 +77,7 @@ function GoogleLogoSvg() {
 export function GoogleAuthButton({
   label = 'Lanjutkan dengan Google',
   disabled = false,
+  active = true,
   forceLight = false,
   className,
   buttonClassName,
@@ -194,7 +195,7 @@ export function GoogleAuthButton({
           className,
         )}
       >
-        {containerWidth > 0 ? (
+        {active && containerWidth > 0 ? (
           <div className="flex w-full justify-center">
             <GoogleLogin
               onSuccess={handleRealGoogleSuccess}

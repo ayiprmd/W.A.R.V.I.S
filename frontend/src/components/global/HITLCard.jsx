@@ -203,6 +203,9 @@ export function HITLCard({
 
   const recipientName = card.args?.supplierName || card.args?.customerName || '';
   const recipientPhone = card.args?.supplierPhone || card.args?.customerPhone || '';
+  const isKasbonSaleCard =
+    (card.toolName === 'recordSale' && card.args?.paymentMethod === 'kasbon') ||
+    card.toolName === 'recordKasbon';
   const isDestructiveAction =
     Boolean(card.destructive) ||
     ['deleteProduct', 'deleteSupplier', 'cancelTransaction', 'resetDemo'].includes(card.toolName);
@@ -246,17 +249,36 @@ export function HITLCard({
 
         {/* Tujuan untuk WA / Supplier / Pelanggan */}
         {recipientName ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm">
-            <span className="text-muted-foreground">Tujuan</span>
-            <span className="font-semibold text-foreground">
-              {recipientName}
-              {recipientPhone ? (
-                <span className="ml-1.5 font-mono-code font-normal text-muted-foreground">
-                  {recipientPhone}
-                </span>
-              ) : null}
-            </span>
-          </div>
+          isKasbonSaleCard ? (
+            <div className="space-y-1.5 text-body-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-muted-foreground">Pelanggan</span>
+                <span className="font-semibold text-foreground">{recipientName}</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-muted-foreground">Nomor WA</span>
+                {recipientPhone ? (
+                  <span className="font-mono-code font-medium text-foreground">
+                    {recipientPhone}
+                  </span>
+                ) : (
+                  <span className="text-caption text-muted-foreground">Belum diisi</span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm">
+              <span className="text-muted-foreground">Tujuan</span>
+              <span className="font-semibold text-foreground">
+                {recipientName}
+                {recipientPhone ? (
+                  <span className="ml-1.5 font-mono-code font-normal text-muted-foreground">
+                    {recipientPhone}
+                  </span>
+                ) : null}
+              </span>
+            </div>
+          )
         ) : null}
 
         {/* Detail Item Penjualan / Kasbon / PO */}

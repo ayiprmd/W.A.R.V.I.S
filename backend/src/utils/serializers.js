@@ -99,6 +99,43 @@ export function generateSku(name) {
   return `SKU-${prefix}-${randomInt(100, 999)}`;
 }
 
+function normalizeSizeTokens(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/(\d+)\s*(?:liter|ltr)\b/g, '$1l')
+    .replace(/(\d+)\s*(?:kilogram|kilo|kg)\b/g, '$1kg')
+    .replace(/(\d+)\s*(?:gram|gr|g)\b/g, '$1g')
+    .replace(/(\d+)\s*(?:mililiter|ml)\b/g, '$1ml')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function formatProductDisplayName(name, variant = '') {
+  const cleanName = String(name || '').trim();
+  const cleanVariant = String(variant || '').trim();
+  if (!cleanName) return cleanVariant;
+  if (!cleanVariant) return cleanName;
+
+  const normName = normalizeSizeTokens(cleanName);
+  const normVariant = normalizeSizeTokens(cleanVariant);
+  const escaped = normVariant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (new RegExp(`(?:^|[\\s\\-/(])${escaped}(?:$|[\\s\\-/),])`, 'i').test(normName)) {
+    return cleanName;
+  }
+
+  const variantSizeMatch = normVariant.match(
+    /^(?:isi\s+)?(\d+(?:[.,]\d+)?(?:ml|l|kg|g)?)\b/,
+  );
+  if (variantSizeMatch?.[1]) {
+    const sizeTok = variantSizeMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`(?:^|\\s)${sizeTok}(?:$|\\s)`, 'i').test(normName)) {
+      return cleanName;
+    }
+  }
+
+  return `${cleanName} ${cleanVariant}`;
+}
+
 export function formatRupiahPlain(amount) {
   const num = Number(amount || 0);
   return `Rp ${num.toLocaleString('id-ID')}`;
@@ -220,7 +257,8 @@ export function serializePriceHistoryEntry(entry, product = null) {
   return {
     id: entry.id,
     productId: entry.productId,
-    productName: product?.name || '',
+    productName: formatProductDisplayName(product?.name, product?.variant),
+    variant: product?.variant || '',
     unitLabel: entry.unitLabel,
     unitPrice,
     // Alias ramah FE (ProductsPage / RestockPage)
@@ -290,6 +328,7 @@ export function serializeProduct(
     sku: product.sku,
     name: product.name,
     variant: product.variant || '',
+    displayName: formatProductDisplayName(product.name, product.variant),
     aliases,
     // Alias ramah FE
     alias: formatAliasesString(aliases),
@@ -332,7 +371,8 @@ export function serializeStockOpname(row, product = null) {
     id: row.id,
     storeId: row.storeId,
     productId: row.productId,
-    productName: product?.name || '',
+    productName: formatProductDisplayName(product?.name, product?.variant),
+    variant: product?.variant || '',
     sku: product?.sku || '',
     unit: product?.unit || '',
     sellUnit: product?.unit || '',
@@ -481,7 +521,8 @@ export function serializePurchaseOrderItem(item, product = null) {
     id: item.id,
     purchaseOrderId: item.purchaseOrderId,
     productId: item.productId,
-    productName: product?.name || '',
+    productName: formatProductDisplayName(product?.name, product?.variant),
+    variant: product?.variant || '',
     sku: product?.sku || '',
     unit,
     sellUnit: unit,

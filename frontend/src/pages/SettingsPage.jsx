@@ -1,8 +1,10 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AudioWaveform,
   Check,
   ChevronRight,
+  CircleHelp,
   Download,
   Eye,
   EyeOff,
@@ -10,6 +12,7 @@ import {
   LogOut,
   MessageSquare,
   Moon,
+  Play,
   RotateCcw,
   Save,
   ShieldAlert,
@@ -23,7 +26,9 @@ import { settingsService } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
 import { useTheme } from '@/context/ThemeContext';
+import { useTutorial } from '@/context/TutorialContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { TUTORIAL_SECTION_ORDER, TUTORIAL_SECTIONS } from '@/data/tutorialSteps';
 import { HITLCard } from '@/components/global/HITLCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -51,13 +56,14 @@ function SettingsAccordionItem({
   preview,
   isOpen,
   onToggle,
+  tourId,
   children,
 }) {
   const triggerId = `settings-trigger-${id}`;
   const panelId = `settings-panel-${id}`;
 
   return (
-    <div>
+    <div data-tour={tourId || undefined}>
       <button
         id={triggerId}
         type="button"
@@ -128,12 +134,26 @@ export function SettingsPage() {
     setTtsProvider,
     isMuted,
     toggleMute,
+    wakeWordEnabled,
+    wakeWordSupported,
+    wakeWordStatus,
+    toggleWakeWord,
+    armWakeWord,
     speak,
     bumpDataVersion,
     showToast,
   } = useJarvis();
   const { canInstall, promptInstall } = usePwaInstall();
   const { theme, setTheme, isDark } = useTheme();
+  const {
+    autoEnabled: tutorialAutoEnabled,
+    completedSections: tutorialCompletedSections,
+    completedCount: tutorialCompletedCount,
+    totalSections: tutorialTotalSections,
+    setAutoEnabled: setTutorialAutoEnabled,
+    startSectionTutorial,
+    resetAllTutorials,
+  } = useTutorial();
 
   const [isLoading, setIsLoading] = React.useState(true);
   const [reloadTick, setReloadTick] = React.useState(0);
@@ -349,17 +369,35 @@ export function SettingsPage() {
     : 'PIN aktif untuk persetujuan aksi sensitif';
   const whatsappPreview =
     waMode === 'real' ? 'WhatsApp Asli terhubung' : 'Mode Simulasi (Sandbox) aktif';
-  const voicePreview = isMuted
+  const baseVoicePreview = isMuted
     ? 'Mode senyap aktif'
     : ttsProvider === 'elevenlabs'
       ? 'ElevenLabs (Auto-Fallback)'
       : 'Suara Browser (Web Speech)';
+  const wakeWordPreviewSuffix = !wakeWordSupported
+    ? ''
+    : wakeWordEnabled
+      ? wakeWordStatus === 'listening'
+        ? ' · "Hi Notara" siaga'
+        : ' · "Hi Notara" aktif'
+      : ' · "Hi Notara" nonaktif';
+  const voicePreview = `${baseVoicePreview}${wakeWordPreviewSuffix}`;
+  const wakeWordBadge = React.useMemo(() => {
+    if (!wakeWordSupported) return { variant: 'neutral', label: 'Tidak Didukung' };
+    if (!wakeWordEnabled) return { variant: 'neutral', label: 'Nonaktif' };
+    if (wakeWordStatus === 'listening') return { variant: 'safe', label: 'Siaga Aktif' };
+    if (wakeWordStatus === 'needs_gesture') return { variant: 'warning', label: 'Perlu Ketuk' };
+    if (wakeWordStatus === 'denied') return { variant: 'critical', label: 'Izin Mic Ditolak' };
+    if (wakeWordStatus === 'error') return { variant: 'warning', label: 'Perlu Coba Lagi' };
+    return { variant: 'neutral', label: 'Dijeda Sementara' };
+  }, [wakeWordEnabled, wakeWordStatus, wakeWordSupported]);
   const appearancePreview = isDark
     ? 'Mode Gelap aktif (Warm Matte Charcoal)'
     : 'Mode Terang aktif (Warm Paper)';
   const demoPreview = isDemo
     ? 'Mode Demo aktif · Reset butuh PIN 6 digit'
     : 'Akun Standar · Kembalikan data contoh warung';
+  const tutorialPreview = `${tutorialCompletedCount}/${tutorialTotalSections} halaman dipelajari · Putar ulang kapan saja`;
   const accountPreview = `${ownerName || user?.name || 'Pemilik Warung'}${user?.email ? ` · ${user.email}` : ''}`;
 
   return (
@@ -382,7 +420,10 @@ export function SettingsPage() {
             Pengaturan Utama
           </h2>
 
-          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <div
+            data-tour="settings-group-main"
+            className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card"
+          >
             {/* 0. Tampilan Aplikasi (Terang / Gelap) */}
             <SettingsAccordionItem
               id="appearance"
@@ -551,6 +592,7 @@ export function SettingsPage() {
             {/* 2. Keamanan PIN 6 Digit */}
             <SettingsAccordionItem
               id="pin"
+              tourId="settings-item-pin"
               icon={Lock}
               title="Keamanan PIN 6 Digit"
               preview={pinPreview}
@@ -811,11 +853,11 @@ export function SettingsPage() {
               </div>
             </SettingsAccordionItem>
 
-            {/* 4. Pengaturan Suara Notara (TTS) */}
+            {/* 4. Pengaturan Suara & Panggilan Notara */}
             <SettingsAccordionItem
               id="voice"
               icon={isMuted ? VolumeX : Volume2}
-              title="Suara Notara (TTS)"
+              title="Suara & Panggilan Notara"
               preview={voicePreview}
               isOpen={openSectionId === 'voice'}
               onToggle={handleToggleSection}
@@ -923,6 +965,60 @@ export function SettingsPage() {
                     <span>{isMuted ? 'Aktifkan Suara' : 'Aktifkan Mode Senyap'}</span>
                   </Button>
                 </div>
+
+                {/* Sub-bagian Panggilan Suara Wake-Word ("Hi Notara") */}
+                <div className="space-y-3 border-t border-border pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <AudioWaveform
+                        className="h-4 w-4 text-[#F55814] dark:text-[#FF7338]"
+                        aria-hidden="true"
+                      />
+                      <span className="text-body-sm font-semibold text-foreground">
+                        Panggilan Suara &ldquo;Hi Notara&rdquo;
+                      </span>
+                    </div>
+                    <Badge variant={wakeWordBadge.variant}>{wakeWordBadge.label}</Badge>
+                  </div>
+
+                  <p className="text-body-sm text-muted-foreground">
+                    Ucapkan &ldquo;Hi Notara&rdquo; saat aplikasi terbuka untuk langsung membuka
+                    panel chat, mendengar sapaan balik, lalu merekam perintah tanpa menyentuh
+                    layar.
+                  </p>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Button
+                      type="button"
+                      variant={wakeWordEnabled ? 'secondary' : 'default'}
+                      disabled={!wakeWordSupported}
+                      onClick={toggleWakeWord}
+                      className="w-full sm:w-auto"
+                    >
+                      <AudioWaveform className="h-5 w-5" aria-hidden="true" />
+                      <span>
+                        {wakeWordEnabled ? 'Matikan "Hi Notara"' : 'Aktifkan "Hi Notara"'}
+                      </span>
+                    </Button>
+
+                    {wakeWordEnabled &&
+                    (wakeWordStatus === 'needs_gesture' || wakeWordStatus === 'error') ? (
+                      <Button
+                        type="button"
+                        variant="default"
+                        onClick={armWakeWord}
+                        className="w-full sm:w-auto"
+                      >
+                        <span>Lanjutkan Siaga</span>
+                      </Button>
+                    ) : null}
+                  </div>
+
+                  <p className="text-caption text-muted-foreground">
+                    Disimpan khusus di perangkat ini. Didukung di Chrome, Edge, dan Safari saat
+                    tab aplikasi tetap terbuka.
+                  </p>
+                </div>
               </div>
             </SettingsAccordionItem>
           </div>
@@ -937,7 +1033,136 @@ export function SettingsPage() {
             Data, Demo &amp; Akun
           </h2>
 
-          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <div
+            data-tour="settings-group-account"
+            className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card"
+          >
+            {/* 4b. Panduan & Tutorial Penggunaan */}
+            <SettingsAccordionItem
+              id="tutorial"
+              tourId="settings-item-tutorial"
+              icon={CircleHelp}
+              title="Panduan & Tutorial Penggunaan"
+              preview={tutorialPreview}
+              isOpen={openSectionId === 'tutorial'}
+              onToggle={handleToggleSection}
+            >
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge
+                    variant={
+                      tutorialCompletedCount >= tutorialTotalSections ? 'safe' : 'selected'
+                    }
+                    className="tabular-nums"
+                  >
+                    {tutorialCompletedCount} / {tutorialTotalSections} halaman selesai
+                  </Badge>
+                  {isDemo ? (
+                    <span className="text-caption text-muted-foreground">
+                      Mode Demo: putar manual kapan saja
+                    </span>
+                  ) : null}
+                </div>
+
+                <p className="text-body-sm text-muted-foreground">
+                  Lihat kembali panduan sorotan tiap halaman untuk mempelajari cara catat jualan,
+                  tambah &amp; edit produk, serta menggunakan AI Notara.
+                </p>
+
+                {!isDemo ? (
+                  <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-body-sm font-semibold text-foreground">
+                        Tutorial otomatis di halaman baru
+                      </p>
+                      <p className="text-caption text-muted-foreground">
+                        Muncul sekali saat pertama kali membuka section yang belum dipelajari.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={tutorialAutoEnabled}
+                      aria-label="Aktifkan tutorial otomatis di halaman baru"
+                      onClick={() => {
+                        setTutorialAutoEnabled(!tutorialAutoEnabled);
+                        showToast(
+                          !tutorialAutoEnabled
+                            ? 'Tutorial otomatis diaktifkan untuk halaman yang belum dilihat.'
+                            : 'Tutorial otomatis dimatikan. Anda tetap bisa membukanya dari tombol ?.',
+                          'neutral',
+                        );
+                      }}
+                      className={cn(
+                        'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-150',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                        tutorialAutoEnabled ? 'border-brand bg-brand' : 'border-border bg-muted',
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150',
+                          tutorialAutoEnabled ? 'translate-x-[22px]' : 'translate-x-[2px]',
+                        )}
+                      />
+                    </button>
+                  </div>
+                ) : null}
+
+                <div className="space-y-2">
+                  <p className="text-caption font-semibold text-muted-foreground">
+                    Putar tutorial per halaman
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {TUTORIAL_SECTION_ORDER.map((sectionId) => {
+                      const sec = TUTORIAL_SECTIONS[sectionId];
+                      const done = tutorialCompletedSections.includes(sectionId);
+                      return (
+                        <button
+                          key={sectionId}
+                          type="button"
+                          onClick={() =>
+                            startSectionTutorial(sectionId, { navigateIfNeeded: true })
+                          }
+                          className={cn(
+                            'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-caption font-semibold transition-colors duration-150 active:scale-[0.98]',
+                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            done
+                              ? 'border-border bg-card text-foreground hover:bg-muted'
+                              : 'border-brand/30 bg-brand-soft text-brand-soft-foreground hover:bg-brand-soft/80',
+                          )}
+                        >
+                          {done ? (
+                            <Check
+                              className="h-3.5 w-3.5 text-status-safe-fg"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Play className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          <span>{sec.shortLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="default"
+                  onClick={() => {
+                    resetAllTutorials({ startFromHome: true });
+                    showToast('Tutorial dimulai ulang dari Beranda.', 'success');
+                  }}
+                  className="w-full sm:w-auto"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>Ulangi Semua Tutorial dari Beranda</span>
+                </Button>
+              </div>
+            </SettingsAccordionItem>
+
             {/* 5. Mode Demo & Manajemen Data */}
             <SettingsAccordionItem
               id="demo"

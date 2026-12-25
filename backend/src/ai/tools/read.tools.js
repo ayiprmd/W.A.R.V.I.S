@@ -55,7 +55,8 @@ export function createReadTools({ storeId, executedTools }) {
           totalCount: items.length,
           withoutSupplierFilter: filterWithoutSupplier,
           products: items.slice(0, maxItems).map((p) => ({
-            name: p.name,
+            name: p.displayName || p.name,
+            variant: p.variant || '',
             unit: p.unit,
             sellPrice: p.sellPrice,
             stock: p.stock,

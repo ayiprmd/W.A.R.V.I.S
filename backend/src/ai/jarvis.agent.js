@@ -9,8 +9,11 @@ import {
   transactions,
 } from '../db/schema.js';
 import { getKasbonSummary } from '../services/kasbon.service.js';
-import { isActiveRealSupplier } from '../utils/serializers.js';
-import { getActiveAiInfo, getAgentModel } from './model.js';
+import {
+  formatProductDisplayName,
+  isActiveRealSupplier,
+} from '../utils/serializers.js';
+import { getAgentModelCandidates } from './model.js';
 import { listPendingActionRows } from './tools/hitl-card.js';
 import { createReadTools } from './tools/read.tools.js';
 import { createWriteTools } from './tools/write.tools.js';
@@ -31,12 +34,12 @@ export function getProviderAgentProfile(aiInfo = {}) {
   if (provider === 'groq') {
     return {
       provider: 'groq',
-      historyLimit: 8,
-      maxHistoryChars: 500,
-      maxProductsInContext: 60,
-      maxOutputTokens: 650,
+      historyLimit: 4,
+      maxHistoryChars: 320,
+      maxProductsInContext: 40,
+      maxOutputTokens: 500,
       reasoningEffort: modelName.includes('gpt-oss') ? 'low' : null,
-      timeoutMs: 25000,
+      timeoutMs: 18000,
     };
   }
   return {
@@ -48,6 +51,24 @@ export function getProviderAgentProfile(aiInfo = {}) {
     reasoningEffort: null,
     timeoutMs: 30000,
   };
+}
+
+const READ_ONLY_QUERY_SIGNALS =
+  /\b(?:cek(?:in|kan)?|check|lihat(?:in|kan)?|liat(?:in)?|berapa|apa(?:kah)?|mana|siapa|kapan|tampil(?:in|kan)?|daftar|list|laporan|omzet|omset|untung|laba|profit|ringkasan|rekap|dashboard|terlaris|dead\s*stock|jatuh\s*tempo)\b/i;
+
+const WRITE_OR_MUTATION_SIGNALS =
+  /\b(?:catat|catet|laku|terjual|beli|jual|ngutang|utang|bayar|cicil|lunasi|lunasin|tambah(?:in|kan)?|nambah(?:in)?|buat(?:in|kan)?|bikin(?:in)?|pesan(?:in|kan)?|pesen(?:in)?|order|restock|kirim(?:in|kan)?|send|tagih(?:in|kan)?|ingatkan|ingetin|ubah|ganti|edit|revisi|koreksi|update|hapus|buang|nonaktif|batal(?:in|kan)?|cancel|terima|opname|hubungkan|sambungkan|masukkan|masukin|atur|setting|set\b|simpan|simpen|setuju|konfirmasi|oke|ok)\b/i;
+
+export function isLikelyReadOnlyQuery(
+  message,
+  { hasPendingActions = false } = {},
+) {
+  if (hasPendingActions) return false;
+  const text = String(message || '').trim();
+  if (!text) return false;
+  if (!READ_ONLY_QUERY_SIGNALS.test(text)) return false;
+  if (WRITE_OR_MUTATION_SIGNALS.test(text)) return false;
+  return true;
 }
 
 async function buildCompactStoreContext(
@@ -70,6 +91,7 @@ async function buildCompactStoreContext(
         id: products.id,
         sku: products.sku,
         name: products.name,
+        variant: products.variant,
         category: products.category,
         unit: products.unit,
         packUnit: products.packUnit,
@@ -84,7 +106,7 @@ async function buildCompactStoreContext(
       .where(and(eq(products.storeId, storeId), eq(products.isActive, true)))
       .orderBy(asc(products.name))
       .limit(maxProducts),
-    getKasbonSummary(storeId, { filter: 'active' }),
+    getKasbonSummary(storeId, { filter: 'all' }),
     db
       .select()
       .from(transactions)
@@ -145,13 +167,28 @@ async function buildCompactStoreContext(
     const packTag = p.packUnit
       ? `,kemasan:1 ${p.packUnit}=${Math.max(1, Number(p.packConversion || 1))} ${p.unit}`
       : '';
-    return `${p.name}(${p.stock}/${p.minStock} ${p.unit}${packTag},jual:Rp${p.sellPrice},modal:Rp${p.costPrice}${supTag})`;
+    const displayName = formatProductDisplayName(p.name, p.variant);
+    return `${displayName}(${p.stock}/${p.minStock} ${p.unit}${packTag},jual:Rp${p.sellPrice},modal:Rp${p.costPrice}${supTag})`;
   });
 
-  const kasbonLines = (kasbonData.customers || []).slice(0, 15).map((c) => {
-    const tag = c.isOverdue ? `telat ${c.overdueDays}h` : `${c.ageDays}h`;
-    return `${c.name} Rp${c.remainingBalance}(${tag})`;
-  });
+  const allKasbonCustomers = Array.isArray(kasbonData.customers)
+    ? kasbonData.customers
+    : [];
+  const kasbonLines = allKasbonCustomers
+    .filter((c) => Number(c.remainingBalance || 0) > 0)
+    .slice(0, 15)
+    .map((c) => {
+      const tag = c.isOverdue ? `telat ${c.overdueDays}h` : `${c.ageDays}h`;
+      const waTag = c.hasPhone && c.phone ? `,wa:${c.phone}` : ',wa:kosong';
+      return `${c.name} Rp${c.remainingBalance}(${tag}${waTag})`;
+    });
+  const paidCustomerLines = allKasbonCustomers
+    .filter((c) => Number(c.remainingBalance || 0) <= 0)
+    .slice(0, 15)
+    .map((c) => {
+      const waTag = c.hasPhone && c.phone ? `wa:${c.phone}` : 'wa:kosong';
+      return `${c.name}(${waTag})`;
+    });
 
   const trxLines = recentTrxRows.slice(0, 3).map((t) => {
     const itemDesc = (itemsByTrx.get(t.id) || []).join(',') || t.notes || '-';
@@ -204,7 +241,11 @@ async function buildCompactStoreContext(
             : `${it.productName} ${it.qty} ${it.sellUnit || 'pcs'}`,
         )
         .join(', ');
-      detail = ` [${itemText}]`;
+      const waInfo =
+        payload.paymentMethod === 'kasbon'
+          ? `, wa:${payload.customerPhone || 'kosong'}`
+          : '';
+      detail = ` [${itemText}${waInfo}]`;
     }
     return `[${r.riskLevel}] ${r.toolName}${actionTag}: ${r.actionSummary}${detail}`;
   });
@@ -214,6 +255,9 @@ async function buildCompactStoreContext(
     `Kategori produk: ${categoryList.join(', ')}`,
     `Produk: ${productLines.join('; ') || '-'}`,
     `Kasbon: ${kasbonLines.join('; ') || '-'}`,
+    ...(paidCustomerLines.length > 0
+      ? [`Pelanggan lunas: ${paidCustomerLines.join('; ')}`]
+      : []),
     `Trx: ${trxLines.join('; ') || '-'}`,
     `Supplier: ${supplierLines.join('; ') || '-'}`,
     `PO aktif: ${poLines.join('; ') || '-'}`,
@@ -253,6 +297,11 @@ Aturan HITL, Satuan & Akurasi:
   * Jika user juga menyebut isi per kemasan (mis. "1 dus isi 12 botol"), isi unitsPerPack: 12. Jika user tidak menyebut isi per kemasan dan produk belum punya tag kemasan: di konteks, TETAP panggil draftPurchaseOrder dengan purchaseUnit sesuai permintaan user agar draf pesan WA langsung memakai satuan yang benar.
 - Penjualan (recordSale) dalam satuan kemasan:
   * Jika user menjual dalam satuan kemasan grosir (mis. "Aqua 600ml laku 1 dus"), isi field unit pada item (mis. "dus") agar sistem otomatis mengonversi ke satuan jual bila konversinya tersedia.
+- Catat kasbon/utang (recordSale paymentMethod:'kasbon'):
+  * WAJIB KLARIFIKASI NAMA & NOMOR TELEPON/WA DULU: Untuk mencatat kasbon/utang, JANGAN panggil recordSale dulu dan JANGAN PERNAH mengisi nama generik/placeholder seperti "Umum", "Customer", "Pelanggan", atau "Pembeli" (meskipun di data lama ada catatan bernama "Umum"). JANGAN pernah mengarang nomor telepon.
+  * Jika user BELUM menyebut nama asli penghutang (mis. "ada customer mau ngutang"), tanyakan nama penghutang sekaligus nomor telepon atau WA-nya dalam 1 kalimat ramah (misal: "Boleh, untuk mencatat kasbon Sampo Pantene 2 saset dan Head and Shoulders 2 saset, atas nama siapa dan berapa nomor telepon atau WA-nya?").
+  * Jika user SUDAH menyebut nama asli penghutang: cek konteks Kasbon dan Pelanggan lunas — jika pelanggan tersebut sudah punya tag wa:<nomor>, langsung panggil recordSale. Jika pelanggan BARU atau masih wa:kosong dan user belum menyebut nomor telepon/WA-nya, tanyakan nomor telepon atau WA-nya dulu (kecuali user eksplisit bilang tidak punya/belum ada/kosongkan/nanti saja).
+  * Setelah nama asli dan nomor telepon/WA (atau konfirmasi kosong) tersedia, panggil recordSale(paymentMethod:'kasbon', customerName:'...', customerPhone:'...', items:[...]).
 - Read tools langsung dijalankan; write tools HANYA membuat kartu pending_hitl (BELUM tersimpan).
 - ANTI-HALUSINASI TOOL: Untuk permintaan aksi tulis yang datanya sudah lengkap (termasuk ubah WA supplier, ubah harga, terima PO, kirim WA, hapus, batal), WAJIB panggil write tool terkait di turn yang sama. JANGAN PERNAH mengatakan "Saya siapkan draf PO / kartu konfirmasi siap / silakan masukkan PIN" jika kamu tidak benar-benar memanggil write tool terkait di turn ini!
 - Tambah produk baru (manageProduct action 'create'):
@@ -484,6 +533,239 @@ export function buildPendingHitlReply(cards, { inputSource = 'text' } = {}) {
     : `Siap, ${cards.length} kartu konfirmasi ${statusVerb}, yaitu ${mixedPhrases}. ${lowMedCta}`;
 }
 
+const RETRYABLE_HTTP_STATUSES = new Set([404, 408, 429, 500, 502, 503, 504]);
+const AUTH_HTTP_STATUSES = new Set([401, 403]);
+const FALLBACK_ELIGIBLE_ERROR_NAMES = new Set([
+  'APICallError',
+  'AI_APICallError',
+  'AI_RetryError',
+  'RetryError',
+  'TimeoutError',
+  'AbortError',
+]);
+
+const PRIMARY_WITH_FALLBACK_TIMEOUT_MS = 8000;
+const INTERMEDIATE_FALLBACK_TIMEOUT_MS = 8000;
+const TOTAL_FALLBACK_BUDGET_MS = 32000;
+
+const modelCooldownUntil = new Map();
+
+export function getModelCandidateKey(candidate) {
+  return `${String(candidate?.provider || '').toLowerCase()}:${String(candidate?.modelName || '').toLowerCase()}`;
+}
+
+export function clearAllModelCooldowns() {
+  modelCooldownUntil.clear();
+}
+
+export function getModelCooldownMsForError(err) {
+  const status = extractAiErrorStatusCode(err);
+  if (status === 401 || status === 403) return 5 * 60_000;
+  if (status === 404) return 10 * 60_000;
+  if (status === 429) return 60_000;
+  if (
+    status === 503 ||
+    status === 500 ||
+    status === 502 ||
+    status === 504 ||
+    status === 408
+  ) {
+    return 90_000;
+  }
+  if (
+    FALLBACK_ELIGIBLE_ERROR_NAMES.has(err?.name) ||
+    err?.code === 20 ||
+    /timeout|timed out|high demand|overloaded|unavailable/i.test(
+      String(err?.message || ''),
+    )
+  ) {
+    return 90_000;
+  }
+  return 0;
+}
+
+export function orderCandidatesByCooldown(candidates, nowMs = Date.now()) {
+  const healthy = [];
+  const cooling = [];
+  for (const candidate of candidates) {
+    const key = getModelCandidateKey(candidate);
+    const until = modelCooldownUntil.get(key) || 0;
+    if (until > nowMs) {
+      cooling.push({ candidate, until });
+    } else {
+      if (until > 0) modelCooldownUntil.delete(key);
+      healthy.push(candidate);
+    }
+  }
+  cooling.sort((a, b) => a.until - b.until);
+  return [...healthy, ...cooling.map((entry) => entry.candidate)];
+}
+
+export function getAttemptTimeoutMs(
+  profile,
+  { index = 0, totalCandidates = 1, remainingBudgetMs = null } = {},
+) {
+  const baseTimeout = Number(profile?.timeoutMs) || 30000;
+  let timeout = baseTimeout;
+  if (totalCandidates > 1 && index < totalCandidates - 1) {
+    const cap =
+      index === 0
+        ? PRIMARY_WITH_FALLBACK_TIMEOUT_MS
+        : INTERMEDIATE_FALLBACK_TIMEOUT_MS;
+    timeout = Math.min(baseTimeout, cap);
+  }
+  if (Number.isFinite(remainingBudgetMs) && remainingBudgetMs > 0) {
+    timeout = Math.max(3000, Math.min(timeout, Math.floor(remainingBudgetMs)));
+  }
+  return timeout;
+}
+
+export function extractAiErrorStatusCode(err) {
+  const raw =
+    err?.statusCode ??
+    err?.status ??
+    err?.lastError?.statusCode ??
+    err?.lastError?.status ??
+    err?.cause?.statusCode ??
+    err?.cause?.status ??
+    err?.data?.error?.code;
+  const num = Number(raw);
+  return Number.isInteger(num) && num >= 100 && num < 600 ? num : null;
+}
+
+export function isAiAuthError(err) {
+  const status = extractAiErrorStatusCode(err);
+  return status !== null && AUTH_HTTP_STATUSES.has(status);
+}
+
+export function isFallbackEligibleError(err) {
+  if (!err) return false;
+  const status = extractAiErrorStatusCode(err);
+  if (status !== null && RETRYABLE_HTTP_STATUSES.has(status)) {
+    return true;
+  }
+  if (FALLBACK_ELIGIBLE_ERROR_NAMES.has(err.name) || err.code === 20) {
+    return true;
+  }
+  const msg = String(err.message || '');
+  if (
+    /high demand|unavailable|overloaded|rate.?limit|resource_exhausted|capacity|temporar|no longer available|timeout|timed out|fetch failed|econnreset|etimedout/i.test(
+      msg,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Menjalankan pemanggilan agen lintas kandidat model dengan fallback otomatis
+ * saat terjadi gangguan sementara (503 high demand, 429 rate limit, timeout, 404 model deprecated).
+ * Fallback TIDAK akan dijalankan jika state/kartu HITL sudah sempat berubah pada percobaan sebelumnya.
+ */
+export async function executeWithModelFallback({
+  candidates,
+  runAttempt,
+  hasMutatedState = () => false,
+  onFallback = null,
+  useCooldown = true,
+  now = () => Date.now(),
+  totalBudgetMs = TOTAL_FALLBACK_BUDGET_MS,
+}) {
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    throw new Error('Tidak ada kandidat model AI yang tersedia.');
+  }
+
+  const primaryCandidate = candidates[0];
+  const orderedCandidates = useCooldown
+    ? orderCandidatesByCooldown(candidates, now())
+    : [...candidates];
+  const startedAt = now();
+  const failedAuthProviders = new Set();
+  let lastError = null;
+
+  for (let i = 0; i < orderedCandidates.length; i += 1) {
+    const candidate = orderedCandidates[i];
+    if (failedAuthProviders.has(candidate.provider)) {
+      continue;
+    }
+
+    const elapsedMs = now() - startedAt;
+    const remainingBudgetMs =
+      orderedCandidates.length > 1 ? totalBudgetMs - elapsedMs : null;
+    if (
+      i > 0 &&
+      Number.isFinite(remainingBudgetMs) &&
+      remainingBudgetMs <= 1500
+    ) {
+      break;
+    }
+
+    try {
+      const value = await runAttempt(candidate, {
+        index: i,
+        totalCandidates: orderedCandidates.length,
+        primaryCandidate,
+        remainingBudgetMs,
+      });
+      if (useCooldown) {
+        modelCooldownUntil.delete(getModelCandidateKey(candidate));
+      }
+      return {
+        value,
+        candidate,
+        usedFallback:
+          candidate !== primaryCandidate || Boolean(candidate.isFallback),
+      };
+    } catch (err) {
+      lastError = err;
+
+      // Jangan retry/fallback jika write tool / eksekusi HITL sudah sempat berjalan
+      if (hasMutatedState()) {
+        throw err;
+      }
+
+      const authFailed = isAiAuthError(err);
+      if (authFailed) {
+        failedAuthProviders.add(candidate.provider);
+      }
+
+      const canFallback = authFailed || isFallbackEligibleError(err);
+      if (useCooldown && canFallback) {
+        const cooldownMs = getModelCooldownMsForError(err);
+        if (cooldownMs > 0) {
+          modelCooldownUntil.set(
+            getModelCandidateKey(candidate),
+            now() + cooldownMs,
+          );
+        }
+      }
+
+      if (!canFallback) {
+        throw err;
+      }
+
+      const hasNextEligible = orderedCandidates
+        .slice(i + 1)
+        .some((nextCand) => !failedAuthProviders.has(nextCand.provider));
+
+      if (!hasNextEligible) {
+        throw err;
+      }
+
+      if (typeof onFallback === 'function') {
+        onFallback({
+          failedCandidate: candidate,
+          error: err,
+          statusCode: extractAiErrorStatusCode(err),
+        });
+      }
+    }
+  }
+
+  throw lastError || new Error('Semua kandidat model AI gagal merespons.');
+}
+
 export async function runJarvisAgent({
   store,
   message,
@@ -491,9 +773,8 @@ export async function runJarvisAgent({
   history = [],
   recentExecutionContext = '',
 }) {
-  const model = getAgentModel();
-  const aiInfo = getActiveAiInfo();
-  const profile = getProviderAgentProfile(aiInfo);
+  const candidates = getAgentModelCandidates();
+  const primaryLabel = `${candidates[0].provider}/${candidates[0].modelName}`;
 
   const executedTools = [];
   const collectedPendingCards = [];
@@ -501,76 +782,134 @@ export async function runJarvisAgent({
     executed: [],
     cancelled: [],
   };
-  const { contextText: storeContext, hasPendingActions } =
-    await buildCompactStoreContext(store, recentExecutionContext, {
-      maxProducts: profile.maxProductsInContext,
-    });
-  const instructions = buildSystemInstructions(storeContext, {
-    hasPendingActions,
-  });
 
-  const tools = {
-    ...createReadTools({ storeId: store.id, executedTools }),
-    ...createWriteTools({
-      store,
-      inputSource,
-      rawPrompt: message,
-      executedTools,
-      collectedPendingCards,
-      resolvedPendingEvents,
-      includeResolvePending: hasPendingActions,
-    }),
+  // Cache konteks toko per ukuran maxProducts agar fallback antar model dengan profil sama
+  // tidak melakukan query database berulang.
+  const contextCache = new Map();
+  const getStoreContextForProfile = async (maxProducts) => {
+    if (!contextCache.has(maxProducts)) {
+      contextCache.set(
+        maxProducts,
+        await buildCompactStoreContext(store, recentExecutionContext, {
+          maxProducts,
+        }),
+      );
+    }
+    return contextCache.get(maxProducts);
   };
 
-  const messages = [
-    ...sanitizeHistory(history, {
-      maxMessages: profile.historyLimit,
-      maxChars: profile.maxHistoryChars,
-    }),
-    { role: 'user', content: String(message || '').trim() },
-  ];
-
-  const extraOptions =
-    profile.provider === 'groq' && profile.reasoningEffort
-      ? { providerOptions: { groq: { reasoningEffort: profile.reasoningEffort } } }
-      : {};
-
   const startedAt = Date.now();
-  const result = await generateText({
-    model,
-    instructions,
-    messages,
-    tools,
-    // Hentikan segera setelah write tool berhasil membuat/memperbarui kartu pending_hitl
-    // agar hemat 1 round-trip LLM & cepat, TETAPI JANGAN hentikan bila pada step yang sama
-    // masih ada validation_error (agar pesan error/klarifikasi tetap disampaikan ke user).
-    stopWhen: [
-      stepCountIs(5),
-      ({ steps }) => {
-        if (collectedPendingCards.length === 0) return false;
-        const lastStep = Array.isArray(steps) ? steps[steps.length - 1] : null;
-        const lastResults = Array.isArray(lastStep?.toolResults)
-          ? lastStep.toolResults
-          : [];
-        const hasValidationError = lastResults.some((tr) => {
-          const out = tr?.output ?? tr?.result;
-          return out?.status === 'validation_error';
-        });
-        if (hasValidationError) return false;
-        const hasPendingHitlResult = lastResults.some((tr) => {
-          const out = tr?.output ?? tr?.result;
-          return out?.status === 'pending_hitl';
-        });
-        return hasPendingHitlResult;
-      },
-    ],
-    maxOutputTokens: profile.maxOutputTokens,
-    maxRetries: 0,
-    abortSignal: AbortSignal.timeout(profile.timeoutMs),
-    temperature: 0.25,
-    ...extraOptions,
+  const {
+    value: result,
+    candidate: activeCandidate,
+    usedFallback,
+  } = await executeWithModelFallback({
+    candidates,
+    hasMutatedState: () =>
+      collectedPendingCards.length > 0 ||
+      resolvedPendingEvents.executed.length > 0 ||
+      resolvedPendingEvents.cancelled.length > 0,
+    onFallback: ({ failedCandidate, error, statusCode }) => {
+      console.warn(
+        `AI model ${failedCandidate.provider}/${failedCandidate.modelName} gagal (${statusCode || error?.name || 'error'}): ${error?.message || error}. Mencoba fallback otomatis...`,
+      );
+    },
+    runAttempt: async (
+      candidate,
+      { index, totalCandidates, remainingBudgetMs },
+    ) => {
+      const profile = getProviderAgentProfile(candidate);
+      const attemptTimeoutMs = getAttemptTimeoutMs(profile, {
+        index,
+        totalCandidates,
+        remainingBudgetMs,
+      });
+      const { contextText: storeContext, hasPendingActions } =
+        await getStoreContextForProfile(profile.maxProductsInContext);
+      const instructions = buildSystemInstructions(storeContext, {
+        hasPendingActions,
+      });
+
+      const groqReadOnlyMode =
+        profile.provider === 'groq' &&
+        isLikelyReadOnlyQuery(message, { hasPendingActions });
+
+      const tools = groqReadOnlyMode
+        ? createReadTools({ storeId: store.id, executedTools })
+        : {
+            ...createReadTools({ storeId: store.id, executedTools }),
+            ...createWriteTools({
+              store,
+              inputSource,
+              rawPrompt: message,
+              executedTools,
+              collectedPendingCards,
+              resolvedPendingEvents,
+              includeResolvePending: hasPendingActions,
+            }),
+          };
+
+      const messages = [
+        ...sanitizeHistory(history, {
+          maxMessages: profile.historyLimit,
+          maxChars: profile.maxHistoryChars,
+        }),
+        { role: 'user', content: String(message || '').trim() },
+      ];
+
+      const extraOptions =
+        profile.provider === 'groq' && profile.reasoningEffort
+          ? {
+              providerOptions: {
+                groq: { reasoningEffort: profile.reasoningEffort },
+              },
+            }
+          : {};
+
+      return generateText({
+        model: candidate.model,
+        instructions,
+        messages,
+        tools,
+        // Hentikan segera setelah write tool berhasil membuat/memperbarui kartu pending_hitl
+        // agar hemat 1 round-trip LLM & cepat, TETAPI JANGAN hentikan bila pada step yang sama
+        // masih ada validation_error (agar pesan error/klarifikasi tetap disampaikan ke user).
+        stopWhen: [
+          stepCountIs(5),
+          ({ steps }) => {
+            if (collectedPendingCards.length === 0) return false;
+            const lastStep = Array.isArray(steps) ? steps[steps.length - 1] : null;
+            const lastResults = Array.isArray(lastStep?.toolResults)
+              ? lastStep.toolResults
+              : [];
+            const hasValidationError = lastResults.some((tr) => {
+              const out = tr?.output ?? tr?.result;
+              return out?.status === 'validation_error';
+            });
+            if (hasValidationError) return false;
+            const hasPendingHitlResult = lastResults.some((tr) => {
+              const out = tr?.output ?? tr?.result;
+              return out?.status === 'pending_hitl';
+            });
+            return hasPendingHitlResult;
+          },
+        ],
+        maxOutputTokens: profile.maxOutputTokens,
+        // Jika ada kandidat fallback, segera pindah tanpa menunggu backoff di model yang sedang padat.
+        maxRetries: totalCandidates > 1 ? 0 : 1,
+        abortSignal: AbortSignal.timeout(attemptTimeoutMs),
+        temperature: 0.25,
+        ...extraOptions,
+      });
+    },
   });
   const latencyMs = Date.now() - startedAt;
+
+  if (usedFallback) {
+    console.warn(
+      `AI fallback berhasil: ${primaryLabel} -> ${activeCandidate.provider}/${activeCandidate.modelName} (${latencyMs}ms)`,
+    );
+  }
 
   let reply = String(result.text || '')
     .replace(/[\u00A0\u202F]/g, ' ')
@@ -628,8 +967,9 @@ export async function runJarvisAgent({
     executedTools: [...new Set(executedTools)],
     shouldRefreshData: hasExecutedOrCancelled,
     requiresPin: collectedPendingCards.some((c) => c.riskLevel === 'high'),
-    provider: aiInfo.provider,
-    model: aiInfo.modelName,
+    provider: activeCandidate.provider,
+    model: activeCandidate.modelName,
+    usedFallback,
     usage: result.usage || null,
     latencyMs,
   };

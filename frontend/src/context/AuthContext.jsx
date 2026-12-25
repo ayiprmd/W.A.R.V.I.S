@@ -10,6 +10,7 @@ import {
   setStoredToken,
 } from '@/services/api';
 import { formatTimeWIB } from '@/lib/utils';
+import { armTutorialForNewAccount } from '@/lib/tutorialStorage';
 
 const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCK_DURATION_MS = 5 * 60 * 1000; // 5 menit sesuai PRD v2.1 §4.2 Alur 4
@@ -227,6 +228,14 @@ export function AuthProvider({ children }) {
         website_url,
       });
       if (result?.token && result?.user) {
+        if (
+          !resolveNeedsStoreSetup(result) &&
+          !result?.user?.isDemo &&
+          !result?.store?.isDemo &&
+          result?.user?.id
+        ) {
+          armTutorialForNewAccount(result.user.id);
+        }
         applySession(result);
       }
       return result;
@@ -246,6 +255,9 @@ export function AuthProvider({ children }) {
   const completeStoreSetup = React.useCallback(
     async ({ storeName, pin }) => {
       const result = await authService.completeStoreSetup({ storeName, pin });
+      if (result?.user?.id && !result?.user?.isDemo && !result?.store?.isDemo) {
+        armTutorialForNewAccount(result.user.id);
+      }
       applySession(result);
       return result;
     },

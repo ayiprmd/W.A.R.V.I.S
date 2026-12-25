@@ -39,6 +39,7 @@ import {
   cn,
   formatDateTimeWIB,
   formatNumber,
+  formatProductDisplayName,
   formatRupiah,
 } from '@/lib/utils';
 
@@ -53,9 +54,6 @@ const EMPTY_PRODUCT_FORM = {
   sellPrice: '',
   stock: '',
   minStock: '10',
-  sellUnit: 'pcs',
-  purchaseUnit: 'dus',
-  unitsPerPurchase: '24',
   supplierId: '',
 };
 
@@ -240,6 +238,7 @@ export function ProductsPage() {
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
+        formatProductDisplayName(p).toLowerCase().includes(q) ||
         (p.variant || '').toLowerCase().includes(q) ||
         (p.alias || '').toLowerCase().includes(q) ||
         (p.sku || '').toLowerCase().includes(q)
@@ -293,9 +292,6 @@ export function ProductsPage() {
       sellPrice: String(product.sellPrice ?? ''),
       stock: String(product.stock ?? 0),
       minStock: String(product.minStock ?? 5),
-      sellUnit: product.sellUnit || 'pcs',
-      purchaseUnit: product.purchaseUnit || 'dus',
-      unitsPerPurchase: String(product.unitsPerPurchase ?? 1),
       supplierId: product.supplierId || '',
     });
     setProductErrors({});
@@ -344,9 +340,6 @@ export function ProductsPage() {
         costPrice: Number(productForm.costPrice) || 0,
         sellPrice: Number(productForm.sellPrice) || 0,
         minStock: Math.max(0, Number(productForm.minStock) || 5),
-        sellUnit: productForm.sellUnit.trim() || 'pcs',
-        purchaseUnit: productForm.purchaseUnit.trim() || 'dus',
-        unitsPerPurchase: Math.max(1, Number(productForm.unitsPerPurchase) || 1),
         supplierId: productForm.supplierId || null,
       };
 
@@ -356,6 +349,9 @@ export function ProductsPage() {
       } else {
         await productService.create({
           ...payload,
+          sellUnit: 'pcs',
+          purchaseUnit: null,
+          unitsPerPurchase: 1,
           stock: Math.max(0, Number(productForm.stock) || 0),
         });
         showToast('Produk baru berhasil ditambahkan.', 'success');
@@ -374,7 +370,7 @@ export function ProductsPage() {
   const handleApproveDeleteProduct = async (_toolCallId, { pin }) => {
     if (!deleteTarget) return;
     await productService.remove(deleteTarget.id, { pin });
-    showToast(`Produk ${deleteTarget.name} dihapus.`, 'success');
+    showToast(`Produk ${formatProductDisplayName(deleteTarget)} dihapus.`, 'success');
     setDeleteTarget(null);
     setReloadTick((t) => t + 1);
     bumpDataVersion();
@@ -540,17 +536,19 @@ export function ProductsPage() {
       </header>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="rounded-md border border-border">
+        <TabsList data-tour="products-tabs" className="rounded-md border border-border">
           <TabsTrigger value="catalog">Katalog Produk</TabsTrigger>
           <TabsTrigger value="suppliers">Supplier</TabsTrigger>
-          <TabsTrigger value="opname">Stok Opname</TabsTrigger>
+          <TabsTrigger value="opname" data-tour="products-tab-opname">
+            Stok Opname
+          </TabsTrigger>
         </TabsList>
 
         {/* ================= TAB 1: KATALOG PRODUK ================= */}
         <TabsContent value="catalog" className="mt-4 space-y-4">
           {/* Pencarian + Tambah Manual / Via Suara */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
+            <div data-tour="products-search-filter" className="relative flex-1">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -563,7 +561,10 @@ export function ProductsPage() {
                 className="pl-11"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+            <div
+              data-tour="products-add-actions"
+              className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0"
+            >
               <Button
                 type="button"
                 variant="default"
@@ -616,44 +617,49 @@ export function ProductsPage() {
           </div>
 
           {/* Daftar Produk */}
-          {isLoading ? (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Card key={i} className="space-y-3 p-4">
-                  <div className="h-4 w-40 rounded-xs bg-muted animate-skeleton" />
-                  <div className="h-3 w-56 rounded-xs bg-muted animate-skeleton" />
-                  <div className="h-10 w-full rounded-md bg-muted animate-skeleton" />
-                </Card>
-              ))}
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <Card className="flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
-              <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <Package className="h-7 w-7" aria-hidden="true" />
-              </span>
-              <p className="max-w-sm text-body text-foreground">
-                Tidak ada produk yang cocok dengan pencarian atau filter ini.
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setSearchQuery('');
-                  setCatalogFilter('Semua');
-                }}
-              >
-                Tampilkan Semua Produk
-              </Button>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
-              {filteredProducts.map((product) => {
-                const stockBadge = getStockBadge(product);
-                const supplier = supplierById.get(product.supplierId);
-                const profitPerUnit = Math.max(0, product.sellPrice - product.costPrice);
+          <div data-tour="products-list-area">
+            {isLoading ? (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Card key={i} className="space-y-3 p-4">
+                    <div className="h-4 w-40 rounded-xs bg-muted animate-skeleton" />
+                    <div className="h-3 w-56 rounded-xs bg-muted animate-skeleton" />
+                    <div className="h-10 w-full rounded-md bg-muted animate-skeleton" />
+                  </Card>
+                ))}
+              </div>
+            ) : filteredProducts.length === 0 ? (
+              <Card className="flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
+                <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Package className="h-7 w-7" aria-hidden="true" />
+                </span>
+                <p className="max-w-sm text-body text-foreground">
+                  Tidak ada produk yang cocok dengan pencarian atau filter ini.
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setCatalogFilter('Semua');
+                  }}
+                >
+                  Tampilkan Semua Produk
+                </Button>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+                {filteredProducts.map((product, index) => {
+                  const stockBadge = getStockBadge(product);
+                  const supplier = supplierById.get(product.supplierId);
+                  const profitPerUnit = Math.max(0, product.sellPrice - product.costPrice);
 
-                return (
-                  <Card key={product.id} className="flex flex-col justify-between gap-3 p-4">
+                  return (
+                    <Card
+                      key={product.id}
+                      data-tour={index === 0 ? 'products-first-card' : undefined}
+                      className="flex flex-col justify-between gap-3 p-4"
+                    >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
@@ -736,6 +742,7 @@ export function ProductsPage() {
               })}
             </div>
           )}
+          </div>
         </TabsContent>
 
         {/* ================= TAB 2: SUPPLIER SEKTOR KHUSUS ================= */}
@@ -936,6 +943,8 @@ export function ProductsPage() {
                   : product.stock;
               const diff = physical - product.stock;
 
+              const displayName = formatProductDisplayName(product);
+
               return (
                 <div
                   key={product.id}
@@ -943,7 +952,7 @@ export function ProductsPage() {
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-foreground">{product.name}</p>
+                      <p className="font-semibold text-foreground">{displayName}</p>
                       <Badge
                         variant={
                           diff < 0 ? 'critical' : diff > 0 ? 'safe' : 'neutral'
@@ -967,7 +976,7 @@ export function ProductsPage() {
                       <button
                         type="button"
                         onClick={() => adjustPhysicalCount(product.id, -1, product.stock)}
-                        aria-label={`Kurangi stok fisik ${product.name}`}
+                        aria-label={`Kurangi stok fisik ${displayName}`}
                         className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-border bg-secondary text-foreground transition-all duration-150 ease-out hover:bg-secondary-hover active:scale-[0.98]"
                       >
                         <Minus className="h-5 w-5" aria-hidden="true" />
@@ -978,14 +987,14 @@ export function ProductsPage() {
                         inputMode="numeric"
                         value={String(physical)}
                         onChange={(e) => setExactPhysicalCount(product.id, e.target.value)}
-                        aria-label={`Jumlah fisik ${product.name}`}
+                        aria-label={`Jumlah fisik ${displayName}`}
                         className="h-12 w-16 rounded-md border border-border bg-card px-2 text-center text-body font-semibold text-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
 
                       <button
                         type="button"
                         onClick={() => adjustPhysicalCount(product.id, 1, product.stock)}
-                        aria-label={`Tambah stok fisik ${product.name}`}
+                        aria-label={`Tambah stok fisik ${displayName}`}
                         className="inline-flex h-12 w-12 items-center justify-center rounded-md border border-border bg-secondary text-foreground transition-all duration-150 ease-out hover:bg-secondary-hover active:scale-[0.98]"
                       >
                         <Plus className="h-5 w-5" aria-hidden="true" />
@@ -1090,7 +1099,10 @@ export function ProductsPage() {
                     <Badge variant="warning">Produk Mirip Ditemukan</Badge>
                   </div>
                   <p className="text-body-sm text-foreground tabular-nums">
-                    Sudah ada <span className="font-semibold">{activeSimilarMatches[0].name}</span>{' '}
+                    Sudah ada{' '}
+                    <span className="font-semibold">
+                      {formatProductDisplayName(activeSimilarMatches[0])}
+                    </span>{' '}
                     (sisa {formatNumber(activeSimilarMatches[0].stock)}{' '}
                     {activeSimilarMatches[0].sellUnit}, jual{' '}
                     {formatRupiah(activeSimilarMatches[0].sellPrice)}). Mau pakai produk yang sudah
@@ -1227,39 +1239,6 @@ export function ProductsPage() {
                 </div>
               </div>
 
-              {/* Satuan Jual & Kulakan */}
-              <div className="grid grid-cols-3 gap-2">
-                <div className="space-y-2">
-                  <Label htmlFor="prod-sell-unit">Satuan Jual</Label>
-                  <Input
-                    id="prod-sell-unit"
-                    value={productForm.sellUnit}
-                    onChange={handleProductField('sellUnit')}
-                    placeholder="botol"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="prod-buy-unit">Satuan Beli</Label>
-                  <Input
-                    id="prod-buy-unit"
-                    value={productForm.purchaseUnit}
-                    onChange={handleProductField('purchaseUnit')}
-                    placeholder="dus"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="prod-units-per">Isi / Beli</Label>
-                  <Input
-                    id="prod-units-per"
-                    type="number"
-                    inputMode="numeric"
-                    value={productForm.unitsPerPurchase}
-                    onChange={handleProductField('unitsPerPurchase')}
-                    className="tabular-nums"
-                  />
-                </div>
-              </div>
-
               {/* Supplier */}
               <div className="space-y-2">
                 <Label htmlFor="prod-supplier">Supplier Utama</Label>
@@ -1325,13 +1304,13 @@ export function ProductsPage() {
                   destructive: true,
                   allowEdit: false,
                   primaryLabel: 'Hapus Permanen',
-                  title: `Hapus produk ${deleteTarget.name}`,
+                  title: `Hapus produk ${formatProductDisplayName(deleteTarget)}`,
                   description:
                     'Produk akan dinonaktifkan dari katalog aktif dan tidak muncul di pencatatan baru.',
                   reasoning: `Riwayat transaksi lama tetap tersimpan aman. Sisa stok tercatat saat ini ${formatNumber(deleteTarget.stock)} ${deleteTarget.sellUnit}.`,
                   args: {
                     productId: deleteTarget.id,
-                    productName: deleteTarget.name,
+                    productName: formatProductDisplayName(deleteTarget),
                     impacts: [
                       `SKU ${deleteTarget.sku || '-'} disembunyikan dari katalog`,
                       'Ditolak otomatis jika produk masih ada di PO menunggu barang',
@@ -1557,7 +1536,9 @@ export function ProductsPage() {
                 <tbody className="divide-y divide-border bg-card">
                   {opnameDiscrepancies.map((row) => (
                     <tr key={row.product.id}>
-                      <td className="px-3 py-2 font-medium text-foreground">{row.product.name}</td>
+                      <td className="px-3 py-2 font-medium text-foreground">
+                        {formatProductDisplayName(row.product)}
+                      </td>
                       <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">
                         {formatNumber(row.systemStock)}
                       </td>

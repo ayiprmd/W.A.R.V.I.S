@@ -120,6 +120,7 @@ export async function executePendingAction(
         items: payload.items || [],
         customerId: payload.customerId || null,
         customerName: payload.customerName || '',
+        customerPhone: payload.customerPhone || '',
         source,
         notes: payload.notes || '',
       });
@@ -175,6 +176,7 @@ export async function executePendingAction(
         paymentMethod: payload.paymentMethod,
         customerId: payload.customerId,
         customerName: payload.customerName,
+        customerPhone: payload.customerPhone,
         notes: payload.notes,
         reason: payload.reason,
       });
@@ -402,10 +404,11 @@ export async function executePendingAction(
         referenceCode = created.sku;
         relatedEntityType = 'product';
         relatedEntityId = created.id;
+        const createdLabel = created.displayName || created.name;
         resultSnapshot = {
           productId: created.id,
           sku: created.sku,
-          name: created.name,
+          name: createdLabel,
           category: created.category,
           unit: created.unit,
           costPrice: created.costPrice,
@@ -413,25 +416,26 @@ export async function executePendingAction(
           stock: created.stock,
           minStock: created.minStock,
         };
-        executionResult = `Produk baru ${created.name} (${formatRupiahPlain(created.sellPrice)}, stok awal ${created.stock} ${created.unit}) berhasil ditambahkan.`;
+        executionResult = `Produk baru ${createdLabel} (${formatRupiahPlain(created.sellPrice)}, stok awal ${created.stock} ${created.unit}) berhasil ditambahkan.`;
       } else if (action === 'update') {
         const updated = await updateProduct(
           storeId,
           payload.productId,
           payload.updates || {},
         );
+        const updatedLabel = updated.displayName || updated.name;
         referenceCode = updated.sku;
         relatedEntityType = 'product';
         relatedEntityId = updated.id;
         resultSnapshot = {
           productId: updated.id,
           sku: updated.sku,
-          name: updated.name,
+          name: updatedLabel,
           sellPrice: updated.sellPrice,
           costPrice: updated.costPrice,
           minStock: updated.minStock,
         };
-        executionResult = `Data produk ${updated.name} berhasil diperbarui.`;
+        executionResult = `Data produk ${updatedLabel} berhasil diperbarui.`;
       } else {
         throw createHttpError(400, 'INVALID_ACTION', `Aksi produk "${action}" tidak dikenali.`);
       }

@@ -139,6 +139,7 @@ export function ReportsPage() {
         <Button
           type="button"
           variant="secondary"
+          data-tour="reports-ask-ai"
           onClick={() =>
             simulateVoiceCommand(
               period === 'week'
@@ -157,6 +158,7 @@ export function ReportsPage() {
 
       {/* Filter Rentang Waktu */}
       <div
+        data-tour="reports-period-filter"
         role="group"
         aria-label="Pilih rentang waktu laporan"
         className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
@@ -185,7 +187,10 @@ export function ReportsPage() {
       </div>
 
       {/* 4 Kartu Ringkasan Kinerja (Grid 2x2 Mobile, 4 Kolom Desktop) */}
-      <div className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div
+        data-tour="reports-metrics"
+        className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
+      >
         {isLoading && !summary ? (
           [1, 2, 3, 4].map((idx) => (
             <Card key={idx}>
@@ -274,7 +279,7 @@ export function ReportsPage() {
       </div>
 
       {/* Grafik Omzet & Estimasi Laba (Recharts BarChart Flat Solid) */}
-      <Card>
+      <Card data-tour="reports-chart">
         <CardHeader className="pb-2">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>

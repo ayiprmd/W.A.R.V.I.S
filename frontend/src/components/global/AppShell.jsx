@@ -4,6 +4,7 @@ import {
   Bell,
   ChartColumn,
   CheckCircle2,
+  CircleHelp,
   Clock,
   History,
   House,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
+import { useTutorial } from '@/context/TutorialContext';
 import { dashboardService } from '@/services/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +33,7 @@ import {
 } from '@/components/ui/sheet';
 import { JarvisMicButton } from '@/components/global/JarvisMicButton';
 import { JarvisVoiceDrawer } from '@/components/global/JarvisVoiceDrawer';
+import { TutorialOverlay } from '@/components/global/TutorialOverlay';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { cn, formatRupiah } from '@/lib/utils';
 
@@ -518,7 +521,7 @@ function MobileFloatingPillNav({
 
           {/* Slot 3 (Tengah): Center Action Button Mic Jarvis di Pusat Cekungan Notch */}
           <div className="relative z-20 flex h-full items-center justify-center">
-            <div className="-translate-y-5">
+            <div data-tour="global-mic-mobile" className="-translate-y-5 rounded-full">
               <JarvisMicButton
                 floatingPill
                 showPendingBadge
@@ -621,8 +624,22 @@ function MobileFloatingPillNav({
  */
 export function AppShell({ children }) {
   const { store, isDemo } = useAuth();
-  const { isOnline, openDrawer, triggerProactiveCommand, showToast, bumpDataVersion, dataVersion } =
-    useJarvis();
+  const {
+    startCurrentPageTutorial,
+    completedCount,
+    totalSections,
+  } = useTutorial();
+  const {
+    isOnline,
+    voiceState,
+    openDrawer,
+    stopListening,
+    stopSpeaking,
+    triggerProactiveCommand,
+    showToast,
+    bumpDataVersion,
+    dataVersion,
+  } = useJarvis();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -899,7 +916,26 @@ export function AppShell({ children }) {
           })}
         </nav>
 
-        <div className="border-t border-border px-3 py-3">
+        <div className="space-y-2 border-t border-border px-3 py-3">
+          <button
+            type="button"
+            data-tour="global-tutorial-desktop"
+            onClick={() => startCurrentPageTutorial()}
+            aria-label="Buka tutorial halaman ini"
+            className="inline-flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2 text-label font-medium text-foreground transition-colors duration-150 hover:bg-muted active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2.5">
+              <CircleHelp
+                className="h-4 w-4 shrink-0 text-brand dark:text-[#FF7338]"
+                aria-hidden="true"
+              />
+              <span className="truncate">Tutorial Halaman</span>
+            </span>
+            <span className="shrink-0 text-caption font-semibold text-muted-foreground tabular-nums">
+              {completedCount}/{totalSections}
+            </span>
+          </button>
+
           <ThemeToggle showLabel />
         </div>
       </aside>
@@ -923,7 +959,21 @@ export function AppShell({ children }) {
             ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-tour="global-tutorial-mobile"
+              onClick={() => {
+                closeMoreMenu({ immediate: true });
+                startCurrentPageTutorial();
+              }}
+              aria-label="Buka tutorial halaman ini"
+              title="Tutorial halaman ini"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors duration-150 hover:bg-muted active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <CircleHelp className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+
             <ThemeToggle size="sm" />
 
             <button
@@ -993,7 +1043,15 @@ export function AppShell({ children }) {
         onToggleMore={toggleMoreMenu}
         onCloseMore={closeMoreMenu}
         onSelectMoreItem={handleNavigateFromMore}
-        onOpenJarvis={() => openDrawer()}
+        onOpenJarvis={() => {
+          if (voiceState === 'listening') {
+            stopListening();
+          } else if (voiceState === 'speaking') {
+            stopSpeaking();
+          } else {
+            openDrawer();
+          }
+        }}
       />
 
       {/* Drawer Notifikasi Proaktif (PRD §4.1F) */}
@@ -1106,12 +1164,18 @@ export function AppShell({ children }) {
       </Sheet>
 
       {/* Desktop Floating Mic Button (pojok kanan bawah, >= 768px) */}
-      <div className="fixed right-6 bottom-6 z-30 hidden md:block">
-        <JarvisMicButton showPendingBadge onClick={() => openDrawer()} />
+      <div
+        data-tour="global-mic-desktop"
+        className="fixed right-6 bottom-6 z-30 hidden rounded-full md:block"
+      >
+        <JarvisMicButton showPendingBadge />
       </div>
 
       {/* Jarvis Voice Drawer Global */}
       <JarvisVoiceDrawer />
+
+      {/* Spotlight Tutorial Penggunaan Global */}
+      <TutorialOverlay />
     </div>
   );
 }

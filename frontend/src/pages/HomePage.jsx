@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AudioWaveform,
   CheckCircle2,
   ChevronRight,
   CircleAlert,
@@ -124,10 +125,27 @@ export function HomePage() {
     openDrawer,
     simulateVoiceCommand,
     triggerProactiveCommand,
+    wakeWordEnabled,
+    wakeWordSupported,
+    wakeWordStatus,
+    toggleWakeWord,
+    armWakeWord,
     isOnline,
     dataVersion,
   } = useJarvis();
   const mascotVariant = voiceState === 'processing' ? 'loading' : voiceState || 'idle';
+
+  const wakeWordSubtitle = React.useMemo(() => {
+    if (!wakeWordSupported) return 'Browser ini belum mendukung (pakai Chrome/Edge/Safari)';
+    if (!wakeWordEnabled) return 'Buka chat & sapa balik otomatis lewat suara';
+    if (wakeWordStatus === 'listening') return 'Siaga · Ucapkan "Hi Notara" kapan saja';
+    if (wakeWordStatus === 'arming') return 'Menyiapkan mikrofon siaga...';
+    if (wakeWordStatus === 'needs_gesture') return 'Ketuk di sini untuk lanjutkan siaga';
+    if (wakeWordStatus === 'paused') return 'Siaga dijeda sementara';
+    if (wakeWordStatus === 'denied') return 'Izin mikrofon ditolak browser';
+    if (wakeWordStatus === 'error') return 'Koneksi suara terganggu · Ketuk coba lagi';
+    return 'Buka chat & sapa balik otomatis lewat suara';
+  }, [wakeWordEnabled, wakeWordStatus, wakeWordSupported]);
 
   const [metrics, setMetrics] = React.useState(null);
   const [recentTransactions, setRecentTransactions] = React.useState([]);
@@ -225,7 +243,10 @@ export function HomePage() {
       </header>
 
       {/* A. Ringkasan 4 Kartu Metrik Harian (Opsi C Hybrid, Grid 2x2 Mobile, 4 Kolom Desktop) */}
-      <div className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div
+        data-tour="home-metrics"
+        className="grid w-full grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
+      >
         {/* 1. Omzet Hari Ini (Kartu Utama Matte Charcoal) */}
         <button
           type="button"
@@ -353,7 +374,10 @@ export function HomePage() {
       {/* Grid Utama 3 Blok: Kartu Komando Jarvis, Perlu Perhatian, dan Transaksi Terakhir */}
       <div className="grid w-full grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:items-start lg:gap-6">
         {/* Blok 1: Kartu Pusat Komando Suara Jarvis & Quick Prompt Chips */}
-        <Card className="relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-7 lg:col-start-1 lg:row-start-1">
+        <Card
+          data-tour="home-command-card"
+          className="relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-7 lg:col-start-1 lg:row-start-1"
+        >
           {/* Layer Belakang: Gradasi Oranye Lembut ke Putih */}
           <div
             aria-hidden="true"
@@ -394,6 +418,75 @@ export function HomePage() {
               Bicara dengan Notara
             </Button>
 
+            {/* Kontrol Cepat Mode Siaga Wake-Word "Hi Notara" */}
+            <div
+              data-tour="home-wake-word"
+              className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card/90 px-3.5 py-2.5 dark:bg-card/95"
+            >
+              <button
+                type="button"
+                disabled={!wakeWordSupported || (!isOnline && wakeWordEnabled)}
+                onClick={
+                  wakeWordStatus === 'needs_gesture' || wakeWordStatus === 'error'
+                    ? armWakeWord
+                    : toggleWakeWord
+                }
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span
+                  className={cn(
+                    'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150',
+                    wakeWordStatus === 'listening'
+                      ? 'border-brand/30 bg-brand-soft text-brand dark:text-[#FF7338]'
+                      : 'border-border bg-muted text-muted-foreground',
+                  )}
+                >
+                  <AudioWaveform className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-body-sm font-semibold text-foreground">
+                    <span className="truncate">Panggil &ldquo;Hi Notara&rdquo;</span>
+                    {wakeWordStatus === 'listening' ? (
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-2 w-2 shrink-0 rounded-full bg-status-safe-fg"
+                      />
+                    ) : null}
+                  </span>
+                  <span className="block truncate text-caption text-muted-foreground">
+                    {wakeWordSubtitle}
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={wakeWordEnabled}
+                aria-label={
+                  wakeWordEnabled
+                    ? 'Matikan mode siaga panggilan Hi Notara'
+                    : 'Aktifkan mode siaga panggilan Hi Notara'
+                }
+                disabled={!wakeWordSupported}
+                onClick={toggleWakeWord}
+                className={cn(
+                  'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-150',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                  'disabled:cursor-not-allowed disabled:opacity-45',
+                  wakeWordEnabled ? 'border-brand bg-brand' : 'border-border bg-muted',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150',
+                    wakeWordEnabled ? 'translate-x-[22px]' : 'translate-x-[2px]',
+                  )}
+                />
+              </button>
+            </div>
+
             <div className="space-y-2.5">
               <p className="text-caption font-semibold text-muted-foreground">Perintah cepat</p>
               <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 md:flex-wrap md:overflow-visible">
@@ -420,6 +513,7 @@ export function HomePage() {
 
         {/* Blok 2: Kartu Peringatan Proaktif (Stok Menipis & Kasbon Jatuh Tempo) */}
         <section
+          data-tour="home-alerts"
           aria-labelledby="alerts-heading"
           className="flex min-w-0 flex-col gap-3 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2"
         >
@@ -514,6 +608,7 @@ export function HomePage() {
 
         {/* Blok 3: Daftar Transaksi Terakhir Hari Ini */}
         <section
+          data-tour="home-recent-transactions"
           aria-labelledby="recent-trx-heading"
           className="flex min-w-0 flex-col gap-3 self-start lg:col-span-7 lg:col-start-1 lg:row-start-2"
         >

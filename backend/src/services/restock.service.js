@@ -10,6 +10,7 @@ import {
   transactions,
 } from '../db/schema.js';
 import {
+  formatProductDisplayName,
   isActiveRealSupplier,
   serializePriceHistoryEntry,
   serializeSupplierSummary,
@@ -240,12 +241,14 @@ export async function getRestockRecommendations(storeId) {
     if (!isCritical) continue;
     lowStockTotalCount += 1;
 
+    const displayName = formatProductDisplayName(product.name, product.variant);
     const existingPo = openPoByProduct.get(product.id);
     if (existingPo) {
       alreadyOrdered.push({
         productId: product.id,
         sku: product.sku,
-        productName: product.name,
+        productName: displayName,
+        variant: product.variant || '',
         category: product.category,
         stock,
         minStock,
@@ -288,7 +291,7 @@ export async function getRestockRecommendations(storeId) {
     recommendations.push({
       productId: product.id,
       sku: product.sku,
-      productName: product.name,
+      productName: displayName,
       variant: product.variant || '',
       category: product.category,
       stock,
