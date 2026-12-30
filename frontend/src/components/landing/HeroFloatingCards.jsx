@@ -62,7 +62,7 @@ export function HeroFloatingCards({ anchorRefs, scrollWrapperRefs, introWrapperR
 
               <div className="relative z-10">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FFF1EB] text-[#F55814] dark:bg-[#F55814]/15 dark:text-[#FF8A54]">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#E5E2DC] bg-[#F2EFE9] text-[#4A4843] dark:border-[#2E2E32] dark:bg-[#252528] dark:text-[#C5C3BC]">
                     <Mic className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                   <span className="text-xs font-medium text-[#66645E] dark:text-[#A09E97]">
@@ -160,9 +160,13 @@ export function HeroFloatingCards({ anchorRefs, scrollWrapperRefs, introWrapperR
                 <p className="mt-2 text-sm font-semibold text-[#202022] dark:text-[#F5F4F0]">
                   Indomie Goreng
                 </p>
-                <span className="mt-2.5 inline-flex items-center rounded-full bg-[#FEF9C3] px-2.5 py-1 text-[11px] font-medium text-[#854D0E] tabular-nums dark:bg-amber-500/15 dark:text-amber-300">
-                  Sisa 64 · Perlu restock
-                </span>
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#66645E] tabular-nums dark:text-[#A09E97]">
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#66645E] dark:bg-[#A09E97]"
+                    aria-hidden="true"
+                  />
+                  <span>Sisa 64 · Perlu restock</span>
+                </p>
               </div>
 
               {/* Lipatan sudut kanan atas */}
@@ -222,7 +226,7 @@ export function HeroFloatingCards({ anchorRefs, scrollWrapperRefs, introWrapperR
                     className="h-3 w-3 text-[#66645E]/70 dark:text-[#A09E97]/70"
                     aria-hidden="true"
                   />
-                  <span className="inline-flex w-full items-center justify-center rounded-full bg-[#FFF1EB] px-3 py-1.5 text-xs font-medium text-[#F55814] dark:bg-[#F55814]/15 dark:text-[#FF8A54]">
+                  <span className="inline-flex w-full items-center justify-center rounded-full border border-[#E5E2DC] bg-[#F2EFE9] px-3 py-1.5 text-xs font-medium text-[#202022] dark:border-[#2E2E32] dark:bg-[#2A2A2E] dark:text-[#F5F4F0]">
                     Tercatat
                   </span>
                 </div>

@@ -522,6 +522,87 @@
     );
 }
 
+/* Ritme gradasi kertas hangat + cahaya oranye super tipis untuk seksi setelah Hero */
+.landing-section-fitur {
+  background-color: #FBFAF6;
+  background-image:
+    radial-gradient(
+      62% 52% at 84% 18%,
+      rgba(245, 88, 20, 0.075) 0%,
+      rgba(255, 198, 168, 0.085) 42%,
+      rgba(251, 250, 246, 0) 100%
+    ),
+    linear-gradient(180deg, #FBFAF6 0%, #F7F2E9 52%, #FBFAF6 100%);
+}
+
+.dark .landing-section-fitur {
+  background-color: #141415;
+  background-image:
+    radial-gradient(
+      58% 48% at 84% 18%,
+      rgba(245, 88, 20, 0.075) 0%,
+      rgba(245, 88, 20, 0.025) 45%,
+      rgba(20, 20, 21, 0) 100%
+    ),
+    linear-gradient(180deg, #141415 0%, #18171A 52%, #141415 100%);
+}
+
+.landing-section-workflow {
+  background-color: #FBFAF6;
+  background-image:
+    radial-gradient(
+      54% 38% at 50% 36%,
+      rgba(245, 88, 20, 0.085) 0%,
+      rgba(255, 196, 164, 0.115) 38%,
+      rgba(251, 250, 246, 0) 100%
+    ),
+    radial-gradient(
+      58% 36% at 18% 82%,
+      rgba(235, 226, 210, 0.52) 0%,
+      rgba(251, 250, 246, 0) 100%
+    );
+}
+
+.dark .landing-section-workflow {
+  background-color: #141415;
+  background-image:
+    radial-gradient(
+      52% 38% at 50% 36%,
+      rgba(245, 88, 20, 0.085) 0%,
+      rgba(245, 88, 20, 0.025) 44%,
+      rgba(20, 20, 21, 0) 100%
+    ),
+    radial-gradient(
+      56% 34% at 18% 82%,
+      rgba(44, 42, 46, 0.36) 0%,
+      rgba(20, 20, 21, 0) 100%
+    );
+}
+
+.landing-section-faq {
+  background-color: #FBFAF6;
+  background-image:
+    radial-gradient(
+      60% 42% at 50% 10%,
+      rgba(245, 88, 20, 0.055) 0%,
+      rgba(255, 206, 178, 0.06) 44%,
+      rgba(251, 250, 246, 0) 100%
+    ),
+    linear-gradient(180deg, #FBFAF6 0%, #F5F0E6 60%, #FBFAF6 100%);
+}
+
+.dark .landing-section-faq {
+  background-color: #141415;
+  background-image:
+    radial-gradient(
+      58% 40% at 50% 10%,
+      rgba(245, 88, 20, 0.06) 0%,
+      rgba(245, 88, 20, 0.02) 44%,
+      rgba(20, 20, 21, 0) 100%
+    ),
+    linear-gradient(180deg, #141415 0%, #19181B 60%, #141415 100%);
+}
+
 .landing-cta-atmosphere {
   background-color: #202022;
 }
@@ -601,6 +682,101 @@
 
 .dark .paper-note-dots-inverted {
   background-image: radial-gradient(rgba(32, 32, 34, 0.11) 1px, transparent 1px);
+}
+
+/* Pola titik halus & animasi transisi panel interaktif Keamanan (SecurityControlPanel) */
+.security-stage-dots {
+  background-image: radial-gradient(rgba(32, 32, 34, 0.09) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.dark .security-stage-dots {
+  background-image: radial-gradient(rgba(245, 244, 240, 0.08) 1px, transparent 1px);
+}
+
+@keyframes security-panel-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes security-row-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes security-progress-fill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.security-panel-enter {
+  animation: security-panel-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.security-row-enter {
+  animation: security-row-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.security-progress-bar {
+  animation-name: security-progress-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+/* Infinite marquee halus untuk strip jenis usaha di Landing Page */
+@keyframes business-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.business-marquee-viewport {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+}
+
+.business-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: business-marquee-scroll 38s linear infinite;
+}
+
+.business-marquee-viewport:hover .business-marquee-track,
+.business-marquee-viewport:focus-within .business-marquee-track {
+  animation-play-state: paused;
 }
 
 /* Baseline untuk RoughUnderline (animasi stroke-dashoffset dikontrol GSAP ScrollTrigger) */
@@ -1288,9 +1464,27 @@ html[data-surface="dashboard"] .text-label {
   .animate-typewriter-cursor,
   .animate-theme-bubble-pop,
   .animate-theme-bubble-ring,
-  .animate-theme-bubble-ring-reverse {
+  .animate-theme-bubble-ring-reverse,
+  .security-panel-enter,
+  .security-row-enter,
+  .security-progress-bar,
+  .business-marquee-track {
     animation: none !important;
     transition: none !important;
+  }
+
+  .business-marquee-viewport {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .business-marquee-track {
+    width: auto;
+    justify-content: center;
+  }
+
+  .business-marquee-clone {
+    display: none !important;
   }
 
   .rough-stroke-1,

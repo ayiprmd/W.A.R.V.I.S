@@ -290,8 +290,10 @@ export function LoginPage({ initialMode, forceLight }) {
     return () => clearTimeout(timer);
   }, [isEmailLoginOpen]);
 
-  // Animasi morphing liquid blob saat berpindah antara Login (0) dan Register (1) di Desktop
-  React.useEffect(() => {
+  // Animasi morphing liquid blob saat berpindah antara Login (0) dan Register (1) di Desktop.
+  // Pakai useLayoutEffect + path awal tetap saat mount agar React tidak pernah menimpa
+  // atribut `d` ke posisi tujuan sebelum frame animasi pertama berjalan (anti-glitch 1 frame).
+  React.useLayoutEffect(() => {
     const targetU = isRegister ? 1 : 0;
     const startU = blobPosRef.current;
 
@@ -324,6 +326,9 @@ export function LoginPage({ initialMode, forceLight }) {
       applyPaths(targetU, targetU, 1);
       return undefined;
     }
+
+    // Kunci posisi awal secara sinkron sebelum browser melakukan paint pertama
+    applyPaths(startU, targetU, 0);
 
     let rafId = null;
     const startTime = performance.now();
@@ -551,9 +556,14 @@ export function LoginPage({ initialMode, forceLight }) {
 
   const anyBusy = isSubmitting || isRegSubmitting || isEnteringDemo;
 
-  const initialTargetU = isRegister ? 1 : 0;
-  const initialMainPath = buildMorphingBlobPath(initialTargetU, initialTargetU, 1, false);
-  const initialTrailPath = buildMorphingBlobPath(initialTargetU, initialTargetU, 1, true);
+  // Path SVG awal hanya dihitung sekali saat mount agar React tidak menimpa `d` saat mode berubah
+  const [mountBlobPaths] = React.useState(() => {
+    const initialTargetU = isRegister ? 1 : 0;
+    return {
+      main: buildMorphingBlobPath(initialTargetU, initialTargetU, 1, false),
+      trail: buildMorphingBlobPath(initialTargetU, initialTargetU, 1, true),
+    };
+  });
 
   const renderLoginMethodStep = () => (
     <div className="w-full space-y-3">
@@ -1170,10 +1180,10 @@ export function LoginPage({ initialMode, forceLight }) {
           >
             <defs>
               <clipPath id="warvis-desktop-blob-clip" clipPathUnits="objectBoundingBox">
-                <path ref={mainBlobPathRef} d={initialMainPath} />
+                <path ref={mainBlobPathRef} d={mountBlobPaths.main} />
               </clipPath>
               <clipPath id="warvis-desktop-blob-trail-clip" clipPathUnits="objectBoundingBox">
-                <path ref={trailBlobPathRef} d={initialTrailPath} />
+                <path ref={trailBlobPathRef} d={mountBlobPaths.trail} />
               </clipPath>
             </defs>
           </svg>

@@ -1,17 +1,18 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  BookOpen,
   ChevronRight,
   Coffee,
-  History,
   Lock,
   MessageSquare,
   Package,
-  ShieldCheck,
   ShoppingBag,
   ShoppingBasket,
+  Smartphone,
   Store,
   Truck,
+  Utensils,
 } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -24,6 +25,7 @@ import { LandingHero } from '@/components/landing/LandingHero';
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
 import { HowItWorksRoadmap } from '@/components/landing/HowItWorksRoadmap';
 import { RoughUnderline } from '@/components/landing/RoughUnderline';
+import { SecurityControlPanel } from '@/components/landing/SecurityControlPanel';
 import { SplitWords } from '@/components/landing/SplitWords';
 import { useLandingLenis } from '@/components/landing/useLandingLenis';
 import { AppShellSkeleton } from '@/components/ui/PageSkeleton';
@@ -44,6 +46,9 @@ const BUSINESS_TYPES = [
   { label: 'Kios Jajanan', icon: ShoppingBag },
   { label: 'Warung Kopi', icon: Coffee },
   { label: 'Toko Kebutuhan Harian', icon: ShoppingBasket },
+  { label: 'Kios Pulsa & Kuota', icon: Smartphone },
+  { label: 'Toko Alat Tulis', icon: BookOpen },
+  { label: 'Warung Makan', icon: Utensils },
 ];
 
 const WORKFLOW_STEPS = [
@@ -64,24 +69,6 @@ const WORKFLOW_STEPS = [
     title: 'Laporan Langsung Jadi',
     description:
       'Omzet, untung bersih, stok tersisa, dan rekap kasbon langsung terbarui otomatis tanpa hitung manual malam hari.',
-  },
-];
-
-const GUARDRAIL_ITEMS = [
-  {
-    icon: ShieldCheck,
-    title: 'Pratinjau Sebelum Simpan',
-    description: 'Semua nominal, item, dan stok tampil ringkas untuk dicek sebelum dicatat.',
-  },
-  {
-    icon: Lock,
-    title: 'Verifikasi PIN 6 Digit',
-    description: 'Pengiriman pesan WhatsApp, hapus produk, dan koreksi besar terlindungi PIN.',
-  },
-  {
-    icon: History,
-    title: 'Riwayat Aktivitas Agen',
-    description: 'Setiap tindakan Notara tercatat rapi sehingga pemilik warung selalu pegang kendali.',
   },
 ];
 
@@ -124,16 +111,21 @@ function FaqAccordionItem({ item, isOpen, onToggle }) {
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => onToggle(item.id)}
-        className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-150 hover:bg-[#FBFAF6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#202022] dark:hover:bg-[#252528] dark:focus-visible:ring-[#F5F4F0] sm:px-6"
+        className={cn(
+          'flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F55814] motion-reduce:transition-none sm:px-6',
+          isOpen
+            ? 'bg-[#202022] text-[#FFFFFF] hover:bg-[#2B2B2E] dark:bg-[#F5F4F0] dark:text-[#141415] dark:hover:bg-[#EAE8E2]'
+            : 'bg-[#FFFFFF] text-[#202022] hover:bg-[#FBFAF6] dark:bg-[#1C1C1E] dark:text-[#F5F4F0] dark:hover:bg-[#252528]',
+        )}
       >
-        <span className="text-[15px] leading-snug font-medium text-[#202022] dark:text-[#F5F4F0]">
+        <span className="text-[15px] leading-snug font-medium">
           {item.question}
         </span>
         <ChevronRight
           className={cn(
             'h-4 w-4 shrink-0 transition-[transform,color] duration-200 motion-reduce:transition-none',
             isOpen
-              ? 'rotate-90 text-[#F55814] dark:text-[#FF7338]'
+              ? 'rotate-90 text-[#FF7338] dark:text-[#F55814]'
               : 'text-[#66645E] dark:text-[#A09E97]',
           )}
           aria-hidden="true"
@@ -147,12 +139,12 @@ function FaqAccordionItem({ item, isOpen, onToggle }) {
         aria-hidden={!isOpen}
         inert={!isOpen}
         className={cn(
-          'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
-          isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+          'grid transition-[grid-template-rows,opacity] duration-250 ease-out motion-reduce:transition-none',
+          isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
         )}
       >
         <div className="overflow-hidden">
-          <div className="border-t border-[#E5E2DC]/60 bg-[#FBFAF6]/60 px-4 pt-3 pb-4 text-sm leading-relaxed text-[#66645E] dark:border-[#2E2E32]/80 dark:bg-[#141415]/60 dark:text-[#A09E97] sm:px-6">
+          <div className="bg-[#FFFFFF] px-4 py-4 text-sm leading-relaxed text-[#4A4843] dark:bg-[#1C1C1E] dark:text-[#C5C3BC] sm:px-6">
             {item.answer}
           </div>
         </div>
@@ -312,46 +304,57 @@ export function LandingPage() {
           onNavigateAnchor={scrollToAnchor}
         />
 
-        {/* Bagian 3: Strip Jenis Usaha */}
+        {/* Bagian 3: Strip Jenis Usaha (Infinite Marquee Minimalis) */}
         <section
           aria-label="Jenis usaha yang didukung"
-          className="border-y border-[#E5E2DC] bg-[#FFFFFF]/65 py-8 dark:border-[#2E2E32] dark:bg-[#1C1C1E]/65 sm:py-10"
+          className="border-y border-[#E5E2DC] bg-[#FFFFFF]/65 py-8 dark:border-[#2E2E32] dark:bg-[#1C1C1E]/65 sm:py-9"
         >
-          <div className="mx-auto max-w-5xl px-4">
+          <div className="mx-auto max-w-6xl px-4">
             <p className="text-center text-xs font-medium text-[#66645E] dark:text-[#A09E97] sm:text-sm">
               Dirancang khusus untuk operasional harian usaha mikro di Indonesia
             </p>
-            <div
-              data-reveal-group
-              className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
-            >
-              {BUSINESS_TYPES.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.label}
-                    data-reveal-item
+
+            <div data-reveal-single className="business-marquee-viewport mt-6">
+              <div className="business-marquee-track">
+                {[0, 1].map((copyIndex) => (
+                  <ul
+                    key={copyIndex}
+                    aria-hidden={copyIndex === 1 ? 'true' : undefined}
                     className={cn(
-                      'flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E5E2DC]/80 bg-[#FFFFFF] px-3 py-2.5 text-center dark:border-[#2E2E32] dark:bg-[#1C1C1E]',
-                      LIGHT_CARD_HOVER_CLASS,
+                      'flex shrink-0 items-center motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:gap-y-3',
+                      copyIndex === 1 && 'business-marquee-clone',
                     )}
                   >
-                    <Icon
-                      className="h-4 w-4 shrink-0 text-[#66645E] dark:text-[#A09E97]"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-xs font-medium text-[#202022] dark:text-[#F5F4F0]">
-                      {item.label}
-                    </span>
-                  </div>
-                );
-              })}
+                    {BUSINESS_TYPES.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <li
+                          key={`${copyIndex}-${item.label}`}
+                          className="inline-flex shrink-0 items-center whitespace-nowrap"
+                        >
+                          <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#4A4843] transition-colors duration-200 hover:text-[#202022] dark:text-[#A09E97] dark:hover:text-[#F5F4F0] sm:text-sm">
+                            <Icon
+                              className="h-4 w-4 shrink-0 text-[#66645E]/80 dark:text-[#A09E97]/80"
+                              aria-hidden="true"
+                            />
+                            <span>{item.label}</span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="mx-6 h-1 w-1 shrink-0 rounded-full bg-[#D5D0C7] dark:bg-[#34343A] sm:mx-8"
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
         {/* Bagian 4: Fitur Inti (Bento Grid) */}
-        <section id="fitur" className="scroll-mt-24 py-14 sm:py-20">
+        <section id="fitur" className="landing-section-fitur scroll-mt-24 py-14 sm:py-20">
           <div className="mx-auto max-w-5xl px-4">
             <div className="mx-auto max-w-2xl text-center">
               <SplitWords
@@ -528,7 +531,7 @@ export function LandingPage() {
         </section>
 
         {/* Bagian 5: Cara Kerja & Keamanan */}
-        <section id="cara-kerja" className="scroll-mt-24 py-14 sm:py-20">
+        <section id="cara-kerja" className="landing-section-workflow scroll-mt-24 py-14 sm:py-20">
           <div className="mx-auto max-w-5xl px-4">
             <div className="mx-auto max-w-2xl text-center">
               <SplitWords
@@ -546,37 +549,12 @@ export function LandingPage() {
 
             <HowItWorksRoadmap steps={WORKFLOW_STEPS} />
 
-            <div
-              id="keamanan"
-              data-reveal-single
-              className="mt-12 scroll-mt-24 rounded-2xl border border-[#E5E2DC] bg-[#FFFFFF] p-5 dark:border-[#2E2E32] dark:bg-[#1C1C1E] sm:mt-16 sm:p-6"
-            >
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                {GUARDRAIL_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div key={item.title} className="flex items-start gap-3">
-                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF1EB] text-[#F55814] dark:bg-[#F55814]/15 dark:text-[#FF7338]">
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-[#202022] dark:text-[#F5F4F0]">
-                          {item.title}
-                        </h3>
-                        <p className="mt-1 text-xs leading-relaxed text-[#66645E] dark:text-[#A09E97]">
-                          {item.description}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <SecurityControlPanel />
           </div>
         </section>
 
         {/* Bagian 6: FAQ Accordion & CTA Penutup */}
-        <section id="faq" className="scroll-mt-24 py-14 sm:py-20">
+        <section id="faq" className="landing-section-faq scroll-mt-24 py-14 sm:py-20">
           <div className="mx-auto max-w-3xl px-4">
             <div className="text-center">
               <SplitWords
