@@ -763,7 +763,7 @@ export function LoginPage({ initialMode, forceLight }) {
             setRegEmail(e.target.value);
             clearRegFieldError('email');
           }}
-          placeholder="nama@email.com"
+          placeholder="contoh@gmail.com"
           error={Boolean(regFieldErrors.email)}
           autoComplete="email"
           disabled={anyBusy}
