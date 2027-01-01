@@ -137,11 +137,37 @@ if (!process.env.VERCEL) {
     console.log(`Server backend berjalan di http://${displayHost}:${PORT}`);
   };
 
-  if (IS_PRODUCTION) {
-    app.listen(PORT, '0.0.0.0', onServerStarted);
-  } else {
-    app.listen(PORT, onServerStarted);
-  }
+  const server = IS_PRODUCTION
+    ? app.listen(PORT, '0.0.0.0', onServerStarted)
+    : app.listen(PORT, onServerStarted);
+
+  let isShuttingDown = false;
+  const gracefulShutdown = (signal) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+
+    server.close(() => {
+      if (signal === 'SIGUSR2') {
+        process.kill(process.pid, 'SIGUSR2');
+        return;
+      }
+      process.exit(0);
+    });
+
+    // Pastikan proses tidak menggantung bila masih ada koneksi keep-alive
+    setTimeout(() => {
+      if (signal === 'SIGUSR2') {
+        process.kill(process.pid, 'SIGUSR2');
+        return;
+      }
+      process.exit(0);
+    }, 1500).unref();
+  };
+
+  process.once('SIGINT', () => gracefulShutdown('SIGINT'));
+  process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.once('SIGHUP', () => gracefulShutdown('SIGHUP'));
+  process.once('SIGUSR2', () => gracefulShutdown('SIGUSR2'));
 }
 
 export default app;
