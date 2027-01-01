@@ -54,43 +54,116 @@ export async function getPendingActionById(storeId, actionId) {
 }
 
 /**
+ * Klaim atomik di level SQL agar hanya satu request (lintas instance serverless)
+ * yang dapat mengeksekusi aksi HITL dari status `pending`.
+ */
+export async function claimPendingAction(storeId, actionId) {
+  const safeId = assertValidUuid(actionId, 'actionId');
+  const [claimed] = await db
+    .update(agentAuditLogs)
+    .set({ status: 'processing' })
+    .where(
+      and(
+        eq(agentAuditLogs.id, safeId),
+        eq(agentAuditLogs.storeId, storeId),
+        eq(agentAuditLogs.status, 'pending'),
+      ),
+    )
+    .returning();
+  return claimed || null;
+}
+
+/**
+ * Menandai kartu kedaluwarsa secara kondisional hanya jika masih `pending`.
+ */
+export async function expirePendingAction(storeId, actionId) {
+  const safeId = assertValidUuid(actionId, 'actionId');
+  const [expired] = await db
+    .update(agentAuditLogs)
+    .set({
+      status: 'cancelled',
+      payloadAfter: {
+        expired: true,
+        expiredAt: new Date().toISOString(),
+        executionResult: 'Sudah lewat 15 menit tanpa tindakan.',
+      },
+    })
+    .where(
+      and(
+        eq(agentAuditLogs.id, safeId),
+        eq(agentAuditLogs.storeId, storeId),
+        eq(agentAuditLogs.status, 'pending'),
+      ),
+    )
+    .returning();
+  return expired || null;
+}
+
+/**
+ * Memeriksa status terbaru di DB ketika klaim kondisional gagal (0 rows affected)
+ * agar respons konflik akurat (sedang diproses vs sudah diproses/kedaluwarsa).
+ */
+export async function throwConflictForUnclaimedAction(storeId, actionId) {
+  const current = await getPendingActionById(storeId, actionId);
+  if (!current) {
+    throw createHttpError(404, 'ACTION_NOT_FOUND', 'Aksi HITL tidak ditemukan.');
+  }
+  if (current.status === 'processing') {
+    throw createHttpError(
+      409,
+      'ACTION_IN_PROGRESS',
+      'Aksi sedang diproses, mohon tunggu sebentar.',
+    );
+  }
+  if (current.status === 'cancelled' && current.payloadAfter?.expired) {
+    throw createHttpError(
+      410,
+      'ACTION_EXPIRED',
+      'Kartu persetujuan sudah kedaluwarsa (lebih dari 15 menit). Silakan ulangi perintah.',
+    );
+  }
+  throw createHttpError(
+    409,
+    'ACTION_ALREADY_PROCESSED',
+    `Aksi ini sudah diproses sebelumnya (status: ${current.status}).`,
+  );
+}
+
+/**
  * Mengeksekusi actionPayload tersimpan di DB (BUKAN body dari klien!)
  * melalui service layer asli backend/src/services/*.service.js.
  */
 export async function executePendingAction(
   storeId,
   actionRow,
-  { approvalMethod = 'direct_click' } = {},
+  { approvalMethod = 'direct_click', alreadyClaimed = false } = {},
 ) {
   if (!actionRow) {
     throw createHttpError(404, 'ACTION_NOT_FOUND', 'Aksi HITL tidak ditemukan.');
   }
-  if (actionRow.status !== 'pending') {
-    throw createHttpError(
-      409,
-      'ACTION_ALREADY_PROCESSED',
-      `Aksi ini sudah diproses sebelumnya (status: ${actionRow.status}).`,
-    );
-  }
-  if (actionRow.expiresAt && new Date(actionRow.expiresAt).getTime() <= Date.now()) {
-    await db
-      .update(agentAuditLogs)
-      .set({
-        status: 'cancelled',
-        payloadAfter: {
-          expired: true,
-          expiredAt: new Date().toISOString(),
-          executionResult: 'Sudah lewat 15 menit tanpa tindakan.',
-        },
-      })
-      .where(
-        and(eq(agentAuditLogs.id, actionRow.id), eq(agentAuditLogs.storeId, storeId)),
+  if (!alreadyClaimed) {
+    if (actionRow.status === 'processing') {
+      throw createHttpError(
+        409,
+        'ACTION_IN_PROGRESS',
+        'Aksi sedang diproses, mohon tunggu sebentar.',
       );
-    throw createHttpError(
-      410,
-      'ACTION_EXPIRED',
-      'Kartu persetujuan sudah kedaluwarsa (lebih dari 15 menit). Silakan ulangi perintah.',
-    );
+    }
+    if (actionRow.status !== 'pending') {
+      throw createHttpError(
+        409,
+        'ACTION_ALREADY_PROCESSED',
+        `Aksi ini sudah diproses sebelumnya (status: ${actionRow.status}).`,
+      );
+    }
+    if (actionRow.expiresAt && new Date(actionRow.expiresAt).getTime() <= Date.now()) {
+      await expirePendingAction(storeId, actionRow.id);
+      throw createHttpError(
+        410,
+        'ACTION_EXPIRED',
+        'Kartu persetujuan sudah kedaluwarsa (lebih dari 15 menit). Silakan ulangi perintah.',
+      );
+    }
   }
 
   if (inFlightActionIds.has(actionRow.id)) {
@@ -102,7 +175,18 @@ export async function executePendingAction(
   }
 
   inFlightActionIds.add(actionRow.id);
+  let claimedInDb = Boolean(alreadyClaimed);
+  let finalized = false;
+
   try {
+    if (!claimedInDb) {
+      const claimedRow = await claimPendingAction(storeId, actionRow.id);
+      if (!claimedRow) {
+        await throwConflictForUnclaimedAction(storeId, actionRow.id);
+      }
+      claimedInDb = true;
+    }
+
     const payload = actionRow.actionPayload || {};
     const toolName = actionRow.toolName || payload.toolName || '';
     const source = actionRow.inputSource === 'voice' ? 'voice' : 'manual';
@@ -534,9 +618,14 @@ export async function executePendingAction(
         },
       })
       .where(
-        and(eq(agentAuditLogs.id, actionRow.id), eq(agentAuditLogs.storeId, storeId)),
+        and(
+          eq(agentAuditLogs.id, actionRow.id),
+          eq(agentAuditLogs.storeId, storeId),
+          eq(agentAuditLogs.status, 'processing'),
+        ),
       )
       .returning();
+    finalized = true;
 
     return {
       status: 'approved',
@@ -546,8 +635,26 @@ export async function executePendingAction(
       relatedEntityType,
       relatedEntityId,
       ...(waUrl ? { waUrl } : {}),
-      card: serializeHitlCard(updatedRow),
+      card: serializeHitlCard(updatedRow || { ...actionRow, status: 'approved' }),
     };
+  } catch (err) {
+    if (claimedInDb && !finalized) {
+      try {
+        await db
+          .update(agentAuditLogs)
+          .set({ status: 'pending' })
+          .where(
+            and(
+              eq(agentAuditLogs.id, actionRow.id),
+              eq(agentAuditLogs.storeId, storeId),
+              eq(agentAuditLogs.status, 'processing'),
+            ),
+          );
+      } catch (releaseErr) {
+        console.error('Gagal mengembalikan status aksi HITL ke pending:', releaseErr);
+      }
+    }
+    throw err;
   } finally {
     inFlightActionIds.delete(actionRow.id);
   }
@@ -557,6 +664,13 @@ export async function rejectPendingAction(storeId, actionRow) {
   if (!actionRow) {
     throw createHttpError(404, 'ACTION_NOT_FOUND', 'Aksi HITL tidak ditemukan.');
   }
+  if (actionRow.status === 'processing' || inFlightActionIds.has(actionRow.id)) {
+    throw createHttpError(
+      409,
+      'ACTION_IN_PROGRESS',
+      'Aksi sedang diproses, mohon tunggu sebentar.',
+    );
+  }
   if (actionRow.status !== 'pending') {
     throw createHttpError(
       409,
@@ -565,25 +679,38 @@ export async function rejectPendingAction(storeId, actionRow) {
     );
   }
 
-  const cancelledAt = new Date().toISOString();
-  const [updatedRow] = await db
-    .update(agentAuditLogs)
-    .set({
-      status: 'cancelled',
-      approvalMethod: 'none',
-      payloadAfter: {
-        cancelledAt,
-        executionResult: 'Dibatalkan oleh pemilik warung.',
-      },
-    })
-    .where(
-      and(eq(agentAuditLogs.id, actionRow.id), eq(agentAuditLogs.storeId, storeId)),
-    )
-    .returning();
+  inFlightActionIds.add(actionRow.id);
+  try {
+    const cancelledAt = new Date().toISOString();
+    const [updatedRow] = await db
+      .update(agentAuditLogs)
+      .set({
+        status: 'cancelled',
+        approvalMethod: 'none',
+        payloadAfter: {
+          cancelledAt,
+          executionResult: 'Dibatalkan oleh pemilik warung.',
+        },
+      })
+      .where(
+        and(
+          eq(agentAuditLogs.id, actionRow.id),
+          eq(agentAuditLogs.storeId, storeId),
+          eq(agentAuditLogs.status, 'pending'),
+        ),
+      )
+      .returning();
 
-  return {
-    status: 'cancelled',
-    reply: 'Oke, tindakan dibatalkan.',
-    card: serializeHitlCard(updatedRow),
-  };
+    if (!updatedRow) {
+      await throwConflictForUnclaimedAction(storeId, actionRow.id);
+    }
+
+    return {
+      status: 'cancelled',
+      reply: 'Oke, tindakan dibatalkan.',
+      card: serializeHitlCard(updatedRow),
+    };
+  } finally {
+    inFlightActionIds.delete(actionRow.id);
+  }
 }

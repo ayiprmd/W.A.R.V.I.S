@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Download, Eye, EyeOff, Mail } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useJarvis } from '@/context/JarvisContext';
@@ -1010,6 +1010,15 @@ export function LoginPage({ initialMode, forceLight }) {
                 </button>
               </p>
 
+              <p className="mt-3 text-center text-xs text-[#66645E]">
+                <Link
+                  to="/privacy"
+                  className="underline decoration-[#66645E]/40 underline-offset-4 transition-colors hover:text-[#202022]"
+                >
+                  Kebijakan Privasi
+                </Link>
+              </p>
+
               {pwaInstallBanner}
             </div>
           </section>
@@ -1246,6 +1255,15 @@ export function LoginPage({ initialMode, forceLight }) {
                   </button>
                 </p>
 
+                <p className="mt-3 text-center text-xs text-[#66645E]">
+                  <Link
+                    to="/privacy"
+                    className="underline decoration-[#66645E]/40 underline-offset-4 transition-colors hover:text-[#202022]"
+                  >
+                    Kebijakan Privasi
+                  </Link>
+                </p>
+
                 {isRegister ? pwaInstallBanner : null}
               </div>
             </section>
@@ -1317,6 +1335,15 @@ export function LoginPage({ initialMode, forceLight }) {
                   >
                     Daftar sekarang
                   </button>
+                </p>
+
+                <p className="mt-3 text-center text-xs text-[#66645E]">
+                  <Link
+                    to="/privacy"
+                    className="underline decoration-[#66645E]/40 underline-offset-4 transition-colors hover:text-[#202022]"
+                  >
+                    Kebijakan Privasi
+                  </Link>
                 </p>
 
                 {!isRegister ? pwaInstallBanner : null}

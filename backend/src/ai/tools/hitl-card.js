@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, lte } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lte } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { agentAuditLogs } from '../../db/schema.js';
 
@@ -156,7 +156,7 @@ export async function expireStalePendingActions(storeId) {
     .where(
       and(
         eq(agentAuditLogs.storeId, storeId),
-        eq(agentAuditLogs.status, 'pending'),
+        inArray(agentAuditLogs.status, ['pending', 'processing']),
         lte(agentAuditLogs.expiresAt, now),
       ),
     );

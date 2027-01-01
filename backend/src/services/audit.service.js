@@ -25,7 +25,9 @@ export async function listAgentAuditLogs(
     total: serialized.length,
     approved: serialized.filter((l) => l.status === 'approved').length,
     cancelled: serialized.filter((l) => l.status === 'cancelled').length,
-    pending: serialized.filter((l) => l.status === 'pending').length,
+    pending: serialized.filter(
+      (l) => l.status === 'pending' || l.status === 'processing',
+    ).length,
   };
 
   const riskKey = String(risk || 'all').trim().toLowerCase();

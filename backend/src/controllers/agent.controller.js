@@ -2,9 +2,12 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { runJarvisAgent } from '../ai/jarvis.agent.js';
 import {
+  claimPendingAction,
   executePendingAction,
+  expirePendingAction,
   getPendingActionById,
   rejectPendingAction,
+  throwConflictForUnclaimedAction,
 } from '../ai/tools/executor.js';
 import {
   listPendingActionRows,
@@ -2144,6 +2147,13 @@ export async function postApproveAction(req, res, next) {
     if (!row) {
       throw createHttpError(404, 'ACTION_NOT_FOUND', 'Aksi HITL tidak ditemukan.');
     }
+    if (row.status === 'processing') {
+      throw createHttpError(
+        409,
+        'ACTION_IN_PROGRESS',
+        'Aksi sedang diproses, mohon tunggu sebentar.',
+      );
+    }
     if (row.status !== 'pending') {
       throw createHttpError(
         409,
@@ -2152,7 +2162,12 @@ export async function postApproveAction(req, res, next) {
       );
     }
     if (row.expiresAt && new Date(row.expiresAt).getTime() <= Date.now()) {
-      await executePendingAction(req.store.id, row, { approvalMethod: 'none' });
+      await expirePendingAction(req.store.id, row.id);
+      throw createHttpError(
+        410,
+        'ACTION_EXPIRED',
+        'Kartu persetujuan sudah kedaluwarsa (lebih dari 15 menit). Silakan ulangi perintah.',
+      );
     }
 
     let approvalMethod = 'direct_click';
@@ -2178,8 +2193,16 @@ export async function postApproveAction(req, res, next) {
       approvalMethod = 'voice_ok';
     }
 
-    const result = await executePendingAction(req.store.id, row, {
+    // Klaim atomik di level SQL (WHERE id = ... AND store_id = ... AND status = 'pending')
+    // sebelum eksekusi mutasi agar kebal double-tap lintas instance serverless Vercel.
+    const claimedRow = await claimPendingAction(req.store.id, row.id);
+    if (!claimedRow) {
+      await throwConflictForUnclaimedAction(req.store.id, row.id);
+    }
+
+    const result = await executePendingAction(req.store.id, claimedRow, {
       approvalMethod,
+      alreadyClaimed: true,
     });
 
     return res.json(withSpokenText({
@@ -2195,6 +2218,8 @@ export async function postApproveAction(req, res, next) {
 export async function postRejectAction(req, res, next) {
   try {
     const row = await getPendingActionById(req.store.id, req.params.id);
+    // rejectPendingAction menjalankan UPDATE kondisional atomik
+    // WHERE id = ... AND store_id = ... AND status = 'pending' RETURNING *
     const result = await rejectPendingAction(req.store.id, row);
     return res.json(withSpokenText({
       ok: true,

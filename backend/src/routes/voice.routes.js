@@ -5,10 +5,12 @@ import { requireAuth } from '../middlewares/auth.js';
 
 const router = Router();
 
+const MAX_AUDIO_FILE_BYTES = 4 * 1024 * 1024; // 4 MB (di bawah batas payload 4,5 MB Vercel)
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10 MB
+    fileSize: MAX_AUDIO_FILE_BYTES,
   },
 });
 
@@ -24,7 +26,7 @@ function handleAudioUpload(req, res, next) {
         code: 'UPLOAD_ERROR',
         message:
           err.code === 'LIMIT_FILE_SIZE'
-            ? 'Ukuran file audio melebihi batas maksimal 10MB.'
+            ? 'Ukuran file audio melebihi batas maksimal 4 MB. Silakan rekam perintah yang lebih singkat.'
             : `Gagal memproses upload audio: ${err.message}`,
       });
     }

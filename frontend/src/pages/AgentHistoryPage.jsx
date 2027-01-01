@@ -97,6 +97,9 @@ function getStatusBadge(log) {
   if (log.status === 'pending') {
     return { variant: 'warning', label: 'Menunggu' };
   }
+  if (log.status === 'processing') {
+    return { variant: 'warning', label: 'Diproses' };
+  }
   return { variant: 'neutral', label: 'Dibatalkan' };
 }
 
@@ -329,7 +332,9 @@ export function AgentHistoryPage() {
     }
     const total = logs.length;
     const approved = logs.filter((l) => l.status === 'approved').length;
-    const cancelled = logs.filter((l) => l.status !== 'approved').length;
+    const cancelled = logs.filter(
+      (l) => l.status !== 'approved' && l.status !== 'pending' && l.status !== 'processing',
+    ).length;
     return { total, approved, cancelled };
   }, [logs, summary]);
 
@@ -339,7 +344,12 @@ export function AgentHistoryPage() {
       if (activeFilter === 'low' && log.riskLevel !== 'low') return false;
       if (activeFilter === 'medium' && log.riskLevel !== 'medium') return false;
       if (activeFilter === 'high' && log.riskLevel !== 'high') return false;
-      if (activeFilter === 'cancelled' && log.status === 'approved') return false;
+      if (
+        activeFilter === 'cancelled' &&
+        (log.status === 'approved' || log.status === 'pending' || log.status === 'processing')
+      ) {
+        return false;
+      }
 
       if (!q) return true;
       const refCode = getReferenceCode(log.actionPayload, log.referenceCode).toLowerCase();

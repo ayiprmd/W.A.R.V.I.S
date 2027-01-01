@@ -662,6 +662,9 @@ export function LandingPage() {
             <Link to="/register" className="hover:text-[#202022] dark:hover:text-[#F5F4F0]">
               Daftar
             </Link>
+            <Link to="/privacy" className="hover:text-[#202022] dark:hover:text-[#F5F4F0]">
+              Kebijakan Privasi
+            </Link>
           </div>
 
           <p className="text-xs text-[#66645E] dark:text-[#A09E97]">2026 Notara</p>

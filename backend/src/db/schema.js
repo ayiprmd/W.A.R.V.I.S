@@ -342,7 +342,7 @@ export const agentAuditLogs = pgTable(
     rawPrompt: text('raw_prompt'),
     riskLevel: text('risk_level').notNull(), // 'low' | 'medium' | 'high'
     approvalMethod: text('approval_method').notNull(), // 'voice_ok' | 'direct_click' | 'pin_verified' | 'none'
-    status: text('status').notNull(), // 'pending' | 'approved' | 'cancelled'
+    status: text('status').notNull(), // 'pending' | 'processing' | 'approved' | 'cancelled'
     reasoning: text('reasoning'),
     actionPayload: jsonb('action_payload'),
     expiresAt: timestamp('expires_at'),

@@ -17,6 +17,7 @@ import { CompleteStoreSetupPage } from '@/pages/CompleteStoreSetupPage';
 import { HomePage } from '@/pages/HomePage';
 
 const LandingPage = React.lazy(() => import('@/pages/LandingPage'));
+const PrivacyPolicyPage = React.lazy(() => import('@/pages/PrivacyPolicyPage'));
 
 const ProductsPage = React.lazy(() =>
   import('@/pages/ProductsPage').then((mod) => ({ default: mod.ProductsPage })),
@@ -262,12 +263,20 @@ export function App() {
     <AppErrorBoundary>
       <GlobalToast />
       <Routes>
-        {/* Rute Landing Publik (selalu dapat diakses saat guest maupun sudah login) */}
+        {/* Rute Publik (selalu dapat diakses saat guest maupun sudah login) */}
         <Route
           path="/landing"
           element={
             <React.Suspense fallback={<LandingLoadingScreen />}>
               <LandingPage />
+            </React.Suspense>
+          }
+        />
+        <Route
+          path="/privacy"
+          element={
+            <React.Suspense fallback={<LandingLoadingScreen />}>
+              <PrivacyPolicyPage />
             </React.Suspense>
           }
         />
