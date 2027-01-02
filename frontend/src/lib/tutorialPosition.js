@@ -52,7 +52,7 @@ export function computeSpotlightRect(
 
 /**
  * Menghitung posisi optimal Floating Card beserta arah dan offset pointer caret.
- * Return: { placement, top, left, width, caret: { side, offset } | null }
+ * Return: { placement, top, left, width, maxHeight, caret: { side, offset } | null }
  */
 export function computeFloatingCardPosition({
   spotlightRect,
@@ -62,18 +62,28 @@ export function computeFloatingCardPosition({
   preferredPlacement = 'auto',
   safeAreaBottom = 0,
 }) {
-  const vw = Math.max(320, Number(viewport?.width) || 390);
-  const vh = Math.max(480, Number(viewport?.height) || 844);
+  const vw = Math.max(280, Number(viewport?.width) || 390);
+  const vh = Math.max(240, Number(viewport?.height) || 844);
+  const edgeMargin = vw < 360 ? 12 : EDGE_MARGIN;
+  const verticalMargin = vh < 500 ? 10 : EDGE_MARGIN;
+  const effectiveSafeBottom =
+    vh < 500 ? Math.min(Number(safeAreaBottom) || 0, 10) : Number(safeAreaBottom) || 0;
+
+  const topLimit = verticalMargin;
+  const bottomLimit = Math.max(topLimit + 160, vh - verticalMargin - effectiveSafeBottom);
+  const maxHeight = Math.max(160, bottomLimit - topLimit);
+
+  const defaultCardWidth = isMobile
+    ? Math.min(vw - edgeMargin * 2, 392)
+    : Math.min(vw - edgeMargin * 2, 408);
   const cardWidth = Math.min(
-    Number(cardSize?.width) || (isMobile ? Math.min(vw - EDGE_MARGIN * 2, 392) : 368),
-    vw - EDGE_MARGIN * 2,
+    Number(cardSize?.width) || defaultCardWidth,
+    vw - edgeMargin * 2,
   );
   const cardHeight = Math.min(
     Number(cardSize?.height) || 260,
-    vh - EDGE_MARGIN * 2 - safeAreaBottom,
+    maxHeight,
   );
-  const bottomLimit = vh - EDGE_MARGIN - safeAreaBottom;
-  const topLimit = EDGE_MARGIN;
 
   // Fallback jika target belum ada di DOM: posisikan terpusat rapi di layar
   if (!spotlightRect) {
@@ -82,14 +92,15 @@ export function computeFloatingCardPosition({
       left: Math.round((vw - cardWidth) / 2),
       top: Math.round(clamp((vh - cardHeight) / 2, topLimit, bottomLimit - cardHeight)),
       width: Math.round(cardWidth),
+      maxHeight: Math.round(maxHeight),
       caret: null,
     };
   }
 
   const spaceTop = spotlightRect.top - topLimit - CARD_GAP;
   const spaceBottom = bottomLimit - spotlightRect.bottom - CARD_GAP;
-  const spaceLeft = spotlightRect.left - EDGE_MARGIN - CARD_GAP;
-  const spaceRight = vw - EDGE_MARGIN - spotlightRect.right - CARD_GAP;
+  const spaceLeft = spotlightRect.left - edgeMargin - CARD_GAP;
+  const spaceRight = vw - edgeMargin - spotlightRect.right - CARD_GAP;
 
   const targetCenterX = spotlightRect.left + spotlightRect.width / 2;
   const targetCenterY = spotlightRect.top + spotlightRect.height / 2;
@@ -135,7 +146,7 @@ export function computeFloatingCardPosition({
     top = clamp(spotlightRect.bottom + CARD_GAP, topLimit, bottomLimit - cardHeight);
     left = isMobile
       ? Math.round((vw - cardWidth) / 2)
-      : clamp(targetCenterX - cardWidth / 2, EDGE_MARGIN, vw - EDGE_MARGIN - cardWidth);
+      : clamp(targetCenterX - cardWidth / 2, edgeMargin, vw - edgeMargin - cardWidth);
     caret = {
       side: 'top',
       offset: Math.round(
@@ -146,7 +157,7 @@ export function computeFloatingCardPosition({
     top = clamp(spotlightRect.top - CARD_GAP - cardHeight, topLimit, bottomLimit - cardHeight);
     left = isMobile
       ? Math.round((vw - cardWidth) / 2)
-      : clamp(targetCenterX - cardWidth / 2, EDGE_MARGIN, vw - EDGE_MARGIN - cardWidth);
+      : clamp(targetCenterX - cardWidth / 2, edgeMargin, vw - edgeMargin - cardWidth);
     caret = {
       side: 'bottom',
       offset: Math.round(
@@ -154,7 +165,7 @@ export function computeFloatingCardPosition({
       ),
     };
   } else if (chosen === 'right') {
-    left = clamp(spotlightRect.right + CARD_GAP, EDGE_MARGIN, vw - EDGE_MARGIN - cardWidth);
+    left = clamp(spotlightRect.right + CARD_GAP, edgeMargin, vw - edgeMargin - cardWidth);
     top = clamp(targetCenterY - cardHeight / 2, topLimit, bottomLimit - cardHeight);
     caret = {
       side: 'left',
@@ -163,7 +174,7 @@ export function computeFloatingCardPosition({
       ),
     };
   } else if (chosen === 'left') {
-    left = clamp(spotlightRect.left - CARD_GAP - cardWidth, EDGE_MARGIN, vw - EDGE_MARGIN - cardWidth);
+    left = clamp(spotlightRect.left - CARD_GAP - cardWidth, edgeMargin, vw - edgeMargin - cardWidth);
     top = clamp(targetCenterY - cardHeight / 2, topLimit, bottomLimit - cardHeight);
     caret = {
       side: 'right',
@@ -186,6 +197,7 @@ export function computeFloatingCardPosition({
     top: Math.round(top),
     left: Math.round(left),
     width: Math.round(cardWidth),
+    maxHeight: Math.round(maxHeight),
     caret,
   };
 }

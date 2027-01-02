@@ -10,3 +10,10 @@ build/
 smoke_test_*.mjs
 scratch/
 mockups/raw-screenshots/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/

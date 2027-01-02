@@ -100,7 +100,7 @@ export function TutorialOverlay() {
     stepKey: '',
     rect: null,
   });
-  const [cardSize, setCardSize] = React.useState({ width: 368, height: 248 });
+  const [cardSize, setCardSize] = React.useState({ width: 408, height: 248 });
 
   const stepKey =
     isActive && activeSection && activeStep
@@ -271,6 +271,7 @@ export function TutorialOverlay() {
       }
     };
 
+    updateSize();
     const rafId = window.requestAnimationFrame(updateSize);
     if (typeof ResizeObserver === 'undefined') {
       return () => window.cancelAnimationFrame(rafId);
@@ -281,7 +282,7 @@ export function TutorialOverlay() {
       window.cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, [isActive, stepKey, viewport.width]);
+  }, [isActive, stepKey, viewport.width, viewport.height]);
 
   // Navigasi keyboard (Escape, ArrowRight, ArrowLeft)
   React.useEffect(() => {
@@ -320,9 +321,10 @@ export function TutorialOverlay() {
   const isFirstStep = currentIndex === 0;
   const isLastStep = stepNumber >= totalSteps;
 
+  const edgeMargin = viewport.width < 360 ? 12 : 16;
   const cardWidthTarget = viewport.isMobile
-    ? Math.min(viewport.width - 32, 392)
-    : 368;
+    ? Math.min(viewport.width - edgeMargin * 2, 392)
+    : Math.min(viewport.width - edgeMargin * 2, 408);
 
   const cardPos = computeFloatingCardPosition({
     spotlightRect,
@@ -332,6 +334,11 @@ export function TutorialOverlay() {
     preferredPlacement: activeStep.placement || 'auto',
     safeAreaBottom: viewport.isMobile ? 20 : 16,
   });
+
+  const isNarrowCard = cardPos.width < 356;
+  const isUltraCompactCard = cardPos.width < 312;
+  const isShortViewport = viewport.height < 500;
+  const useCompactPrevButton = (isLastStep && Boolean(nextSection)) || isNarrowCard;
 
   const backdropFill = isDark ? 'rgba(0, 0, 0, 0.74)' : 'rgba(20, 20, 22, 0.58)';
 
@@ -451,152 +458,172 @@ export function TutorialOverlay() {
           width: `${cardPos.width}px`,
         }}
         className={cn(
-          'fixed rounded-2xl border border-border bg-card p-4 text-card-foreground outline-none sm:p-5',
+          'fixed rounded-2xl border border-border bg-card text-card-foreground outline-none',
           'shadow-[0_16px_40px_-8px_rgba(32,32,34,0.22),0_4px_12px_rgba(32,32,34,0.08)] dark:shadow-[0_18px_44px_-8px_rgba(0,0,0,0.62)]',
           'animate-tutorial-card-in',
         )}
       >
         {renderCaret()}
 
-        {/* Baris Header: Pill Progres 1/N + Nama Section + Tutup */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <span
-              data-tutorial-counter="true"
-              className="inline-flex shrink-0 items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-caption font-bold text-brand-soft-foreground tabular-nums"
-            >
-              {stepNumber} / {totalSteps}
-            </span>
-            <span className="truncate text-body-sm font-medium text-muted-foreground">
-              {activeSection.label}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={skipTutorial}
-            aria-label="Lewati tutorial"
-            className="-mr-2 -my-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Segmented Progress Rail */}
-        <div aria-hidden="true" className="mt-3 flex items-center gap-1.5">
-          {activeSection.steps.map((s, idx) => (
-            <span
-              key={s.id}
-              className={cn(
-                'h-1 flex-1 rounded-full transition-colors duration-200 motion-reduce:transition-none',
-                idx <= currentIndex ? 'bg-brand' : 'bg-muted',
-              )}
-            />
-          ))}
-        </div>
-
-        {/* Isi Penjelasan Komponen */}
-        <div className="mt-4 space-y-1.5">
-          <h2
-            id="notara-tutorial-title"
-            className="text-[17px] leading-snug font-bold text-foreground"
-          >
-            {activeStep.title}
-          </h2>
-          <p
-            id="notara-tutorial-desc"
-            className="text-body-sm leading-relaxed text-muted-foreground"
-          >
-            {activeStep.description}
-          </p>
-        </div>
-
-        {/* Kotak Tip Perintah AI Opsional */}
-        {activeStep.aiTip ? (
-          <div className="mt-3.5 flex items-start gap-2.5 rounded-sm bg-muted px-3 py-2.5">
-            <Mic
-              className="mt-0.5 h-4 w-4 shrink-0 text-brand dark:text-[#FF7338]"
-              aria-hidden="true"
-            />
-            <p className="min-w-0 text-body-sm font-medium text-foreground">
-              {activeStep.aiTip}
-            </p>
-          </div>
-        ) : null}
-
-        {/* Footer Aksi Ramah Jempol (1 baris bersih bahkan di layar sempit 360px) */}
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3.5">
-          {isLastStep && nextSection ? (
-            <button
-              type="button"
-              onClick={skipTutorial}
-              className="inline-flex min-h-10 shrink-0 items-center rounded-sm px-2 text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Selesai
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={skipTutorial}
-              className="inline-flex min-h-10 shrink-0 items-center rounded-sm px-2 text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Lewati
-            </button>
+        <div
+          data-tutorial-card-inner="true"
+          style={{ maxHeight: `${cardPos.maxHeight}px` }}
+          className={cn(
+            'flex flex-col',
+            isUltraCompactCard || isShortViewport ? 'p-3.5' : 'p-4 sm:p-5',
           )}
+        >
+          {/* Baris Header: Pill Progres 1/N + Nama Section + Tutup */}
+          <div className="flex shrink-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                data-tutorial-counter="true"
+                className="inline-flex shrink-0 items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-caption font-bold text-brand-soft-foreground tabular-nums"
+              >
+                {stepNumber} / {totalSteps}
+              </span>
+              <span className="truncate text-body-sm font-medium text-muted-foreground">
+                {activeSection.label}
+              </span>
+            </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {!isFirstStep ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="compact"
-                onClick={prevStep}
-                aria-label="Langkah sebelumnya"
+            <button
+              type="button"
+              onClick={skipTutorial}
+              aria-label="Lewati tutorial"
+              className="-mr-2 -my-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Segmented Progress Rail */}
+          <div aria-hidden="true" className="mt-2.5 flex shrink-0 items-center gap-1.5 sm:mt-3">
+            {activeSection.steps.map((s, idx) => (
+              <span
+                key={s.id}
                 className={cn(
-                  'min-h-10 rounded-md',
-                  isLastStep && nextSection ? 'w-10 px-0 sm:w-auto sm:px-3' : 'px-3',
+                  'h-1 flex-1 rounded-full transition-colors duration-200 motion-reduce:transition-none',
+                  idx <= currentIndex ? 'bg-brand' : 'bg-muted',
                 )}
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                <span className={cn(isLastStep && nextSection && 'hidden sm:inline')}>
-                  Sebelumnya
-                </span>
-              </Button>
-            ) : null}
+              />
+            ))}
+          </div>
 
-            {!isLastStep ? (
-              <Button
-                type="button"
-                variant="brand"
-                size="compact"
-                onClick={nextStep}
-                className="min-h-10 rounded-md px-3.5"
-              >
-                <span>Lanjut</span>
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            ) : nextSection ? (
-              <Button
-                type="button"
-                variant="brand"
-                size="compact"
-                onClick={continueToNextSection}
-                className="min-h-10 rounded-md px-3.5"
-              >
-                <span>Ke {nextSection.shortLabel}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="brand"
-                size="compact"
-                onClick={skipTutorial}
-                className="min-h-10 rounded-md px-4"
-              >
-                <span>Selesai</span>
-              </Button>
+          {/* Isi Penjelasan Komponen (aman di-scroll di viewport lanskap pendek) */}
+          <div
+            className={cn(
+              'min-h-0 flex-1 overflow-y-auto overscroll-contain',
+              isShortViewport ? 'mt-3' : 'mt-4',
             )}
+          >
+            <div className="space-y-1.5">
+              <h2
+                id="notara-tutorial-title"
+                className="text-[17px] leading-snug font-bold text-foreground"
+              >
+                {activeStep.title}
+              </h2>
+              <p
+                id="notara-tutorial-desc"
+                className="text-body-sm leading-relaxed text-muted-foreground"
+              >
+                {activeStep.description}
+              </p>
+            </div>
+
+            {/* Kotak Tip Perintah AI Opsional */}
+            {activeStep.aiTip ? (
+              <div className="mt-3.5 flex items-start gap-2.5 rounded-sm bg-muted px-3 py-2.5">
+                <Mic
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand dark:text-[#FF7338]"
+                  aria-hidden="true"
+                />
+                <p className="min-w-0 text-body-sm font-medium text-foreground">
+                  {activeStep.aiTip}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Footer Aksi Ramah Jempol (anti-overflow dari 320px hingga desktop & zoom) */}
+          <div
+            data-tutorial-footer="true"
+            className={cn(
+              'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border',
+              isShortViewport ? 'mt-3 pt-3' : 'mt-4 pt-3.5',
+            )}
+          >
+            <button
+              type="button"
+              onClick={skipTutorial}
+              className={cn(
+                'inline-flex min-h-10 shrink-0 items-center rounded-sm text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                isUltraCompactCard ? 'px-1.5' : 'px-2',
+              )}
+            >
+              {isLastStep && nextSection ? 'Selesai' : 'Lewati'}
+            </button>
+
+            <div className="flex min-w-0 max-w-full items-center gap-1.5 sm:gap-2">
+              {!isFirstStep ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="compact"
+                  onClick={prevStep}
+                  aria-label="Langkah sebelumnya"
+                  title="Sebelumnya"
+                  className={cn(
+                    'min-h-10 shrink-0 rounded-md',
+                    useCompactPrevButton ? 'w-10 px-0' : 'px-3',
+                  )}
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  {!useCompactPrevButton ? <span>Sebelumnya</span> : null}
+                </Button>
+              ) : null}
+
+              {!isLastStep ? (
+                <Button
+                  type="button"
+                  variant="brand"
+                  size="compact"
+                  onClick={nextStep}
+                  className={cn(
+                    'min-h-10 min-w-0 max-w-full rounded-md',
+                    isUltraCompactCard ? 'px-3' : 'px-3.5',
+                  )}
+                >
+                  <span className="truncate">Lanjut</span>
+                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </Button>
+              ) : nextSection ? (
+                <Button
+                  type="button"
+                  variant="brand"
+                  size="compact"
+                  onClick={continueToNextSection}
+                  className={cn(
+                    'min-h-10 min-w-0 max-w-full rounded-md',
+                    isUltraCompactCard ? 'gap-1.5 px-2.5 text-[13px]' : 'px-3.5',
+                  )}
+                >
+                  <span className="truncate">Ke {nextSection.shortLabel}</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="brand"
+                  size="compact"
+                  onClick={skipTutorial}
+                  className="min-h-10 shrink-0 rounded-md px-4"
+                >
+                  <span>Selesai</span>
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>
